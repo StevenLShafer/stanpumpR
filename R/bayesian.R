@@ -62,6 +62,17 @@
 # updated one after another, in the dose table's order, each on the updated
 # drugs before it.
 #
+# An osmotic agent (mannitol) is the exception to both of those.  Its plot is
+# the serum osmolality it produces, but its measured level is its OSMOLAR GAP,
+# compared with the plasma mannitol under that curve, and the error of a gap
+# is normal with a constant standard deviation about the patient's own gap
+# plus the mannitol, not log-normal (R/osmolarGap.R, which says why a level
+# read as the osmolality could not move the estimate).  The patient's own gap
+# is estimated with the clearance and the volume, and a gap measured before
+# the first dose, which for any other drug is set aside, is used: it is a
+# measurement of that gap.  Steven L. Shafer, 2026-12-26 ("Build gap
+# monitoring").
+#
 # A target-controlled infusion.  The dose table holds a TCI row as a target,
 # and the rates are the controller's, computed from a PK model; the update
 # changes the PK model and never the dose table, so the patient received the
@@ -503,7 +514,9 @@ bayesianFitTables <- function(DT, ET, last)
 #'   drugs' estimates)
 #' @returns a list: `clearance`, `volume` (the factors), `eta`, `objective`
 #'   and `priorObjective`, `converged`, `atLimit`, and `observations`, a data
-#'   frame of Time, Measured, Population and Individual (the predictions)
+#'   frame of Time, Measured, Population and Individual (the predictions); for
+#'   an osmotic agent also `gapBaseline`, the patient's own osmolar gap, and
+#'   the predictions are of the gap
 #' @keywords internal
 bayesianFitDrug <- function(drug, drugs, DT, ET, measured, omega, sigma, rebuild,
                             antiseizureInteractions = FALSE, deadline = Inf,
@@ -518,6 +531,10 @@ bayesianFitDrug <- function(drug, drugs, DT, ET, measured, omega, sigma, rebuild
   times <- measured$Time
   maximum <- bayesianFitHorizon(times)
   simCache <- NULL
+  # An osmotic agent's level is its osmolar gap, compared with the plasma
+  # mannitol under the plotted osmolality (R/osmolarGap.R)
+  gap <- isOsmolarGapDrug(drugs[[drug]])
+  gapSigma <- if (gap) osmolarGapSigmaFromLog(sigma)
 
   # A metabolite's level is also what its dosed parents form, and they form
   # the individual's metabolite (bayesianParentEntry()): rebuilt from the
@@ -544,6 +561,7 @@ bayesianFitDrug <- function(drug, drugs, DT, ET, measured, omega, sigma, rebuild
     missing <- is.na(at)
     if (any(missing))
       values[missing] <- stats::approx(wide$Time, wide$Plasma, times[missing])$y
+    if (gap) values <- osmolarGapConcentration(drugs[[drug]]$osmotic, values)
     values
   }
   usesPump <- any(isTciUnit(DTsub$Units[DTsub$Drug == drug]))
@@ -566,7 +584,9 @@ bayesianFitDrug <- function(drug, drugs, DT, ET, measured, omega, sigma, rebuild
   # be explained by no estimate, and is set aside; until it was, it made
   # every candidate unreadable and the levels after it went unused (Carbon's
   # second UI audit, 2026-11-15, F8)
-  use <- is.finite(population) & population > 0
+  # (a gap measured before the first dose, where the model predicts no
+  # mannitol, is this patient's own gap, and is used: R/osmolarGap.R)
+  use <- is.finite(population) & (gap | population > 0)
   if (!any(use))
     stop("the model predicts no concentration at the measured times.", call. = FALSE)
   # Each prediction simulated once: the model's own (eta = 0) is the
@@ -584,6 +604,12 @@ bayesianFitDrug <- function(drug, drugs, DT, ET, measured, omega, sigma, rebuild
     prediction <- predictAt(eta)
     if (length(prediction) != length(times)) return(NULL)
     prediction <- prediction[use]
+    if (gap) {
+      # Normal about the patient's own gap plus the mannitol, that gap
+      # integrated out (osmolarGapResiduals())
+      if (any(!is.finite(prediction))) return(NULL)
+      return(c(eta / omega, osmolarGapResiduals(measured$Concentration[use], prediction, gapSigma)))
+    }
     if (any(!is.finite(prediction)) || any(prediction <= 0)) return(NULL)
     c(eta / omega, (log(measured$Concentration[use]) - log(prediction)) / sigma)
   }
@@ -598,19 +624,32 @@ bayesianFitDrug <- function(drug, drugs, DT, ET, measured, omega, sigma, rebuild
   initialEntries <- initial[vapply(initial, function(e) is.null(e$companionOf), logical(1))]
   modelOwn <- if (identical(initialEntries, entries)) population else
     predict(initial[[drug]], base = initialEntries, keep = FALSE)
+  # A gap is reported as the gap: the patient's own, estimated with the
+  # individual's mannitol, plus each prediction's mannitol.  The model's line
+  # takes the same baseline, which is the patient's and not the model's.
+  gapBaseline <- NULL
+  shownPopulation <- modelOwn[use]
+  shownIndividual <- individual
+  if (gap) {
+    gapBaseline <- osmolarGapBaselineEstimate(measured$Concentration[use], individual, gapSigma)
+    shownPopulation <- osmolarGapPredicted(modelOwn[use], gapBaseline)
+    shownIndividual <- osmolarGapPredicted(individual, gapBaseline)
+  }
   list(
     clearance = exp(eta[1]),
     volume = exp(eta[2]),
     eta = eta,
     objective = fit$value,
-    priorObjective = bayesianObjective(c(0, 0), measured$Concentration[use], population[use],
-                                       omega, sigma),
+    priorObjective = if (gap) sum(osmolarGapResiduals(measured$Concentration[use], population[use],
+                                                      gapSigma)^2) else
+      bayesianObjective(c(0, 0), measured$Concentration[use], population[use], omega, sigma),
     converged = fit$converged,
     evaluations = length(tried),
     atLimit = any(abs(eta) > limit * (1 - 1e-6)),
     beforeAbsorption = sum(!use),
+    gapBaseline = gapBaseline,
     observations = data.frame(Time = times[use], Measured = measured$Concentration[use],
-                              Population = modelOwn[use], Individual = individual)
+                              Population = shownPopulation, Individual = shownIndividual)
   )
 }
 
@@ -626,7 +665,10 @@ bayesianFitDrug <- function(drug, drugs, DT, ET, measured, omega, sigma, rebuild
 #' @param DT the dose table, times in minutes
 #' @param ET the event table
 #' @param observations measured concentrations: `Drug`, `Time` (minutes) and
-#'   `Concentration` in the drug's plotted units (bayesianObservations())
+#'   `Concentration` in the drug's plotted units (bayesianObservations()); for
+#'   an osmotic agent (mannitol), whose plot is the serum osmolality, the
+#'   osmolar gap in mOsm/kg: the measured osmolality less (2 x sodium +
+#'   glucose / 18 + BUN / 2.8), sodium in mmol/L, glucose and BUN in mg/dL
 #' @param pkVariability the between-patient variability of clearance, percent
 #'   (the coefficient of variation of the clearance factor about the model's;
 #'   the name is from when one value served clearance and volume, and the
@@ -762,14 +804,37 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
     # Only the drug's own doses and its parents': with the interactions on,
     # another drug's dose counted (the same audit, H8)
     given <- DT$Drug %in% c(drug, parents) & suppressWarnings(as.numeric(DT$Dose)) > 0
-    if (!any(given, na.rm = TRUE)) {
+    # An osmotic agent's level is its osmolar gap (R/osmolarGap.R), and a gap
+    # needs no dose to mean something: before any mannitol it is the
+    # patient's own gap.  So such a drug's levels go on with no dose above 0,
+    # every one of them then "before the first dose", to the branch below
+    # that takes the patient's own gap from them; they were refused here, and
+    # the gap panel drawn at the prior's 10 (Devin's review of PR 1438)
+    gapDrug <- isOsmolarGapDrug(entry)
+    if (!any(given, na.rm = TRUE) && !gapDrug) {
       problems <- c(problems, sprintf(
         "%s has no dose above 0 yet, so its %s cannot be used.",
         drug, ngettext(nrow(rows), "measurement", "measurements")))
       next
     }
-    firstDose <- min(DT$Time[which(given)])
+    firstDose <- if (any(given, na.rm = TRUE)) min(DT$Time[which(given)]) else Inf
     early <- rows$Time <= firstDose
+    # A number no gap reaches is an osmolality typed in its place, or a link
+    # made while a level of mannitol was its osmolality: set aside and said.
+    if (gapDrug) {
+      notGap <- osmolarGapTooHigh(rows$Concentration)
+      if (any(notGap)) {
+        problems <- c(problems, sprintf(paste(
+          "%s: %d %s above %s mOsm/kg %s not used. A level of %s is its osmolar gap,",
+          "the measured osmolality less (2 x sodium + glucose/18 + BUN/2.8), not the osmolality itself."),
+          drug, sum(notGap), ngettext(sum(notGap), "level", "levels"), format(OSMOLAR_GAP_MAX),
+          ngettext(sum(notGap), "is", "are"), drug))
+        rows <- rows[!notGap, , drop = FALSE]
+      }
+      # A gap from before the first dose is this patient's own gap, and the
+      # fit uses it
+      early <- rep(FALSE, nrow(rows))
+    }
     if (any(early)) {
       problems <- c(problems, sprintf(
         "%s: %d %s at or before the first dose %s not used.", drug, sum(early),
@@ -793,6 +858,20 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
       rows <- rows[!late, , drop = FALSE]
     }
     if (nrow(rows) == 0) next
+    # Gaps from before the first dose alone say nothing of clearance or
+    # volume: they give the patient's own gap, which the gap panel is then
+    # drawn with, and no estimate
+    if (gapDrug && all(rows$Time <= firstDose)) {
+      own <- osmolarGapBaselineEstimate(rows$Concentration, 0, osmolarGapSigmaFromLog(sigma))
+      drugs[[drug]]$osmolarGapBaseline <- own
+      problems <- c(problems, sprintf(paste(
+        "%s: the %s so far %s from before the first dose, and %s this patient's own osmolar",
+        "gap without %s (%s mOsm/kg). A gap measured after a dose updates the clearance and volume."),
+        drug, ngettext(nrow(rows), "level", "levels"), ngettext(nrow(rows), "is", "are"),
+        ngettext(nrow(rows), "gives", "give"), drug,
+        trimws(formatC(own, digits = 3, format = "fg"))))
+      next
+    }
 
     # What the fit reads: the doses and events before its horizon, and the
     # drugs among them that reach this one (bayesianFitTables()).  A drug
@@ -883,9 +962,11 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
         drug))
     if (isTRUE(fit$atLimit))
       problems <- c(problems, sprintf(
-        paste("%s: the estimate reached the limit of the search (%s times the model's clearance",
-              "or volume). Check the measured values and their units."),
-        drug, format(BAYES_FACTOR_LIMIT)))
+        # the limit is either way: an estimate held at a twentieth was said
+        # to have reached "20 times" (ChatGPT's API audit, 2026-12-26, T7)
+        paste("%s: the estimate reached the limit of the search (a %sth of the model's clearance",
+              "or volume, or %s times it). Check the measured values and their units."),
+        drug, format(BAYES_FACTOR_LIMIT), format(BAYES_FACTOR_LIMIT)))
     newFits[[drug]] <- fit
 
     priors[[drug]] <- entry
@@ -907,6 +988,8 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
     updated$Color <- entry$Color
     updated$bayesian <- list(clearance = fit$clearance, volume = fit$volume,
                              n = nrow(rows))
+    # The patient's own osmolar gap, which the gap panel is drawn with
+    if (!is.null(fit$gapBaseline)) updated$osmolarGapBaseline <- fit$gapBaseline
     drugs[[drug]] <- updated
     # Its line without the antiseizure interactions shows what they do to
     # the drug as drawn, so it is the individual's too (Carbon's third UI
@@ -1008,11 +1091,18 @@ bayesianFitSummary <- function(drug, fit)
     change <- round(100 * (f - 1))
     if (change == 0) "as the model" else sprintf("%+d%%", change)
   }
-  sprintf("%s: clearance x %s (%s), volume x %s (%s); %d %s.",
+  text <- sprintf("%s: clearance x %s (%s), volume x %s (%s); %d %s.",
           drug, trimws(formatC(fit$clearance, digits = 3, format = "fg")), pct(fit$clearance),
           trimws(formatC(fit$volume, digits = 3, format = "fg")), pct(fit$volume),
           nrow(fit$observations),
           ngettext(nrow(fit$observations), "measurement", "measurements"))
+  # An osmotic agent's levels are osmolar gaps, and the fit also finds the
+  # patient's own gap (R/osmolarGap.R)
+  if (!is.null(fit$gapBaseline))
+    text <- paste0(text, sprintf(
+      " Read as the osmolar gap; this patient's own gap without %s is estimated at %s mOsm/kg.",
+      drug, trimws(formatC(fit$gapBaseline, digits = 3, format = "fg"))))
+  text
 }
 
 #' The updated drugs at the physiology sliders
@@ -1054,11 +1144,17 @@ bayesianAtPhysiology <- function(drawn, priors, rebuild)
     moved <- d %in% names(estimates) || (!is.null(formed) && formed %in% names(estimates))
     if (!moved) {
       if (!is.null(priors[[d]])) out[[d]] <- priors[[d]]
+      # the patient's own osmolar gap is the patient's at any physiology
+      # (R/osmolarGap.R)
+      if (!is.null(e[["osmolarGapBaseline", exact = TRUE]]))
+        out[[d]]$osmolarGapBaseline <- e[["osmolarGapBaseline", exact = TRUE]]
       next
     }
     entry <- rebuild(d, estimates)
     entry$Color <- e$Color
     entry$bayesian <- e$bayesian
+    if (!is.null(e[["osmolarGapBaseline", exact = TRUE]]))
+      entry$osmolarGapBaseline <- e[["osmolarGapBaseline", exact = TRUE]]
     # The pump ran on the library's model, at this physiology
     if (!is.null(e$tciModel)) entry$tciModel <- priors[[d]]
     out[[d]] <- entry

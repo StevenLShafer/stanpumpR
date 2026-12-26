@@ -111,6 +111,7 @@ helpStaticPages <- function() {
     "models/antiseizure-interactions", "Antiseizure drug interactions", "models",
     "models/bayesian",          "Bayesian updating from measured concentrations", "models",
     "models/tdm-schedule",      "Suggest a schedule from the Bayesian update", "models",
+    "models/osmolar-gap",       "Mannitol: monitoring by the osmolar gap", "models",
     "models/recovery",          "Time until threshold",            "models",
     "models/normalization",     "Normalization",                   "models",
     "models/suggest-algorithm", "How Suggest Dosing searches",     "models",

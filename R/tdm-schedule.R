@@ -75,6 +75,16 @@ tdmScheduleNonlinear <- function(drug, entry, concentrationUnits = NULL)
   if (isTRUE(units %in% c("INR", "ACT")))
     return(paste0("A schedule for ", drug, "'s ", units,
                   " is not yet offered: the ", units, " is not in proportion to the dose."))
+  # An osmotic agent's plot is the serum osmolality, most of which is not the
+  # drug: asked to hold mannitol's band, phase 1 wrote a continuous 29 g/hr,
+  # about 700 g a day (2026-12-25), several times the doses of the published
+  # cases of mannitol-induced renal failure.  Its monitored quantity is its
+  # osmolar gap (R/osmolarGap.R), and it is given as separate doses, which
+  # its units cannot yet write.
+  if (isTRUE(units %in% "mOsm") || isOsmolarGapDrug(entry))
+    return(paste0("A schedule for ", drug, " is not yet offered: its plot is the serum ",
+                  "osmolality, most of which is not ", drug, ", and it is given as separate ",
+                  "doses, which a schedule cannot write yet."))
   if (drugOnSaturableEngine(drug) || !is.null(entry$michaelisMenten))
     return(paste0("A schedule for ", drug, " is not yet offered: its elimination saturates, ",
                   "so its concentration is not in proportion to its dose."))
@@ -1389,6 +1399,26 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
        target = tdmScheduleTargetDefault(drug, drugDefaults),
        step = tdmScheduleStep(given), maxDose = NA_real_, lastLevel = lastLevel,
        halfLife = halfLife, course = course, aucFrom = aucFrom)
+}
+
+# What the dialog says when it can offer no drug of the dose table: the
+# general rule, then why each drug is not offered, in the order given (the
+# measured drugs first).  The rule alone left a clinician with mannitol and
+# its levels to work out which part of it mannitol fails (Devin's QA of PR
+# 1438); no more than TDM_SCHEDULE_REASONS_SHOWN, a notification being a
+# few lines.
+TDM_SCHEDULE_REASONS_SHOWN <- 3L
+tdmScheduleNoneText <- function(reasons = character(0))
+{
+  rule <- paste(
+    "No drug in the dose table can be given a schedule yet: phase 1 is for drugs",
+    "given at a rate or as repeated doses whose concentration is in proportion to the dose.")
+  reasons <- unique(as.character(reasons[!is.na(reasons) & nzchar(reasons)]))
+  if (length(reasons) == 0) return(rule)
+  shown <- utils::head(reasons, TDM_SCHEDULE_REASONS_SHOWN)
+  more <- length(reasons) - length(shown)
+  paste(c(rule, shown, if (more > 0) sprintf(
+    "And %d more %s.", more, ngettext(more, "drug", "drugs"))), collapse = " ")
 }
 
 # Why the dialog cannot offer a drug, or NULL: one that is drawn, not an

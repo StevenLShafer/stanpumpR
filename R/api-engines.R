@@ -28,6 +28,10 @@
 # gives it, raises a `stanpumpr_api_error` (apiError()) for a request that is
 # wrong, and returns a list the HTTP layer writes as JSON.  Within /gas/v1
 # and /tdm/v1 only add, never change a meaning.
+# One exception, a dated correction (Steven L. Shafer, 2026-12-26): a level of
+# an osmotic agent (mannitol) in /tdm/v1/fit is its osmolar gap, where until
+# that day it was the serum osmolality, which could not move the estimate
+# (R/osmolarGap.R).  No new version and no opt-in; not a precedent.
 
 GAS_API_VERSION <- "1"
 TDM_API_VERSION <- "1"
@@ -139,6 +143,8 @@ apiGasDoses <- function(doses, maximum)
   catalog <- apiGasCatalog()
   DT$Drug <- trimws(as.character(DT$Drug))
   DT$Units <- trimws(as.character(DT$Units))
+  if (is.logical(DT$Dose) && any(!is.na(DT$Dose)))
+    apiError("`doses` row ", which(!is.na(DT$Dose))[1], ": `Dose` must be a number, not true or false.")
   dose <- suppressWarnings(as.numeric(DT$Dose))
   for (i in seq_len(nrow(DT))) {
     row <- match(DT$Drug[i], catalog$Drug)
@@ -157,6 +163,44 @@ apiGasDoses <- function(doses, maximum)
   DT <- DT[order(DT$Time), , drop = FALSE]
   rownames(DT) <- NULL
   DT
+}
+
+# The gas request as it was sent (apiParseRequest() keeps it), for what
+# reading `runs` into a table loses: a null among the runs or inside one
+# reads as nothing given (ChatGPT's API audit, 2026-12-26, G3), and `true`
+# for a number becomes 1 as soon as another run gives the same name a number
+# (`[{"Q_cardiac": true}, {"Q_cardiac": 4}]` was run at 1 L/min; Devin's
+# review of PR 1435).  NULL for an R caller's list, which has lost nothing.
+apiGasShape <- function(sent)
+{
+  if (!is.list(sent) || is.null(names(sent))) return(invisible(NULL))
+  key <- function(s) gsub("[_ .]", "", tolower(s))
+  isObject <- function(x) is.list(x) && !is.null(names(x))
+  values <- function(x, where, inherit) {
+    for (k in names(x)) {
+      if (is.null(x[[k]]))
+        apiError("`", where, ".", k, "` is null; leave it out", inherit, ".")
+      if (is.logical(x[[k]]) && !k %in% GAS_API_FLAG_SETTINGS)
+        apiError("`", where, ".", k, "` must be a number, not true or false.")
+    }
+  }
+  for (i in seq_along(sent)) {
+    name <- names(sent)[i]
+    value <- sent[[i]]
+    if (key(name) %in% c("settings", "parameters")) {
+      if (is.list(value) && is.null(names(value)))
+        apiError("`", name, "` must be a JSON object, not an array.")
+      if (isObject(value)) values(value, name, ", or give it a value")
+    }
+    if (key(name) == "runs" && is.list(value) && is.null(names(value)))
+      for (r in seq_along(value)) {
+        where <- paste0(name, "[", r, "]")
+        if (!isObject(value[[r]]))
+          apiError("`", where, "` must be an object (`{}` for a run with nothing changed).")
+        values(value[[r]], where, " to take the request's own value")
+      }
+  }
+  invisible(NULL)
 }
 
 # One object of named numbers (a run's parameters or a request's settings)
@@ -199,6 +243,8 @@ apiGasSimulate <- function(request)
 {
   if (!is.list(request) || is.data.frame(request))
     apiError("The request must be a JSON object with `patient`, `doses` and `duration`.")
+  apiRequestShape(attr(request, "sent"), objects = c("patient", "output"), tables = "doses")
+  apiGasShape(attr(request, "sent"))
   output <- apiObject(apiField(request, "output"), "output")
   duration <- apiField(request, "duration")
   if (is.null(duration)) apiError("`duration` is required: the length of the run in minutes.")
@@ -211,14 +257,20 @@ apiGasSimulate <- function(request)
   times <- apiOutputTimes(if (is.null(apiField(output, "times")) && is.null(apiField(output, "interval")))
                             list(interval = max(1, ceiling(maximum / (GAS_API_MAX_TIMES - 1))))
                           else output,
-                          "minutes", maximum)
-  if (is.null(times)) apiError("output.interval must be a number of minutes.")
+                          "minutes", maximum, maxPoints = GAS_API_MAX_TIMES,
+                          pointsName = "times at most", native = FALSE)
   if (length(times) > GAS_API_MAX_TIMES)
     apiError("`output` asks for ", length(times), " times; ", GAS_API_MAX_TIMES, " at most.")
 
   parameterNames <- gasParameterNames()
   settings <- apiGasNumbers(apiField(request, "settings"), "settings", GAS_API_SETTINGS)
   parameters <- apiGasNumbers(apiField(request, "parameters"), "parameters", parameterNames)
+  # `deadSpace` is in both lists (a setting and a parameter of the model are
+  # one number here); given in both it became two columns, and the engine
+  # refused a `deadSpace.1` nobody sent (ChatGPT's API audit, 2026-12-26, G4)
+  both <- intersect(names(settings), names(parameters))
+  if (length(both))
+    apiError("`", both[1], "` is given in both `settings` and `parameters`; give it in one.")
 
   runs <- apiField(request, "runs")
   if (is.data.frame(runs))
@@ -228,7 +280,12 @@ apiGasSimulate <- function(request)
     })
   if (!is.null(runs) && (!is.list(runs) || !is.null(names(runs))))
     apiError("`runs` must be an array of objects, one per run.")
-  if (length(runs) == 0) runs <- list(list())
+  # an empty array is no run asked for, not one run (the same audit, G3)
+  if (!is.null(runs) && length(runs) == 0)
+    apiError("`runs` is empty; leave it out for one run, or give one object per run.")
+  if (is.null(runs)) runs <- list(list())
+  for (i in seq_along(runs)) if (is.null(runs[[i]]))
+    apiError("`runs[", i, "]` must be an object (`{}` for a run with nothing changed).")
   if (length(runs) > GAS_API_MAX_RUNS)
     apiError("`runs` has ", length(runs), " runs; ", GAS_API_MAX_RUNS, " at most.")
   runs <- lapply(seq_along(runs), function(i)
@@ -239,6 +296,14 @@ apiGasSimulate <- function(request)
   # any run has it, so a run that lacks it is run alone below.
   base <- c(settings, parameters)
   rows <- lapply(runs, function(r) utils::modifyList(base, r))
+  # The setting `cardiacOutput` replaces the model's own cardiac output, so a
+  # run that also gives the model parameter `Q_cardiac` would be run at the
+  # setting whatever its Q_cardiac: three runs sweeping Q_cardiac under one
+  # setting came back identical, with nothing said (the same audit, G2).
+  for (i in seq_along(rows)) if (all(c("cardiacOutput", "Q_cardiac") %in% names(rows[[i]])))
+    apiError("Run ", i, " has both the setting `cardiacOutput` and the model parameter `Q_cardiac`. ",
+             "The setting takes the place of the model's cardiac output, so `Q_cardiac` would ",
+             "change nothing; give one of them.")
   # the work, in the engine's steps, before any run is started
   changeTimes <- apiGasChangeTimes(DT$Time, maximum)
   counted <- list()
@@ -308,7 +373,10 @@ apiGasSimulate <- function(request)
 
   list(
     meta = apiMeta(GAS_API_VERSION, duration = maximum, runs = length(rows),
-                   units = list(partialPressure = "% of one atmosphere", MAC = "MAC",
+                   # the engine's unit, said whole: read as per cent of 760 mmHg
+                   # it is 6.6% too large (the same audit, G1)
+                   units = list(partialPressure = "% (100% = 713 mmHg, the dry gas of one atmosphere at 37 C)",
+                                MAC = "MAC",
                                 PETCO2 = "mmHg", PaCO2 = "mmHg", PaO2 = "mmHg", SaO2 = "%"),
                    reference = "https://stanpumpr.io"),
     patient = list(weight = patient$weight, weightUnit = "kg",
@@ -359,6 +427,8 @@ apiTdmFit <- function(request)
 {
   if (!is.list(request) || is.data.frame(request))
     apiError("The request must be a JSON object with `patient`, `doses`, `levels` and `duration`.")
+  apiRequestShape(attr(request, "sent"), objects = c("patient", "output", "variability"),
+                  tables = c("doses", "levels"))
   output <- apiObject(apiField(request, "output"), "output")
   unit <- apiChoice(apiField(request, "timeUnit", TIME_UNIT_DEFAULT), "timeUnit", names(TIME_UNITS))
   duration <- apiField(request, "duration")
@@ -370,7 +440,8 @@ apiTdmFit <- function(request)
   rawPatient <- apiField(request, "patient")
   patient <- apiPatient(rawPatient)
   apiRefuseUnknownDoseFields(apiField(request, "doses"))
-  DT <- apiDoses(apiField(request, "doses"), unit, maximum, allowIllicit = FALSE)
+  DT <- apiDoses(apiField(request, "doses"), unit, maximum, allowIllicit = FALSE,
+                 illicitOption = FALSE)
   drug <- unique(DT$Drug)
   if (length(drug) != 1)
     apiError("`doses` names ", length(drug), " drugs (", paste(drug, collapse = ", "),
@@ -388,6 +459,9 @@ apiTdmFit <- function(request)
   levels <- apiTable(apiField(request, "levels"), "`levels`", TDM_API_LEVEL_FIELDS)
   if (nrow(levels) > MAX_DOSE_ROWS) apiError("`levels` has more than ", MAX_DOSE_ROWS, " rows.")
   if (nrow(levels) > 0) {
+    if (is.logical(levels$Concentration) && any(!is.na(levels$Concentration)))
+      apiError("`levels` row ", which(!is.na(levels$Concentration))[1],
+               ": the concentration must be a number above 0, not true or false.")
     conc <- suppressWarnings(as.numeric(levels$Concentration))
     bad <- which(!is.finite(conc) | conc <= 0)
     if (length(bad))
@@ -407,15 +481,18 @@ apiTdmFit <- function(request)
   pkCV <- cv("clearance", BAYES_PK_VARIABILITY_DEFAULT, 1, 200)
   volumeCV <- cv("volume", BAYES_VOLUME_VARIABILITY_DEFAULT, 1, 200)
   residualCV <- cv("residual", BAYES_RESIDUAL_VARIABILITY_DEFAULT, 1, 200)
-  times <- apiOutputTimes(output, unit, maximum)
-  if (is.null(times)) apiError("output.interval must be a number; the fit has no native grid.")
+  times <- apiOutputTimes(output, unit, maximum, native = FALSE)
 
   warnings <- as.character(c(
     apiUnknownFields(request, TDM_API_REQUEST_FIELDS, "the request"),
     apiUnknownFields(rawPatient, API_PATIENT_FIELDS, "`patient`"),
     apiUnknownFields(variability, TDM_API_VARIABILITY_FIELDS, "`variability`"),
     apiUnknownFields(output, TDM_API_OUTPUT_FIELDS, "`output`"),
-    apiUnknownFields(apiTableFields(apiField(request, "levels")), TDM_API_LEVEL_FIELDS, "`levels`")))
+    apiUnknownFields(apiTableFields(apiField(request, "levels")), TDM_API_LEVEL_FIELDS, "`levels`"),
+    # as the Simulation API says it: a history wholly after the end came back
+    # as a curve of zeros with nothing said (ChatGPT's API audit, T2)
+    if (any(DT$Time > maximum))
+      paste0("Doses after the end of the simulation are ignored (", drug, ").")))
 
   noEvents <- data.frame(Time = numeric(0), Event = character(0))
   # every level is among the output times, so its prediction is simulated
@@ -458,8 +535,15 @@ apiTdmFit <- function(request)
     w <- sim[[drug]]$wide
     if (is.null(w) || nrow(levels) == 0) return(rep(NA_real_, nrow(levels)))
     w <- w[order(w$Time), ]
-    stats::approx(w$Time, w$Plasma, xout = levels$Time,
-                  ties = list("ordered", function(y) y[length(y)]), rule = 1)$y
+    y <- stats::approx(w$Time, w$Plasma, xout = levels$Time,
+                       ties = list("ordered", function(y) y[length(y)]), rule = 1)$y
+    # An osmotic agent's level is its osmolar gap, not the serum osmolality
+    # its curve is (R/osmolarGap.R): the prediction beside each level is of
+    # the gap, the patient's own (the fit's estimate) plus the mannitol
+    if (isOsmolarGapDrug(sim[[drug]]))
+      y <- osmolarGapPredicted(osmolarGapConcentration(sim[[drug]]$osmotic, y),
+                               osmolarGapBaselineOf(fit$drugs[[drug]]))
+    y
   }
   b <- fit$drugs[[drug]]$bayesian
   updated <- !is.null(b) && !is.null(b$clearance) && !is.null(b$volume)
@@ -472,8 +556,13 @@ apiTdmFit <- function(request)
                    variability = list(clearance = pkCV, volume = volumeCV, residual = residualCV),
                    reference = "https://stanpumpr.io"),
     patient = patient[c("weight", "height", "age", "sex")],
-    drug = list(Drug = drug,
-                ConcentrationUnits = apiConcentrationUnits(fit$priors[[drug]]$Concentration.Units)),
+    drug = c(list(Drug = drug,
+                  ConcentrationUnits = apiConcentrationUnits(fit$priors[[drug]]$Concentration.Units)),
+             # what a level of an osmotic agent is, and the patient's own gap
+             # the fit found (R/osmolarGap.R); no other drug has the fields
+             if (isOsmolarGapDrug(fit$priors[[drug]]))
+               list(LevelBasis = "osmolar gap, mOsm/kg",
+                    BaselineGap = osmolarGapBaselineOf(fit$drugs[[drug]]))),
     estimate = if (updated)
       list(updated = TRUE, clearance = b$clearance, volume = b$volume, levelsUsed = b$n)
     else list(updated = FALSE, clearance = 1, volume = 1, levelsUsed = 0L),
@@ -554,22 +643,52 @@ apiEngineGet <- function(value)
 
 # A mounted router: its routes, a 404 and an error handler in the APIs' shape
 # (a body plumber's own parser refuses arrives at the error handler)
-apiEngineRouter <- function(gets, posts)
+apiEngineRouter <- function(gets, posts, notice = NULL)
 {
   api <- plumber::pr()
   for (path in names(gets)) api <- plumber::pr_get(api, path, apiEngineGet(gets[[path]]))
   for (path in names(posts)) api <- plumber::pr_post(api, path, apiEnginePost(posts[[path]]))
-  api <- plumber::pr_set_404(api, function(req, res) {
-    res$status <- 404L
-    res$setHeader("Content-Type", "application/json")
-    res$body <- apiEngineJson(list(error = "No such endpoint; the guide is at / on this server."))
-    res
-  })
+  api <- plumber::pr_set_404(api, apiEngineNotFound(api, notice))
   plumber::pr_set_error(api, function(req, res, err) {
-    parsed <- tryCatch(apiParseRequest(req$postBody), error = function(e) e)
+    # a body plumber's own parser refused: say why, as the handler would have.
+    # Only for a POST, the one method with a body to misread: for any other,
+    # an unrelated failure would be reported as an empty request (ChatGPT's
+    # API audit, 2026-12-26, R6)
+    parsed <- if (identical(req$REQUEST_METHOD, "POST"))
+      tryCatch(apiParseRequest(req$postBody), error = function(e) e)
     apiEngineFail(res, if (inherits(parsed, "stanpumpr_api_error")) parsed else err)
   })
 }
+
+# The not-found handler of a router: 405 with an Allow header when the path
+# exists under another method, else 404, both in the APIs' error shape, and
+# with the digests' notice where the router is theirs.  plumber's own 405 is
+# turned off in apiRouter(): inside a mount it looks the stripped path up in
+# the OUTER router, so `POST /tci/v1/health` found the Simulation API's
+# `/health`, answered in plumber's shape with an empty Allow header, and the
+# TCI API's own handler never ran (ChatGPT's API audit, 2026-12-26, R5).
+apiEngineNotFound <- function(router, notice = NULL)
+{
+  force(router)
+  function(req, res) {
+    allowed <- tciApiAllowedMethods(router, req$PATH_INFO)
+    res$setHeader("Content-Type", "application/json")
+    if (length(allowed)) {
+      res$status <- 405L
+      res$setHeader("Allow", paste(allowed, collapse = ", "))
+      error <- paste0(req$REQUEST_METHOD, " is not allowed on this path; use ",
+                      paste(allowed, collapse = " or "), ".")
+    } else {
+      res$status <- 404L
+      error <- "No such endpoint; the guide is at / on this server."
+    }
+    res$body <- apiEngineJson(c(list(error = error), if (!is.null(notice)) list(notice = notice)))
+    res
+  }
+}
+
+# The public prefixes of the mounted APIs
+API_MOUNTS <- c("/tci/v1", "/gas/v1", "/tdm/v1", "/digests/v1")
 
 apiHealth <- function(version)
   function() list(status = "ok", apiVersion = version,
@@ -659,6 +778,13 @@ apiRouter <- function(router = NULL, docs = FALSE)
   # since plumber's own limit is one number for the whole process and is
   # applied before routing; Devin's review of PR 1421: at 1 MB a pump's
   # documented history of 20,000 events was refused before the TCI API saw it)
+  # A prefix without its slash (`/tci/v1`) is that API's, not the Simulation
+  # API's: it was answered by the mount at `/`, in the wrong API's error
+  # shape (ChatGPT's API audit, 2026-12-26, R3)
+  router <- plumber::pr_filter(router, "barePrefix", function(req, res) {
+    if (as.character(req$PATH_INFO) %in% API_MOUNTS) req$PATH_INFO <- paste0(req$PATH_INFO, "/")
+    plumber::forward()
+  })
   router <- plumber::pr_filter(router, "bodySize", function(req, res) {
     bytes <- suppressWarnings(as.numeric(req$CONTENT_LENGTH))
     if (length(bytes) != 1 || is.na(bytes)) bytes <- length(req$bodyRaw)
@@ -666,7 +792,10 @@ apiRouter <- function(router = NULL, docs = FALSE)
     if (!tci && isTRUE(bytes > API_MAX_BODY_BYTES)) {
       res$status <- 413L
       res$setHeader("Content-Type", "application/json")
-      res$body <- apiEngineJson(list(error = "The request body is over 1 MB."))
+      res$body <- apiEngineJson(c(
+        list(error = "The request body is over 1 MB."),
+        # every answer under the digests' prefix carries their notice
+        if (startsWith(as.character(req$PATH_INFO), "/digests/")) list(notice = DIGEST_NOTICE)))
       return(res)
     }
     plumber::forward()
@@ -685,7 +814,9 @@ apiRouter <- function(router = NULL, docs = FALSE)
                               plumber::pr(system.file("plumber", "plumber.R", package = "stanpumpR")))
   # after the Simulation API's file, which sets its own 1 MB for a service
   # hosted from that file alone
-  plumber::options_plumber(maxRequestSize = TCI_API_MAX_BODY_BYTES)
+  # and plumber's own 405 off: each router's not-found handler answers a
+  # wrong method itself (apiEngineNotFound(), tciApiNotFound())
+  plumber::options_plumber(maxRequestSize = TCI_API_MAX_BODY_BYTES, methodNotAllowed = FALSE)
   plumber::pr_set_docs(router, docs)
 }
 

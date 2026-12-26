@@ -307,3 +307,290 @@ test_that("a response past the host's limit is a 413 that says so", {
     expect_equal(apiRouter()$call(rookRequest("GET", "/gas/v1/parameters"))$status, 413L)
   })
 })
+
+# ChatGPT's audit of the live API at 90c8d70 (2026-12-26), each finding
+# reproduced on that commit before it was fixed.  The requests are JSON text,
+# as a client sends them: several of the defects were in what reading JSON
+# into tables loses.
+
+auditPatient <- '"patient":{"weight":70,"height":170,"age":50,"sex":"male"}'
+auditSim <- function(doses = '[{"drug":"fentanyl","time":0,"dose":100,"units":"mcg"}]',
+                     output = '"output":{"interval":5}', extra = "", patient = auditPatient)
+  sprintf('{%s,"duration":10,"doses":%s,%s%s}', patient, doses, output, extra)
+auditGas <- function(extra = "", settings = '"settings":{"step":1}')
+  paste0('{', auditPatient, ',"duration":20,"doses":[',
+         '{"Drug":"ventilation","Time":0,"Dose":6.2,"Units":"L/min (FGC)"},',
+         '{"Drug":"oxygen","Time":0,"Dose":6,"Units":"L/min"},',
+         '{"Drug":"sevoflurane","Time":0,"Dose":2,"Units":"%"}],"output":{"interval":10},',
+         settings, extra, '}')
+auditTdm <- function(extra = "", doses = paste0(
+    '[{"Drug":"vancomycin","Time":0,"Dose":1000,"Units":"mg"},',
+    '{"Drug":"vancomycin","Time":12,"Dose":1000,"Units":"mg"}]'), output = '"output":{"interval":12}')
+  sprintf('{%s,"timeUnit":"hours","duration":48,"doses":%s,%s%s}', auditPatient, doses, output, extra)
+# refused by the parser, or (given the API's own function) by that API
+auditRefused <- function(text, pattern, status = 400L, api = identity) {
+  e <- tryCatch(api(apiParseRequest(text)), stanpumpr_api_error = function(e) e)
+  expect_s3_class(e, "stanpumpr_api_error")
+  expect_equal(e$status, status)
+  expect_match(conditionMessage(e), pattern, fixed = TRUE)
+}
+
+test_that("a key written twice inside a row, a run or a multiplier is refused (S2, S3)", {
+  # the first value silently won: 10 mcg or 100 mcg by the order of the keys
+  auditRefused(auditSim('[{"drug":"fentanyl","time":0,"dose":10,"dose":100,"units":"mcg"}]'),
+               "`dose` is given more than once")
+  auditRefused(auditSim('{"drug":["fentanyl"],"time":[0],"dose":[10],"dose":[100],"units":["mcg"]}'),
+               "`dose` is given more than once")
+  auditRefused(auditSim(extra = ',"pkMultipliers":{"fentanyl":{"V1":0.5},"fentanyl":{"V1":2}}'),
+               "`fentanyl` is given more than once")
+  auditRefused(auditGas(',"runs":[{"endobronchial":true,"endobronchial":false}]'),
+               "`endobronchial` is given more than once")
+  auditRefused(auditTdm(',"levels":[{"Time":11.5,"Concentration":14,"Concentration":6}]'),
+               "`Concentration` is given more than once")
+  # an R caller's list
+  expect_error(apiPkMultipliers(list(fentanyl = list(V1 = 0.5), fentanyl = list(V1 = 2)), "fentanyl"),
+               "more than once", class = "stanpumpr_api_error")
+  # one key once is read as before
+  expect_type(apiParseRequest(auditSim()), "list")
+})
+
+test_that("true or false is not a number (S4, T1)", {
+  auditRefused(auditSim('[{"drug":"fentanyl","time":0,"dose":true,"units":"mcg"}]'),
+               "`doses` row 1: `dose` must be a number, not true or false.", api = apiSimulate)
+  # beside a number in another row, where reading the table makes it 1
+  auditRefused(auditSim('[{"drug":"fentanyl","time":0,"dose":5,"units":"mcg"},{"drug":"fentanyl","time":true,"dose":5,"units":"mcg"}]'),
+               "`doses` row 2: `time` must be a number", api = apiSimulate)
+  auditRefused(auditTdm(',"levels":[{"Time":4,"Concentration":true}]'),
+               "`levels` row 1: `Concentration` must be a number", api = apiTdmFit)
+  auditRefused(auditTdm(',"levels":[{"Time":4,"Concentration":3},{"Time":5,"Concentration":true}]'),
+               "`levels` row 2: `Concentration` must be a number", api = apiTdmFit)
+  # CodeRabbit on PR 1435: the Simulation API does not read `levels`, so it
+  # names the field in `warnings` whatever is in it
+  unread <- apiSimulate(apiParseRequest(auditSim(extra = ',"levels":[{"Concentration":true}]')))
+  expect_true(any(grepl("levels", unread$warnings, fixed = TRUE)))
+  expect_error(apiSimulate(apiParseRequest(sub('"age":50', '"age":true', auditSim()))),
+               "patient.age must be a number, not true or false", class = "stanpumpr_api_error")
+  expect_error(apiSimulate(apiParseRequest(sub('"duration":10', '"duration":true', auditSim()))),
+               "not true or false", class = "stanpumpr_api_error")
+  expect_error(apiGasSimulate(apiParseRequest(auditGas(',"parameters":{"Q_cardiac":true}'))),
+               "parameters.Q_cardiac` must be a number, not true or false", fixed = TRUE, class = "stanpumpr_api_error")
+  # an R caller's table
+  expect_error(apiGasSimulate(apiTestGasRequest(doses = list(
+    list(Drug = "ventilation", Time = 0, Dose = TRUE, Units = "L/min (FGC)")))),
+    "not true or false", class = "stanpumpr_api_error")
+  # a flag is still a flag
+  expect_equal(nrow(apiGasSimulate(apiParseRequest(auditGas(',"runs":[{"endobronchial":true}]')))$errors), 0)
+})
+
+test_that("an array is not an object, and a null is not a run (S5, G3)", {
+  # a patient in an array read as that patient, without the unknown-field warning
+  auditRefused(sub('"patient":\\{[^}]*\\}', '"patient":[{"weight":70,"height":170,"age":50,"sex":"male","creatnine":3}]',
+                   auditSim()), "`patient` must be a JSON object, not an array.", api = apiSimulate)
+  auditRefused(auditSim(extra = ',"options":[]'), "`options` must be a JSON object", api = apiSimulate)
+  auditRefused(auditSim(output = '"output":[]'), "`output` must be a JSON object", api = apiSimulate)
+  auditRefused(sub('"patient":\\{[^}]*\\}', '"patient":[{"weight":70,"height":170,"age":50,"sex":"male"}]', auditGas()),
+               "`patient` must be a JSON object", api = apiGasSimulate)
+  auditRefused(auditTdm(',"variability":[]'), "`variability` must be a JSON object", api = apiTdmFit)
+  # the gas API and the fit do not read `options`: named in `warnings`, not refused
+  expect_true(any(grepl("options", apiGasSimulate(apiParseRequest(auditGas(',"options":[]')))$warnings, fixed = TRUE)))
+  expect_error(apiSimulate(list(patient = data.frame(weight = 70, height = 170, age = 50, sex = "male"),
+                                duration = 10, doses = list(list(drug = "fentanyl", time = 0, dose = 1, units = "mcg")))),
+               "`patient` must be a JSON object", class = "stanpumpr_api_error")
+  gasRefused <- function(text, pattern)
+    expect_error(apiGasSimulate(apiParseRequest(text)), pattern, fixed = TRUE, class = "stanpumpr_api_error")
+  gasRefused(auditGas(',"runs":[{},null,{}]'), "`runs[2]` must be an object")
+  gasRefused(auditGas(',"runs":[null]'), "`runs[1]` must be an object")
+  gasRefused(auditGas(',"runs":[{"temperature":null},{"temperature":37}]'), "`runs[1].temperature` is null")
+  gasRefused(auditGas(settings = '"settings":{"step":1,"temperature":null}'), "`settings.temperature` is null")
+  gasRefused(auditGas(settings = '"settings":[]'), "`settings` must be a JSON object")
+  # Devin's review of PR 1435: beside a number in another run, `true` had
+  # already become 1 by the time the run was read
+  gasRefused(auditGas(',"runs":[{"Q_cardiac":true},{"Q_cardiac":4}]'),
+             "`runs[1].Q_cardiac` must be a number, not true or false.")
+  gasRefused(auditGas(',"runs":[{"temperature":37},{"temperature":false}]'),
+             "`runs[2].temperature` must be a number")
+  # and one API's field is only an unknown field to another, which warns of it
+  other <- apiSimulate(apiParseRequest(auditSim(extra = ',"parameters":[],"runs":[null]')))
+  expect_true(any(grepl("parameters", other$warnings, fixed = TRUE)))
+  expect_error(apiGasSimulate(apiParseRequest(auditGas(',"runs":[]'))), "`runs` is empty",
+               class = "stanpumpr_api_error")
+  # an object of nothing is still a run with nothing changed
+  out <- apiGasSimulate(apiParseRequest(auditGas(',"runs":[{},{}]')))
+  expect_equal(sort(unique(out$timeseries$run)), 1:2)
+})
+
+test_that("a setting that would mask a run's model parameter is refused (G2, G4)", {
+  # three runs sweeping Q_cardiac under settings.cardiacOutput came back identical
+  expect_error(apiGasSimulate(apiParseRequest(auditGas(
+    ',"runs":[{},{"Q_cardiac":3.5},{"Q_cardiac":7}]', '"settings":{"step":1,"cardiacOutput":4}'))),
+    "Run 2 has both the setting `cardiacOutput` and the model parameter `Q_cardiac`",
+    class = "stanpumpr_api_error")
+  # the sweep the client meant, as the setting or as the parameter
+  bySetting <- apiGasSimulate(apiParseRequest(auditGas(',"runs":[{"cardiacOutput":3.5},{"cardiacOutput":7}]')))
+  expect_false(isTRUE(all.equal(bySetting$timeseries$PaO2[bySetting$timeseries$run == 1],
+                                bySetting$timeseries$PaO2[bySetting$timeseries$run == 2])))
+  # deadSpace is in both lists: both at once made a column `deadSpace.1`
+  expect_error(apiGasSimulate(apiParseRequest(auditGas(
+    ',"parameters":{"deadSpace":0.5}', '"settings":{"step":1,"deadSpace":0.2}'))),
+    "`deadSpace` is given in both `settings` and `parameters`", class = "stanpumpr_api_error")
+  expect_equal(nrow(apiGasSimulate(apiParseRequest(auditGas(
+    settings = '"settings":{"step":1,"deadSpace":0.2}')))$errors), 0)
+})
+
+test_that("the gas pressure label says its own scale (G1)", {
+  units <- apiGasSimulate(apiParseRequest(auditGas()))$meta$units$partialPressure
+  expect_match(units, "713 mmHg", fixed = TRUE)
+  expect_false(grepl("of one atmosphere$", units))
+})
+
+test_that("an interval error names a remedy the endpoint takes (G5, T4)", {
+  gas <- function(interval) tryCatch(
+    apiGasSimulate(apiParseRequest(sub('"interval":10', paste0('"interval":', interval), auditGas()))),
+    stanpumpr_api_error = conditionMessage)
+  expect_equal(gas("0"), "output.interval must be greater than 0.")
+  expect_match(gas('"native"'), "no native grid", fixed = TRUE)
+  tiny <- gas("1e-05")
+  expect_match(tiny, "2000 times at most", fixed = TRUE)
+  # the interval it names is one the endpoint accepts
+  named <- as.numeric(sub("^.*\\((\\S+) minutes or more.*$", "\\1", tiny))
+  expect_lte(floor(20 / named) + 2, 2000)
+  expect_equal(nrow(apiGasSimulate(apiParseRequest(sub('"interval":10', paste0('"interval":', named),
+                                                       auditGas())))$errors), 0)
+  tdm <- function(interval) tryCatch(
+    apiTdmFit(apiParseRequest(auditTdm(output = paste0('"output":{"interval":', interval, '}')))),
+    stanpumpr_api_error = conditionMessage)
+  expect_equal(tdm("0"), "output.interval must be greater than 0.")
+  expect_match(tdm('"native"'), "no native grid", fixed = TRUE)
+  # the Simulation API, which has one, still offers it
+  expect_error(apiSimulate(apiParseRequest(auditSim(output = '"output":{"interval":0}'))),
+               'or "native"', fixed = TRUE, class = "stanpumpr_api_error")
+})
+
+test_that("the fit says a dose after the end was ignored, and refuses an illicit drug without a false remedy (T2, T3)", {
+  late <- apiTdmFit(apiParseRequest(auditTdm(doses = '[{"Drug":"vancomycin","Time":49,"Dose":1000,"Units":"mg"}]')))
+  expect_true(all(late$timeseries$Plasma == 0))
+  expect_true(any(grepl("after the end of the simulation are ignored", late$warnings, fixed = TRUE)))
+  # a dose AT the end is given, and nothing is said
+  atEnd <- apiTdmFit(apiParseRequest(auditTdm(doses = '[{"Drug":"vancomycin","Time":48,"Dose":1000,"Units":"mg"}]')))
+  expect_false(any(grepl("after the end", atEnd$warnings, fixed = TRUE)))
+  expect_gt(utils::tail(atEnd$timeseries$Plasma, 1), 0)
+  e <- tryCatch(apiTdmFit(apiParseRequest(paste0(
+    '{', auditPatient, ',"timeUnit":"hours","duration":24,"doses":[{"Drug":"carfentanil","Time":0,"Dose":1,"Units":"mcg"}],',
+    '"options":{"allowIllicitDrugs":true}}'))), stanpumpr_api_error = conditionMessage)
+  expect_match(e, "which this endpoint does not take", fixed = TRUE)
+  expect_false(grepl("allowIllicitDrugs", e, fixed = TRUE))
+  # the Simulation API, which has the option, still names it
+  expect_error(apiSimulate(apiParseRequest(auditSim('[{"drug":"carfentanil","time":0,"dose":1,"units":"mcg"}]'))),
+               "set options.allowIllicitDrugs to true", fixed = TRUE, class = "stanpumpr_api_error")
+})
+
+test_that("an estimate held at the lower limit is not said to be at 20 times (T7)", {
+  fit <- apiTdmFit(apiParseRequest(auditTdm(
+    ',"levels":[{"Time":11.5,"Concentration":14000},{"Time":23,"Concentration":22000}]')))
+  expect_equal(fit$estimate$clearance, 1 / BAYES_FACTOR_LIMIT)
+  limit <- grep("limit of the search", fit$warnings, value = TRUE)
+  expect_length(limit, 1)
+  expect_match(limit, "a 20th of the model's clearance or volume, or 20 times it", fixed = TRUE)
+})
+
+test_that("the format and the layout are read as HTTP and the guide say (S6, S7, S8)", {
+  expect_equal(apiNegotiateFormat(accept = "text/csv"), "csv")
+  expect_equal(apiNegotiateFormat(accept = "Text/CSV"), "csv")
+  expect_equal(apiNegotiateFormat(accept = "application/json;q=0, text/csv"), "csv")
+  expect_equal(apiNegotiateFormat(accept = "text/csv;q=0.2, application/xml;q=0.9"), "xml")
+  expect_equal(apiNegotiateFormat(accept = "text/csv, application/json"), "csv")
+  expect_equal(apiNegotiateFormat(accept = "*/*"), "json")
+  # JSON refused by name and nothing else accepted: not JSON all the same
+  # (Devin's review of PR 1435)
+  refused <- tryCatch(apiNegotiateFormat(accept = "application/json;q=0"), stanpumpr_api_error = function(e) e)
+  expect_equal(refused$status, 406L)
+  expect_equal(apiNegotiateFormat(accept = "image/png"), "json")
+  # CodeRabbit on PR 1435: a range is matched most specific first (the type,
+  # `type/*`, `*/*`), and q=0 on the type itself refuses it under any wildcard
+  expect_equal(apiNegotiateFormat(accept = "application/json;q=0, */*;q=0.1"), "csv")
+  expect_equal(apiNegotiateFormat(accept = "application/json;q=0, text/*"), "csv")
+  expect_equal(apiNegotiateFormat(accept = "application/json;q=0, application/*"), "xlsx")
+  expect_equal(apiNegotiateFormat(accept = "text/*"), "csv")
+  expect_equal(apiNegotiateFormat(accept = "application/*"), "json")
+  expect_equal(apiNegotiateFormat(accept = "text/csv;q=0.5, */*;q=0.4"), "csv")
+  expect_equal(apiNegotiateFormat(accept = "*/*;q=0.9, text/csv;q=0.5"), "json")
+  none <- tryCatch(apiNegotiateFormat(accept = "*/*;q=0"), stanpumpr_api_error = function(e) e)
+  expect_equal(none$status, 406L)
+  expect_equal(apiNegotiateFormat(accept = "text/xml"), "xml")
+  expect_equal(apiNegotiateFormat(accept = NULL), "json")
+  expect_equal(apiNegotiateFormat(query = "xml", accept = "text/csv"), "xml")
+  skip_if_not_installed("plumber")
+  pr <- apiRouter()
+  header <- function(body, query = "") {
+    res <- pr$call(rookRequest("POST", "/simulate", body, query = query))
+    list(status = res$status, first = strsplit(as.character(res$body), "\n", fixed = TRUE)[[1]][1])
+  }
+  # `Output` is `output`, layout included
+  wide <- header(auditSim(output = '"Output":{"layout":"wide","format":"csv","interval":5}'))
+  expect_match(wide$first, "fentanyl Plasma", fixed = TRUE)
+  # an unknown `output2` is not `output`
+  long <- header(auditSim(output = '"output2":{"layout":"wide","interval":5}'), "?format=csv")
+  expect_match(long$first, '"Drug","Time"', fixed = TRUE)
+  # a query parameter does not excuse a duplicate in the body
+  expect_equal(header(auditSim(output = '"output":{"layout":"wide","layout":"long","interval":5}'),
+                      "?layout=wide&format=csv")$status, 400L)
+})
+
+test_that("a wrong method is a 405 in each API's own shape, with its Allow header (R5)", {
+  skip_if_not_installed("plumber")
+  pr <- apiRouter()
+  expect_false(plumber::options_plumber()$plumber.methodNotAllowed)
+  ask <- function(method, path) {
+    res <- pr$call(rookRequest(method, path, if (method == "POST") "{}"))
+    list(status = res$status, allow = res$headers$Allow,
+         body = jsonlite::fromJSON(res$body, simplifyVector = FALSE))
+  }
+  # the two TCI paths whose names the Simulation API also has
+  for (path in c("/tci/v1/health", "/tci/v1/drugs", "/tci/v1/openapi.json")) {
+    r <- ask("POST", path)
+    expect_equal(r$status, 405L, info = path)
+    expect_equal(r$allow, "GET", info = path)
+    expect_equal(r$body$errors[[1]]$code, "METHOD_NOT_ALLOWED", info = path)
+    expect_equal(r$body$apiVersion, TCI_API_VERSION, info = path)
+  }
+  expect_equal(ask("GET", "/tci/v1/drugs/propofol/rate")$allow, "POST")
+  wrong <- list(c("POST", "/health", "GET"), c("GET", "/simulate", "POST"), c("POST", "/drugs", "GET"),
+                c("POST", "/gas/v1/health", "GET"), c("POST", "/gas/v1/gases", "GET"),
+                c("GET", "/gas/v1/simulate", "POST"), c("GET", "/tdm/v1/fit", "POST"),
+                c("POST", "/tdm/v1/drugs", "GET"), c("POST", "/digests/v1/health", "GET"),
+                c("POST", "/digests/v1/search", "GET"), c("POST", "/digests/v1/kinds", "GET"),
+                c("POST", "/digests/v1/cards/1001354", "GET"))
+  for (w in wrong) {
+    r <- ask(w[1], w[2])
+    expect_equal(r$status, 405L, info = w[2])
+    expect_equal(r$allow, w[3], info = w[2])
+    expect_match(r$body$error, "is not allowed on this path", fixed = TRUE, info = w[2])
+    # every answer under the digests' prefix carries their notice
+    expect_equal(is.null(r$body$notice), !startsWith(w[2], "/digests/"), info = w[2])
+  }
+  # the right method still answers
+  expect_equal(ask("GET", "/health")$status, 200L)
+  expect_equal(ask("GET", "/tci/v1/health")$status, 200L)
+  expect_equal(ask("GET", "/gas/v1/health")$status, 200L)
+  # and no such path is a 404, in JSON
+  expect_equal(ask("GET", "/nothing")$status, 404L)
+  expect_equal(ask("GET", "/gas/v1/nothing")$status, 404L)
+  expect_equal(ask("GET", "/digests/v1/nothing")$body$notice, DIGEST_NOTICE)
+})
+
+test_that("a prefix without its slash is that API's (R3), and the digests' 413 has the notice (R2)", {
+  skip_if_not_installed("plumber")
+  pr <- apiRouter()
+  body <- function(res) jsonlite::fromJSON(res$body, simplifyVector = FALSE)
+  bare <- pr$call(rookRequest("GET", "/tci/v1"))
+  expect_equal(bare$status, 404L)
+  expect_equal(body(bare)$errors[[1]]$code, "NOT_FOUND")
+  for (prefix in c("/gas/v1", "/tdm/v1", "/digests/v1"))
+    expect_equal(pr$call(rookRequest("GET", prefix))$status, 404L, info = prefix)
+  expect_equal(body(pr$call(rookRequest("GET", "/digests/v1")))$notice, DIGEST_NOTICE)
+  big <- paste0("{}", strrep(" ", 1e6))
+  over <- pr$call(rookRequest("POST", "/digests/v1/search", big))
+  expect_equal(over$status, 413L)
+  expect_equal(body(over)$notice, DIGEST_NOTICE)
+  expect_null(body(pr$call(rookRequest("POST", "/gas/v1/simulate", big)))$notice)
+})

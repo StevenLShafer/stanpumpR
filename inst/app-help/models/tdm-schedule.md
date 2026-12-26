@@ -80,6 +80,7 @@ Finally the rounded schedule is simulated once more, as the plot will run it, an
 
   A later phase will continue the search for them, after the Bayesian update learns to estimate phenytoin's Km and warfarin's sensitivity.
 - **A table of default targets.** Vancomycin's AUC over each 24 hours at steady state is now a target you can choose (the read-as **Area under the curve over 24 hours**), but its band, 400 to 600 mg·h/L, is typed, since the plotted band is a concentration rather than an AUC. A later phase adds a table of targets, each read in its source — busulfan's and carboplatin's course AUCs among them — so they need not be typed. 5-fluorouracil's AUC target waits on saturable elimination.
+- **Mannitol.** Its plot is the serum osmolality, most of which is not mannitol, so the plotted band is not a target for a mannitol schedule, and mannitol is given as separate doses that its units cannot yet write. Its measured level is its osmolar gap; see [Mannitol: monitoring by the osmolar gap](help:models/osmolar-gap).
 - **Single doses, each chosen.** A unit with no rate and no repetition (`mg`, `mg PO`) is not offered yet.
 - **Uncertainty.** The schedule says nothing about the probability of landing in the band.
 

@@ -107,7 +107,9 @@ default, a bound or a status. Clients ignore response fields and warning codes
 they do not know; the server **rejects request fields it does not know**
 (`UNKNOWN_FIELD`), so a typo can never silently fall back to a default.
 Breaking changes go to `/tci/v2`. Every body, including errors and `/health`,
-carries `apiVersion` (`"1.0"`; the minor part is bumped on additions).
+carries `apiVersion` (`"1.0"`; the minor part is bumped on additions), except
+`GET /tci/v1/drugs/{drug}/model`, which returns exactly the `model` block of a
+rate response, and `GET /tci/v1/openapi.json`, which is the OpenAPI document.
 
 ## 4. The `rate` request
 
@@ -163,7 +165,7 @@ plasma holds the target and the pump runs 40.4 mL/hr.
 | `drug` | no | If present must equal the path drug (else 400 `DRUG_MISMATCH`). Include it so a stored body is self-describing. |
 | `now` | yes | The controller's clock at the moment the request is formed. RFC 3339 string with a mandatory `Z` or offset and optional fractional seconds. **All computation uses this clock**; the server's clock is only reported. A JSON number here is `INVALID_TYPE` (seconds-versus-milliseconds errors are not survivable). |
 | `patient.weight` | yes | kg, `MIN_WEIGHT`–`MAX_WEIGHT` (0.1–500). |
-| `patient.height` | yes | cm, `MIN_HEIGHT`–`MAX_HEIGHT` (10–200). |
+| `patient.height` | yes | cm, `MIN_HEIGHT`–`MAX_HEIGHT` (20–250). |
 | `patient.age` | yes | years, decimal allowed, `MIN_AGE`–`MAX_AGE` (0–90). |
 | `patient.sex` | yes | `"male"` or `"female"` (`SEX_VALUES`), nothing else. |
 | `infusate.concentration`, `infusate.units` | if any `mL` quantity appears anywhere | The syringe now on the pump: concentration `≥ TCI_API_MIN_INFUSATE` (0.001, in the infusate's own units: 0.001 mg/mL or 0.001 mcg/mL; less is 422 `INVALID_VALUE`, in the request and in a history infusate event alike), units `mg/mL` or `mcg/mL`. Must equal the last `infusate` history event if there is one (`INFUSATE_MISMATCH`); with infusate events in the history it prices only the `mL` quantities at or after the first of them (§4.2). |
@@ -288,7 +290,10 @@ delivered segment's span, then walks the timeline from the first event to
 `p ← p·exp(−λ dt) + pinf·R·(1 − exp(−λ dt))`, likewise `e` with the four
 effect-site eigenvalues; a bolus `A` adds `pbolus·A`, `ebolus·A`. This is
 `tciSchedule()`'s `advance()` and STANPUMP's "bring model forward". The
-integral of the rate function plus the boluses is `delivered.fromHistory`.
+integral of the rate function is `delivered.fromHistory`: what passed
+through the pump, delivered segments included. A bolus given by hand is in
+the model's state but not in this total, which is compared with the pump's
+own totaliser, and the totaliser cannot know of it.
 The implementation does not step through the timeline: the system is linear,
 so it sums each piece's and each bolus's closed-form contribution to the seven
 amplitudes (superposition), which equals the recurrence to rounding (test
@@ -495,7 +500,7 @@ what to run if the next command does not arrive:
   },
   "state": {
     "units": "mcg/mL",
-    "now":         { "cp": 3.005, "ce": 3.007, "p": [1.627, 1.186, 0.1918], "e": [18.93, 1.266, 0.1927, -17.38] },
+    "now":         { "cp": 3.005, "ce": 3.007, "p": [1.627, 1.186, 0.1918], "e": [18.93, 1.266, 0.1927, -17.39] },
     "effectiveAt": { "cp": 3.005, "ce": 3.007 },
     "holdUntil":   { "cp": 3.000, "ce": 3.006 }
   },
