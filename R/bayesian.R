@@ -883,9 +883,11 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
         drug))
     if (isTRUE(fit$atLimit))
       problems <- c(problems, sprintf(
-        paste("%s: the estimate reached the limit of the search (%s times the model's clearance",
-              "or volume). Check the measured values and their units."),
-        drug, format(BAYES_FACTOR_LIMIT)))
+        # the limit is either way: an estimate held at a twentieth was said
+        # to have reached "20 times" (ChatGPT's API audit, 2026-12-26, T7)
+        paste("%s: the estimate reached the limit of the search (a %sth of the model's clearance",
+              "or volume, or %s times it). Check the measured values and their units."),
+        drug, format(BAYES_FACTOR_LIMIT), format(BAYES_FACTOR_LIMIT)))
     newFits[[drug]] <- fit
 
     priors[[drug]] <- entry

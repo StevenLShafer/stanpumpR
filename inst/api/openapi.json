@@ -101,7 +101,7 @@
       "post": {
         "tags": ["controller"],
         "summary": "The next infusion rate",
-        "description": "The controller. From the patient, the syringe, the pump's limits, the target, the command latency and update interval, and the whole record of what the pump has delivered, computes the rate to run for the coming interval (`rate`), how long to run it (`segment`), what to run if the next command does not arrive (`fallback`), the timing of the command and of the next request, the model state and the predictions. The body must be a JSON object with `Content-Type: application/json`; a body that is not JSON is 400 INVALID_JSON. Validation stops at the first failure in dependency order; the error body carries the code, a message and an RFC 6901 JSON pointer to the field at fault. The pump enforces its own limits whatever the response says (the safety contract, section 7 of the specification).",
+        "description": "The controller. From the patient, the syringe, the pump's limits, the target, the command latency and update interval, and the whole record of what the pump has delivered, computes the rate to run for the coming interval (`rate`), how long to run it (`segment`), what to run if the next command does not arrive (`fallback`), the timing of the command and of the next request, the model state and the predictions. The body must be a JSON object and should be sent with `Content-Type: application/json` (the server reads it as JSON whatever type is declared); a body that is not JSON is 400 INVALID_JSON. Validation stops at the first failure in dependency order; the error body carries the code, a message and an RFC 6901 JSON pointer to the field at fault. The pump enforces its own limits whatever the response says (the safety contract, section 7 of the specification).",
         "operationId": "rate",
         "parameters": [ { "$ref": "#/components/parameters/drug" } ],
         "requestBody": {
@@ -836,7 +836,7 @@
       },
       "Delivered": {
         "type": "object",
-        "description": "The integral of the history (pump delivery plus boluses) and the pump's totaliser, both in the drug's base mass unit.",
+        "description": "The integral of what the history says passed through the pump (rate changes and delivered segments; a bolus given by hand is not in it) and the pump's totaliser, both in the drug's base mass unit.",
         "required": ["fromHistory", "units"],
         "properties": {
           "fromHistory": { "type": "number" },
@@ -902,7 +902,7 @@
           },
           "state": {
             "units": "mcg/mL",
-            "now":         { "cp": 3.005, "ce": 3.007, "p": [1.627, 1.186, 0.1918], "e": [18.93, 1.266, 0.1927, -17.38] },
+            "now":         { "cp": 3.005, "ce": 3.007, "p": [1.627, 1.186, 0.1918], "e": [18.93, 1.266, 0.1927, -17.39] },
             "effectiveAt": { "cp": 3.005, "ce": 3.007 },
             "holdUntil":   { "cp": 3.000, "ce": 3.006 }
           },

@@ -24,7 +24,7 @@ addresses answers every path.  The service is a container:
 
 **What was tested, in a cloud session on 2026-12-25**: the image builds in
 about a minute, starts in 3 seconds, uses about 150 MB, and answers
-`/health` on all four prefixes with the commit, and `POST /simulate`,
+`/health` on all five prefixes with the commit, and `POST /simulate`,
 `/gas/v1/simulate` and `/tdm/v1/fit`.  **Not tested**: anything on Google
 Cloud itself.  The `gcloud` commands and the domain steps below are written
 from Google's documentation and from memory of it, not run; where the
@@ -66,7 +66,7 @@ deploys keep it:
 
 **What proves it worked**: `gcloud run services describe stanpumpr-api
 --region us-central1 --format 'value(status.url)'` prints the service's
-`run.app` address, and there all four of these return `"status":"ok"` with
+`run.app` address, and there all of these return `"status":"ok"` with
 the commit just built:
 
     /health    /tci/v1/health    /gas/v1/health    /tdm/v1/health
