@@ -19,6 +19,16 @@
 # plain "mg over 30 min" becomes "mg/hr".  Overlapping finite infusions of one
 # drug are not supported (the rate rows would step rather than add); the
 # aminoglycoside intervals (q8h and longer) never overlap a 30-minute infusion.
+#
+# Mannitol's are in grams: "g over 30 min" and "g/kg over 30 min"
+# (finiteInfusionGramUnits), repeated every 8, 6 or 4 hours ("tid", "qid",
+# "q4h"), which become "g/hr" and "g/kg/hr" rate pairs (Steven L. Shafer,
+# 2026-12-26: "Build both").  Thirty minutes is the label's own (0.25 g/kg
+# "as an intravenous infusion over 30 minutes which may be repeated every six
+# to eight hours") and Rudehill 1993's; a dose over another length is still
+# entered as a rate and a 0.  A finite infusion's 0 row also ends a
+# continuous rate of the same drug that was running beside it, since one
+# rate is in force at a time: the two are not meant to be mixed.
 
 # Which units are a finite infusion: "<amount> over <minutes> min", the base
 # form only (the scheduled form ends in its frequency, and is turned into the
@@ -37,9 +47,10 @@ finiteInfusionMinutes <- function(units) {
   out
 }
 
-# The "mg/hr" (or "mg/kg/hr") rate unit a finite infusion delivers at.
+# The rate unit a finite infusion delivers at: the unit's own amount, per
+# hour ("mg over 30 min" -> "mg/hr", "g/kg over 30 min" -> "g/kg/hr").
 finiteInfusionRateUnit <- function(units) {
-  ifelse(grepl("^mg/kg ", as.character(units)), "mg/kg/hr", "mg/hr")
+  sub(" over [0-9.]+ min$", "/hr", as.character(units))
 }
 
 # Rewrite each finite-infusion row of one drug's dose table into a rate on at

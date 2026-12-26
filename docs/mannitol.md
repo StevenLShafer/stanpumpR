@@ -15,7 +15,9 @@ osmolality(t) = baseline + 0.555 × Cp(t)
 - 0.555 is the net rise in measured osmolality per mOsm/L of plasma mannitol
   (see *The pharmacodynamic link*, below).
 
-Doses are entered as infusions only, in g/hr or g/kg/hr: mannitol is run in
+Doses are entered as infusions only: as a dose over 30 minutes (g over 30 min
+or g/kg over 30 min, alone or repeated every 8, 6 or 4 hours; *Dose units*,
+below), or as a rate in g/hr or g/kg/hr. Mannitol is run in
 over 15 to 60 minutes, never pushed, and the library offers no bolus unit for
 it (a dose is a rate, stopped with a rate of zero). The shaded band is 300–320
 mOsm/kg, the usual target range during osmotherapy, with 320 the conventional
@@ -346,6 +348,39 @@ García-Morales 2004 also checks two things in the model itself:
   was changed on (*Whose clearance it is*, above). With the reference man's
   clearance at 86 mL/min the troughs are 3.6, 6.0 and 11.1 mmol/L.
 
+### Dose units — added 2026-12-26
+
+Until 2026-12-26 mannitol was offered only as a rate, g/hr or g/kg/hr, so one
+dose was two rows (the rate, and a zero when it stops) and eight doses were
+sixteen. It now also offers a dose over 30 minutes, on the finite-infusion
+mechanism built for the aminoglycosides (`R/finite-infusion.R`):
+
+| Unit | What one row does |
+|---|---|
+| `g over 30 min`, `g/kg over 30 min` | One dose, infused over 30 minutes from the row's time |
+| the same with `tid`, `qid` or `q4h` | That dose every 8, 6 or 4 hours to the end of the plot; a 0 in the same unit stops it |
+
+Thirty minutes is the label's own figure for raised intracranial pressure
+("0.25 gram/kg given intravenously as an intravenous infusion over 30 minutes
+which may be repeated every six to eight hours") and the length Rudehill's
+study used; Kaneda's doses ran over 15 minutes. A dose over another length is
+still entered as a rate and a zero. `expandFiniteInfusions()` rewrites each
+row into the `g/hr` or `g/kg/hr` rate and its zero before the engine sees it,
+so a dose over 30 minutes is drawn exactly as those two rows would be (held to
+1e-12 by `test-finite-infusion.R`).
+
+Two limits, both the mechanism's:
+
+- One rate is in force at a time, so the end of a 30-minute dose also ends a
+  continuous rate of mannitol running beside it. The two are not meant to be
+  mixed.
+- **Stop** in the plot's dose dialog stops a schedule from its next dose; it
+  does not cut short a 30-minute dose already running.
+
+The default unit is still g/hr. Suggest a schedule is still refused for
+mannitol: the unit is for entering what was given, and the teaching scenario
+`mannitol-osmolar-gap` now holds its eight doses as two rows.
+
 ### Decided on 2026-12-26
 
 Four questions were put to Dr Shafer on 2026-12-25 and 2026-12-26. He asked
@@ -357,11 +392,7 @@ be built ("Build both"):
    clearance it is*, above.
 2. **The renal slider moved only 80% of mannitol's clearance.** It moves all
    of it: *The renal share of the Physiology panel*, above.
-3. **Intermittent dose units.** To be built next, in a pull request of its
-   own: "g over 30 min" and "g/kg over 30 min", repeated every 8, 6 or 4
-   hours, on the finite-infusion mechanism the aminoglycosides use. Thirty
-   minutes is what the label gives (0.25 g/kg over 30 minutes, repeated every
-   six to eight hours) and what Rudehill used.
+3. **Intermittent dose units.** Built: *Dose units*, below.
 
 ### Open decisions
 

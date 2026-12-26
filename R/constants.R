@@ -533,6 +533,19 @@ FINITE_INFUSION_MINUTES <- 30
 finiteInfusionBaseUnits <- as.vector(outer(
   c("mg", "mg/kg"), FINITE_INFUSION_MINUTES,
   function(a, d) paste0(a, " over ", d, " min")))
+# The same in grams, for mannitol ("g over 30 min", "g/kg over 30 min"): the
+# label's dose for raised intracranial pressure is 0.25 g/kg "as an
+# intravenous infusion over 30 minutes which may be repeated every six to
+# eight hours", and a dose entered as a rate is two rows, sixteen for eight
+# doses.  Rewritten to "g/hr" and "g/kg/hr" rate pairs by the same
+# expandFiniteInfusions().  Their scheduled forms, every 8, 6 or 4 hours
+# ("tid", "qid", "q4h"), are added to scheduledUnits below.  (Claude Code,
+# 2026-12-26, at the request of Steven L. Shafer: "Build both".)
+finiteInfusionGramUnits <- as.vector(outer(
+  c("g", "g/kg"), FINITE_INFUSION_MINUTES,
+  function(a, d) paste0(a, " over ", d, " min")))
+# How often a finite infusion in grams repeats: every 8, 6 or 4 hours.
+FINITE_INFUSION_GRAM_FREQUENCIES <- c("tid", "qid", "q4h")
 infusionUnits <- c("g/min","g/hr","g/kg/hr","mg/min","mg/hr","mg/kg/min","mg/kg/hr","mcg/min","mcg/hr","mcg/kg/min","mcg/kg/hr",
                    # nanogram rates: the prostacyclins (treprostinil, epoprostenol) are dosed in ng/kg/min
                    "ng/min","ng/kg/min",
@@ -768,7 +781,8 @@ allUnits <- c(bolusUnits, infusionUnits, poUnits, poRateUnits, enteralRateUnits,
               ivPotencyUnits, ivPotencyBodySizeUnits, milliunitRateUnits, aminophyllineUnits, caffeineCitrateUnits,
               caffeineSodiumBenzoateUnits,
               valganciclovirUnits, quinidineSulfateUnits, mycophenolateMofetilUnits, tdRateUnits,
-              isavuconazoniumUnits, coartemUnits, finiteInfusionBaseUnits)
+              isavuconazoniumUnits, coartemUnits, finiteInfusionBaseUnits,
+              finiteInfusionGramUnits)
 
 # Target-controlled infusion (tci.R).  The "dose" of a target row is the target
 # concentration, in the drug's concentration units per ml.
@@ -862,7 +876,9 @@ scheduledUnits <- c(
   # aminoglycosides: "mg over 30 min qd").  Its base, "mg over 30 min", is
   # rewritten to a rate pair by expandFiniteInfusions() after this expands the
   # repeats; q8h extended-interval dosing is qd here.
-  as.vector(t(outer(finiteInfusionBaseUnits, c("qd", "bid", "tid"), paste)))
+  as.vector(t(outer(finiteInfusionBaseUnits, c("qd", "bid", "tid"), paste))),
+  # Mannitol's, in grams, every 8, 6 or 4 hours ("g/kg over 30 min qid")
+  as.vector(t(outer(finiteInfusionGramUnits, FINITE_INFUSION_GRAM_FREQUENCIES, paste)))
 )
 
 # Units for the inhaled gases (Class "gas" in drugDefaults_global.csv): carrier
