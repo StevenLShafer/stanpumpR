@@ -3982,6 +3982,22 @@ app_server <- function(input, output, session) {
                     signif(stats::approx(cm$Time, column, e$x, rule = 2)$y * factor, 3), " ", units))
     }
 
+    # An osmolar gap panel (R/osmolarGap.R): the predicted gap, and the two
+    # things it is made of, this patient's own gap and the mannitol.
+    gapDrug <- osmolarGapSeriesDrug(drug)
+    if (!is.na(gapDrug))
+    {
+      rows <- plotResults[as.character(plotResults$Drug) == drug, ]
+      if (nrow(rows) < 2) return(NULL)
+      gap <- panelSeriesAt(rows, e$x)
+      own <- osmolarGapBaselineOf(drugs()[[gapDrug]])
+      units <- sub("^.*\\((.*)\\)\\s*$", "\\1", yaxis)
+      return(paste0("Time: ", hoverTime(e$x), ", ", gapDrug, " ", OSMOLAR_GAP_PANEL, ": ",
+                    signif(gap, 3), " ", units, " (this patient's own gap ", signif(own, 3),
+                    " + ", gapDrug, " ", signif(max(gap - own, 0) / OSMOLAR_GAP_PER_MMOL, 3),
+                    " mmol/L)"))
+    }
+
     # A tolerance or tachyphylaxis panel (R/pdAdaptation.R): the share of the
     # naive potency (or effect) left, and, as wind chill is reported, what the
     # concentration works like.
@@ -4272,6 +4288,9 @@ app_server <- function(input, output, session) {
       # where a clinician reading a redose prompt reaches for the dose dialog
       attained <- targetAttainmentSeriesDrug(drug, names(targetAttainmentRuns()))
       if (!is.na(attained)) drug <- attained
+      # And on its osmolar gap panel (R/osmolarGap.R)
+      gapOf <- osmolarGapSeriesDrug(drug)
+      if (!is.na(gapOf)) drug <- gapOf
       drug <- alternativeModelParent(drug)
       # And a click on a metabolite that is only ever formed (no dose units)
       # on the drug that forms it

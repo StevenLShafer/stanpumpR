@@ -132,8 +132,10 @@ bayesVolumeFromLink <- function(stateInput)
 # The unit of each drug's plot, as the panel names it: "amiodarone: mcg/mL",
 # or the unit used outside the United States where the box is ticked
 # (R/internationalUnits.R), which is what the panel's own title then says
+# An osmotic agent's level is its osmolar gap, and the line says so
+# (R/osmolarGap.R): "mannitol: mOsm/kg, the osmolar gap".
 bayesUnitsText <- function(drugs, drugDefaults, international = FALSE) {
-  paste0(drugs, ": ", concentrationUnitText(drugs, drugDefaults, international))
+  paste0(drugs, ": ", osmolarGapLevelUnits(drugs, drugDefaults, international))
 }
 
 #' The Bayesian Updating panel's server

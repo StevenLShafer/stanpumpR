@@ -50,7 +50,9 @@ drugs' estimates)}
 \value{
 a list: \code{clearance}, \code{volume} (the factors), \code{eta}, \code{objective}
 and \code{priorObjective}, \code{converged}, \code{atLimit}, and \code{observations}, a data
-frame of Time, Measured, Population and Individual (the predictions)
+frame of Time, Measured, Population and Individual (the predictions); for
+an osmotic agent also \code{gapBaseline}, the patient's own osmolar gap, and
+the predictions are of the gap
 }
 \description{
 Fit one drug's clearance and volume to its measured concentrations

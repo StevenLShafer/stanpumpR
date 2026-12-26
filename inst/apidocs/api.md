@@ -725,6 +725,19 @@ multiples of the published model's, at normal physiology.
   at times in `timeUnit`. Each is a number above 0; 500 at most. A level at
   or before the first dose, or after `duration`, is set aside and named in
   `warnings`; one exactly at `duration` is used.
+  **Mannitol is the exception.** Its curve is the serum osmolality, but its
+  level is its **osmolar gap** in mOsm/kg: the measured osmolality less
+  (2 x sodium + glucose/18 + BUN/2.8), with sodium in mmol/L and glucose and
+  urea nitrogen in mg/dL. Most of a change in osmolality during osmotherapy
+  is sodium, which the gap leaves out. A gap from before the first dose is
+  used, as a measurement of the patient's own gap without mannitol, and a
+  level above 200 is taken for an osmolality and set aside. The response's
+  `drug` then has `LevelBasis` (`"osmolar gap, mOsm/kg"`) and `BaselineGap`
+  (the patient's own gap, as estimated), and the `Individual` and
+  `Population` beside each level are predicted gaps, while `timeseries`
+  remains the osmolality. Until 2026-12-26 a level of mannitol was read as
+  its osmolality, which could not move the estimate; this correction is the
+  one change of meaning made within version 1.
 - `variability` is optional: the between-patient CV of clearance and of
   volume and the within-patient (residual) CV, in per cent, each from 1 to
   200. The defaults are 35, 35 and 23.

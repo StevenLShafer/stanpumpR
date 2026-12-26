@@ -31,7 +31,10 @@ bayesianUpdateDrugs(
 \item{ET}{the event table}
 
 \item{observations}{measured concentrations: \code{Drug}, \code{Time} (minutes) and
-\code{Concentration} in the drug's plotted units (bayesianObservations())}
+\code{Concentration} in the drug's plotted units (bayesianObservations()); for
+an osmotic agent (mannitol), whose plot is the serum osmolality, the
+osmolar gap in mOsm/kg: the measured osmolality less (2 x sodium +
+glucose / 18 + BUN / 2.8), sodium in mmol/L, glucose and BUN in mg/dL}
 
 \item{pkVariability}{the between-patient variability of clearance, percent
 (the coefficient of variation of the clearance factor about the model's;
