@@ -26,6 +26,17 @@
 # files, not this push's, because a path filter here would also stop the
 # triage and the cleanup: a PR that opened with only papers/ changes and later
 # added code would never have been labelled, and so would never deploy.
+#
+# A CONFLICTED PULL REQUEST FIRES NOTHING HERE.  GitHub does not run
+# `pull_request` workflows while a pull request has a merge conflict (its own
+# documentation, content/actions/how-tos/troubleshoot-workflows.md; verified
+# 2026-12-26), so a pull request opened with one reaches neither this carrier
+# nor shiny-pr-1-triage, and gets no DEPLOY label and no preview.  Resolving
+# the conflict with a push wakes this carrier on `synchronize`, but the triage
+# is on `opened, reopened` only, so the label still never arrives and the
+# deploy's gate refuses: it has to be added by hand, or the pull request closed
+# and reopened.  Whether to fix that -- the tidiest way is to let the deploy's
+# own gate add the label -- is open; see AGENTS.md, *Deploy*.
 name: Shiny PR 0 Context
 
 on:
