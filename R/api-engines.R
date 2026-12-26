@@ -176,6 +176,13 @@ apiGasShape <- function(sent)
     for (k in names(x)) {
       if (is.null(x[[k]]))
         apiError("`", where, ".", k, "` is null; leave it out", inherit, ".")
+      # an object or an array is not one value.  Read into a table, a run's
+      # object of two keys (`{"value": 2.5, "units": "L/min"}`), an empty
+      # one, and any object under a name the API does not know were dropped
+      # without a word, and the run was simulated at the model's own value
+      # with a 200 (Gemini's API audit, 2026-12-26, B1)
+      if (is.list(x[[k]]) || length(x[[k]]) != 1)
+        apiError("`", where, ".", k, "` must be a single value, not an object or an array.")
       if (is.logical(x[[k]]) && !k %in% GAS_API_FLAG_SETTINGS)
         apiError("`", where, ".", k, "` must be a number, not true or false.")
     }

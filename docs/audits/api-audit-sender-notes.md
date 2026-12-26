@@ -6,7 +6,7 @@ This is the first of two audits of the public API. It asks whether the live serv
 
 ## Before each auditor
 
-1. **Check the build has not moved.** `curl -s https://api.stanpumpr.io/health` must report `build` `90c8d70d1fb9a223276cdc4ae2e0ca24f7e28965`. If the service was redeployed between auditors (to fix what the last one found), change the commit in section 1 of the prompt to the new one and make a new bundle of files at that commit.
+1. **Check the build has not moved.** `curl -s https://api.stanpumpr.io/health` must report `build` `a7ac4ebc1a73d592cecff15f3cf6cfa1b32edc46` (the build for the second auditor, Gemini; the first, ChatGPT, read `90c8d70`, and its findings are in `api-audit-chatgpt-2026-12-26.md`). If the service was redeployed between auditors (to fix what the last one found), change the commit in section 1 of the prompt to the new one and make a new bundle of files at that commit.
 2. **Give it the files, as files, at that commit.** Earlier audits went wrong where an auditor rebuilt a file from memory. The list is section 3 of the prompt. An auditor that can read GitHub may read the repository at that commit instead; say which in the cover note.
 3. **Part B, the live service, is wanted from every auditor.** One with no way to send HTTP requests can do Parts A and C only and must say so at the top of its report. Do not accept a Part B written without requests actually sent.
 4. **One auditor at a time.** Section 8 sends slow requests on purpose, and each instance answers one request at a time; two auditors at once would each report the other's delay.
@@ -18,7 +18,7 @@ This is the first of two audits of the public API. It asks whether the live serv
 From a checkout of the repository:
 
 ```
-COMMIT=90c8d70d1fb9a223276cdc4ae2e0ca24f7e28965   # the `build` that /health reports
+COMMIT=a7ac4ebc1a73d592cecff15f3cf6cfa1b32edc46   # the `build` that /health reports
 git archive --format=zip -o "api-audit-${COMMIT:0:7}.zip" "$COMMIT" \
   R/api-engines.R R/digests.R plumber.R R/tci-api-server.R R/tci-api.R inst/plumber/plumber.R \
   R/api.R R/api-docs.R R/gasEngineApi.R R/tdmEngineApp.R \

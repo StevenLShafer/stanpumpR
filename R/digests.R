@@ -78,7 +78,23 @@ digestParseCard <- function(lines, card)
   # `pmid: 1642341` one was read as the rest of the identifier, which then
   # was not a number, and the card could not be found by its PubMed
   # identifier (the same audit, D2)
-  header <- header[!grepl("^\\s*#", header)]
+  # (but not a line of a quoted value that is still open, where "#" is the
+  # value's own text; Gemini's API audit, 2026-12-26, A4)
+  closes <- function(text, q) grepl(paste0("(^|[^\\\\])", q, "(\\s+#.*)?$"), text)
+  open <- ""
+  comment <- logical(length(header))
+  for (i in seq_along(header)) {
+    line <- trimws(header[i])
+    if (nzchar(open)) {
+      if (closes(line, open)) open <- ""
+      next
+    }
+    if (startsWith(line, "#")) { comment[i] <- TRUE; next }
+    start <- sub("^([A-Za-z_]+:|-)\\s*", "", line)
+    q <- substr(start, 1, 1)
+    if (q %in% c("\"", "'") && !closes(substring(start, 2), q)) open <- q
+  }
+  header <- header[!comment]
   starts <- grep("^[A-Za-z_]+:", header)
   fields <- list()
   for (i in seq_along(starts)) {
@@ -102,19 +118,50 @@ digestParseCard <- function(lines, card)
     x[plain] <- sub("\\s+#.*$", "", x[plain])
     x
   }
+  # One value from the lines it was written on.  A quoted value is put on
+  # one line before its quotes are read: taken line by line, the first line
+  # of a quoted citation kept its opening quote and a later line starting
+  # with "#" was dropped as a comment (Gemini's API audit, 2026-12-26, A4).
+  # A comment may follow the closing quote.
+  value <- function(v) {
+    v <- trimws(v)
+    if (!length(v)) return("")
+    if (!grepl("^[\"']", v[1])) return(paste(unquote(uncomment(v)), collapse = " "))
+    x <- paste(v, collapse = " ")
+    q <- substr(x, 1, 1)
+    if (substr(x, nchar(x), nchar(x)) != q) x <- sub(paste0("(", q, ")\\s+#.*$"), "\\1", x)
+    unquote(x)
+  }
   one <- function(key) {
     v <- fields[[key]]
-    if (is.null(v)) "" else paste(unquote(uncomment(v)), collapse = " ")
+    if (is.null(v)) "" else value(v)
   }
   many <- function(key) {
     v <- fields[[key]]
     if (is.null(v)) return(character(0))
-    if (length(v) == 1 && grepl("^\\[.*\\]$", v)) {
-      # a list on one line, split at the commas that are outside quotes (a
-      # quoted question with a comma in it is one question; the same audit, D4)
-      inner <- strsplit(substr(v, 2, nchar(v) - 1), "", fixed = TRUE)[[1]]
+    if (length(v) && startsWith(trimws(v[1]), "[")) {
+      # a list in brackets, split at the commas that are outside quotes (a
+      # quoted question with a comma in it is one question; ChatGPT's API
+      # audit, 2026-12-26, D4).  It ends at its closing bracket, not at the
+      # end of the line: `drugs: [ramipril]   # catalogue row only` was read
+      # as no list at all, so 81 cards had no drug and were on no drug's
+      # page; and it may start on the line after its key (Gemini's API
+      # audit, 2026-12-26, A4).
       # (a quote opens only at the start of an item: the apostrophe of
       # `What's uncertain?` is a letter of a plain item; CodeRabbit on PR 1435)
+      whole <- strsplit(paste(trimws(v), collapse = " "), "", fixed = TRUE)[[1]]
+      quote <- ""
+      atStart <- TRUE
+      close <- length(whole) + 1L
+      for (i in seq_along(whole)[-1]) {
+        ch <- whole[i]
+        if (nzchar(quote)) { if (ch == quote && whole[i - 1] != "\\") quote <- "" }
+        else if (atStart && ch %in% c("\"", "'")) quote <- ch
+        else if (ch == "]") { close <- i; break }
+        else if (ch == ",") { atStart <- TRUE; next }
+        if (!grepl("\\s", ch)) atStart <- FALSE
+      }
+      inner <- whole[seq_len(close - 1L)[-1]]
       quote <- ""
       atStart <- TRUE
       piece <- integer(length(inner))
@@ -134,7 +181,8 @@ digestParseCard <- function(lines, card)
       # continues the item before it
       item <- cumsum(grepl("^\\s*-\\s+", v))
       v <- vapply(split(sub("^\\s*-\\s+", "", v)[item > 0], item[item > 0]),
-                  function(p) paste(trimws(p), collapse = " "), character(1), USE.NAMES = FALSE)
+                  value, character(1), USE.NAMES = FALSE)
+      return(v[nzchar(v)])
     }
     v <- unquote(v)
     v[nzchar(v)]

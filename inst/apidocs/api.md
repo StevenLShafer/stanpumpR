@@ -43,7 +43,7 @@ antipsychotics and stimulants. `GET /drugs` returns the current list.
 |---|---|
 | Style | REST over HTTP. Requests are JSON. Each request is independent. |
 | Endpoints | `POST /simulate`, `GET /drugs`, `GET /health` |
-| Also served | The [gas engine and therapeutic drug monitoring](#the-gas-engine-and-therapeutic-drug-monitoring), at `/gas/v1` and `/tdm/v1`, when the service is started with `run_apis()` |
+| Also served | The TCI API at `/tci/v1`, the [gas engine and therapeutic drug monitoring](#the-gas-engine-and-therapeutic-drug-monitoring) at `/gas/v1` and `/tdm/v1`, and the digest cards at `/digests/v1`, when the service is started with `run_apis()` |
 | Response formats | JSON (default), CSV, Excel (xlsx), XML |
 | State | Stateless. The server stores nothing between requests. |
 | Patient data | No identifiers are needed: a request needs only weight, height, age and sex, plus optional laboratory and pharmacogenetic covariates. The service does not refuse an extra field (it is named in `warnings`), so a caller must leave identifiers out. |
@@ -347,7 +347,8 @@ be an object of equal-length columns:
   1992). `dose` is then the target concentration, in the drug's concentration
   units. The infusion rates the controller computes are returned in `doses`.
   Targets are accepted only when the simulation lasts a week or less.
-- **Time.** A time is a number in `timeUnit`, or an elapsed time written
+- **Time.** A time is a number in `timeUnit` (a string holding a number is
+  read as that number, an exponent included), or an elapsed time written
   `"H:MM"`, read as H hours plus MM minutes whatever `timeUnit` is: `"1:60"`
   is 120 minutes and `"99:99"` is 6,039, and either part may be left out
   (`":30"`, `"1:"`). A dose exactly at `duration` is given, as one at time 0
@@ -413,7 +414,8 @@ A request over a limit is refused before it is simulated where the limit can
 be known in advance (400); the native grid and the rows a metabolite adds are
 known only afterwards, and a result over the limit is then refused with 422.
 
-Inhaled anesthetics are not available through the API yet.
+`POST /simulate` does not simulate the inhaled anesthetics and refuses a dose of
+one (400); they are the gas engine's, at [`POST /gas/v1/simulate`](#the-gas-engine-and-therapeutic-drug-monitoring).
 
 ---
 
@@ -553,6 +555,7 @@ a client should treat a response that is not JSON as a transport error.
 | Status | Meaning |
 |---|---|
 | 400 | The request is invalid. The message names the field and, for a table, the row. For example: ``"`doses` row 3: 'mg PO' is not a unit of propofol. Its units are: mg, mg/kg, ..."`` |
+| 404 | No such path (`{"error": "No such endpoint; ..."}`), or, in the digest API, no card of that name. |
 | 405 | The path exists, with another method. The `Allow` header names the method it takes. |
 | 406 | The `Accept` header refuses every format the service has. |
 | 413 | The body is larger than 1 MB, or was sent chunked (see Limits). Where every API is served together (`run_apis()`, the public service) it is JSON, `{"error": "The request body is over 1 MB."}`; from the Simulation API served alone (`run_api()`) it comes from the HTTP server before the service reads the request, as the plain text `Maximum upload size exceeded`. |
@@ -605,8 +608,7 @@ shunt, carbon dioxide and the oxygen stores as the app has them.
   applied, so a request needs its own ventilation and fresh gas.
 - `duration` is in minutes, 720 at most. `output` takes `interval` (a number
   of minutes; there is no `"native"` grid here) or `times`; 2,000 times at
-  most. With neither, the series is every minute (coarser where that would
-  pass 2,000 times). `output.format`, `layout` and `recovery` are the
+  most. With neither, the series is every minute. `output.format`, `layout` and `recovery` are the
   Simulation API's and are not read here; `?format=csv` is how to ask for CSV.
 - `settings` are one value each for the whole run. Each has the app's default
   when it is left out:
@@ -710,9 +712,11 @@ multiples of the published model's, at normal physiology.
   `duration` of at most 365 days. A field in a `doses` row other than Drug,
   Time, Dose and Units is refused (there is no `options.unknownDoseFields`).
   A dose after `duration` is ignored and named in `warnings`; one exactly at
-  `duration` is given. The response has no `doses` table.
+  `duration` is given. The response has no `doses` table. `doses` has 500
+  rows at most and the body is 1 MB at most, as for the Simulation API.
 - `output` takes `interval` (a number in `timeUnit`; there is no `"native"`
-  grid here) or `times`. `output.format`, `layout` and `recovery` are not
+  grid here) or `times`, 20,000 times at most. With neither, the series is
+  the Simulation API's default grid for the duration, 1,001 times at most. `output.format`, `layout` and `recovery` are not
   read (they are named in `warnings`); `?format=csv` is how to ask for CSV.
 - `drug` is optional: the drug's name, which must be the one `doses` names.
 - One drug, and one the fit can take: not a combination product (Kcentra,
@@ -742,6 +746,8 @@ dose recommendation.
   for a drug with no effect site) and `ConcentrationUnits`. A drug that forms
   a metabolite the library also models returns both (codeine and morphine),
   each in its own units, so match a row by `Drug`, `Model` and `Time`.
+- `levels` are returned in order of `Time`, not in the order sent, so match a
+  level by its `Time`.
 - A level that was set aside is still listed in `levels`. Its `Individual` is
   null when no estimate was made, and both predictions are null for a level
   after `duration`.
@@ -858,8 +864,8 @@ also be hosted with `plumber::pr()` on Posit Connect or in a Docker image
 (`rstudio/plumber`).
 
 `stanpumpR::run_apis()` serves this API together with the TCI API
-(`/tci/v1`), the gas engine's (`/gas/v1`) and therapeutic drug monitoring's
-(`/tdm/v1`) from one process. The public service runs that router in a
+(`/tci/v1`), the gas engine's (`/gas/v1`), therapeutic drug monitoring's
+(`/tdm/v1`) and the digest cards (`/digests/v1`) from one process. The public service runs that router in a
 container on Google Cloud Run, built from `deploy/cloudrun/Dockerfile` in the
 repository, and any host that runs a container can serve it the same way.
 The repository's root `plumber.R` is the same router for a host that
