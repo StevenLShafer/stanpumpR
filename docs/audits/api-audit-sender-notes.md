@@ -38,15 +38,18 @@ The report goes back to the Claude session that maintains the API. Every finding
 
 `api-security-audit-prompt.md` is the second audit: an authorized attack on the live service, written after the three functional audits' fixes were merged (build `19989e44eb05a87ff2a2276e76c21bcbbedaae4a`). The rules above hold for it too (check `/health` first, files at that commit, one auditor at a time, the retention check), with these differences:
 
+- **Its build is its own.** For this audit `/health` must report `19989e44eb05a87ff2a2276e76c21bcbbedaae4a`, which takes the place of the commit in step 1 above; that step's commit was the third functional auditor's.
+
 - It sends hostile requests. Section 1 of the prompt holds the auditor to the three `api.` hosts, to about 3,000 requests one at a time, and to the least harmful proof of anything critical. Watch the Cloud Run request count and the billing alert while it runs.
 - Do not redeploy while it runs.
-- Its bundle is larger: it adds `R/constants.R`, the security and TCI HTTP tests, and the three functional audits' records.
+- Its bundle is larger: it adds `R/constants.R`, the files where a drug's name becomes a model and a request becomes work (`R/getDrugPK.R`, `R/simulateDrugsWithCovariates.R`, `R/drug-pipeline.R`, `R/simCpCe.R`, `R/bayesian.R`), the security and TCI HTTP tests, and the three functional audits' records. The several hundred drug model files are left out; the prompt sends the auditor to the repository at the commit for those.
 
 ```
 COMMIT=19989e44eb05a87ff2a2276e76c21bcbbedaae4a
 git archive --format=zip -o "api-security-audit-${COMMIT:0:7}.zip" "$COMMIT" \
   R/api-engines.R R/digests.R plumber.R R/tci-api-server.R R/tci-api.R inst/plumber/plumber.R \
   R/api.R R/api-docs.R R/gasEngineApi.R R/tdmEngineApp.R R/constants.R \
+  R/getDrugPK.R R/simulateDrugsWithCovariates.R R/drug-pipeline.R R/simCpCe.R R/bayesian.R \
   inst/apidocs/api.md docs/tci-api.md inst/api/openapi.json docs/api-hosting.md \
   deploy/cloudrun/Dockerfile deploy/cloudrun/cloudbuild.yaml .dockerignore \
   tests/testthat/test-security-hardening.R tests/testthat/test-api-engines.R tests/testthat/test-digests.R \

@@ -74,6 +74,7 @@ The bundle:
 | `R/tci-api-server.R`, `R/tci-api.R` | The TCI routes, body reading and error handling; the TCI core |
 | `R/gasEngineApi.R`, `R/tdmEngineApp.R` | The functions the gas and TDM endpoints call |
 | `R/api-docs.R`, `inst/apidocs/api.md` | How the guide served at `/` is turned into HTML, and the guide |
+| `R/getDrugPK.R`, `R/simulateDrugsWithCovariates.R`, `R/drug-pipeline.R`, `R/simCpCe.R`, `R/bayesian.R` | Where a drug's name becomes a model function, and the simulation and fitting work a request sets off. The drug model files themselves (`R/drugs_*.R`, several hundred) are not in the bundle; read them in the repository at the commit if a lookup leads there |
 | `R/constants.R` | The limits not defined beside the code that applies them |
 | `plumber.R` (root), `deploy/cloudrun/Dockerfile`, `deploy/cloudrun/cloudbuild.yaml`, `.dockerignore`, `docs/api-hosting.md` | The entry point, the image, the deploy settings |
 | `docs/tci-api.md`, `inst/api/openapi.json` | The TCI contract |
@@ -160,7 +161,7 @@ Say for each finding why it is at its level and not the one above or below.
 
 Earlier audits by AI systems of this code produced real findings wrapped in invented detail: line numbers from another version, functions that do not exist, numbers never measured. So:
 
-1. **Part B: for every finding give the exact request as a `curl` command that can be pasted**, the UTC time you sent it, the status, the response headers that matter, the first 500 characters of the body, and the elapsed time where time is the point. Send it twice; say if the two differ.
+1. **Part B: for every finding give the exact request as a `curl` command that can be pasted**, the UTC time you sent it, the status, the response headers that matter, the first 500 characters of the body, and the elapsed time where time is the point. Send it twice and say if the two differ, except a proof of code execution, a file read or an outbound request, which section 1 limits to the one least harmful action: send that once.
 2. **Part A: for every finding give the file, the line number, and the line quoted exactly** from the bundle. If you did not read the line, do not describe it.
 3. Say plainly which findings you **demonstrated** and which you only **reasoned**. A reasoned finding with no demonstration is welcome and is labeled as such.
 4. Tell the service's answers from Google's front end's: the service's errors are JSON (`{"error": ...}`, or the TCI shape); an HTML error page or a bare 502/503 is the front end.
