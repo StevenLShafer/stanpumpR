@@ -13,7 +13,7 @@ One trough is drawn, before the dose on the morning of day 7, as posaconazole pr
 
 Open **Suggest a schedule...** under the measurement. Posaconazole has no drawn range, so unlike tacrolimus the target is not filled in -- you **type it in**, the way mycophenolate's area target is typed in:
 
-- leave **Start** at 7 days, the day after the level, the **Dose unit** at `mg qd`, and **Time between levels** at 1 week;
+- leave **Start** at 7 days (the day-7 dose, just after the trough) and the **Dose unit** at `mg qd`, and **set Time between levels** to **1 week** (it opens at 1 day, the dosing interval);
 - set **Target read as** to **Trough before each dose**, with a **Target** of **1.0** and a band of **0.7** (the prophylaxis floor) to **3.75** mg/L (the putative, unvalidated upper limit the EMA cites, used here only to bound the dialog);
 - set **Maintenance from** to **7** and **Reach the target by** to **7** (the patient is at steady state, so there is no loading phase), and **hold it to** **14**, the end of the plot;
 - set **Round doses to** **300** -- the posaconazole injection vial is 300 mg, so the dose moves in 300 mg steps.
