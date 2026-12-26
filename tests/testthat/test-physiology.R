@@ -1807,23 +1807,46 @@ test_that("the pulmonary hypertension rows (2026-12-25)", {
   expect_lt(f(10), f(1))
   expect_lte(f(0.1), 1)
 
-  # Two rows are held back, and are inert: physiologyRow() filters on
-  # verification, so nothing is applied and nothing errors.
+  # riociguat and tadalafil were pending_verification when this group was
+  # written on 2026-12-25 and were applied on 2026-12-26, once Shafer supplied
+  # Frey 2016 and Forgue 2007.  Each resolved the opposite way to the guess the
+  # held row recorded, which is why neither was written from the label alone.
+  tab <- physiologyTable()
+
+  # riociguat: the label's 40% of urinary total radioactivity was unreadable as
+  # a renal share, and the mass-balance figure both it and Frey quote,
+  # "33%-45% of the administered parent drug", ends "as unchanged riociguat OR
+  # M1" -- parent PLUS active metabolite.  Frey's Table 3 separates them and
+  # gives the parent's own renal clearance, 0.306 L/h against CL/F 4.07, so
+  # with F about 0.94 the renal share is 0.08 and not something near 0.40.
+  expect_equal(physiologyRow("riociguat")$fraction_renal, 0.08)
+  expect_equal(physiologyRow("riociguat")$fraction_hepatic, 0.92)
+  expect_match(tab$notes[tab$drug == "riociguat"], "OR M1", fixed = TRUE)
+
+  # tadalafil was held on a CONTRADICTION -- renal impairment roughly doubling
+  # exposure while hepatic impairment left it unchanged -- and Forgue 2007
+  # resolves it IN FAVOUR of a hepatic share of 1: tadalafil "has negligible
+  # renal clearance", its urinary material is "nearly entirely metabolites",
+  # and the renal effect is "diminished intrinsic clearance by CYP3A4", a
+  # uraemic reduction of HEPATIC clearance.  So the held row's own reasoning
+  # was wrong, and the row the evidence supports is the one it refused to
+  # write.
+  expect_equal(physiologyRow("tadalafil")$fraction_renal, 0)
+  expect_equal(physiologyRow("tadalafil")$fraction_hepatic, 1)
+  expect_match(tab$notes[tab$drug == "tadalafil"], "RESOLVED", fixed = TRUE)
+
   for (d in c("riociguat", "tadalafil"))
   {
-    expect_null(physiologyRow(d), info = d)
+    r <- physiologyRow(d)
     base <- cl(d)
-    for (p in list(c(liver = 0.5), c(renal = 0.5), c(temperature = 32)))
-      expect_equal(cl(d, physiology = p), base, tolerance = 1e-12, info = d)
+    # the renal slider moves each by exactly its renal share, so riociguat by
+    # 4% at half renal function and tadalafil not at all
+    expect_equal(cl(d, physiology = c(renal = 0.5)) / base,
+                 r$fraction_renal * 0.5 + (1 - r$fraction_renal),
+                 tolerance = 1e-6, info = d)
+    expect_lt(cl(d, physiology = c(liver = 0.5)), base)
+    expect_lt(cl(d, physiology = c(temperature = 32)), base)
   }
-  # tadalafil is held on a CONTRADICTION, not a gap: its label and Forgue 2007
-  # both have renal impairment roughly doubling exposure while hepatic
-  # impairment leaves it unchanged, so a hepatic share of 1 would move it with
-  # the wrong slider.  Keep the reason in the row.
-  tab <- physiologyTable()
-  expect_match(tab$notes[tab$drug == "tadalafil"], "CONTRADICTION", fixed = TRUE)
-  expect_match(tab$notes[tab$drug == "riociguat"], "total radioactivity",
-               fixed = TRUE)
 
   # Of the eight drugs in the group, two can take no row at all: a row on a
   # model physiologyUnsupported() refuses makes getDrugPK() STOP once the
@@ -1838,7 +1861,11 @@ test_that("the pulmonary hypertension rows (2026-12-25)", {
     expect_true(physiologyUnsupported(X), info = d)
   }
 
-  # The pending rows are the first in the table with no shares reads, so the
-  # help table's em-dash column is no longer an empty loop
-  expect_true(any(is.na(tab$fraction_renal)))
+  # Every row of the table is applied again, so the help table's em-dash column
+  # has no real row to exercise -- which is exactly why the em-dash is pinned
+  # on a MOCKED row in the test above ("the help table gives the rest as its
+  # own computed column").  A loop over the real pending rows asserts nothing
+  # whenever there happen to be none, and the table has gone from none to two
+  # and back to none inside two days.  The count is deliberately NOT asserted
+  # here either: a new pending row is expected work, not a regression.
 })
