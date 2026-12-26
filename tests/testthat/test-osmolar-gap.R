@@ -490,6 +490,53 @@ test_that("Suggest a schedule is not offered for an osmotic agent", {
   expect_null(tdmScheduleNonlinear("vancomycin", vancomycin))
 })
 
+test_that("the dialog that can offer no drug says why mannitol is not offered", {
+  # the general rule alone did not say which part of it mannitol fails
+  # (Devin's QA of PR 1438)
+  rule <- tdmScheduleNoneText()
+  expect_match(rule, "^No drug in the dose table can be given a schedule yet")
+  expect_no_match(rule, "mannitol")
+  entry <- gapPriors(gapDT())$mannitol
+  why <- tdmScheduleDrugProblem("mannitol", entry)
+  said <- tdmScheduleNoneText(why)
+  expect_true(startsWith(said, rule))
+  expect_match(said, "A schedule for mannitol is not yet offered: its plot is the serum osmolality",
+               fixed = TRUE)
+  # a notification is a few lines: the first reasons, and how many more
+  many <- tdmScheduleNoneText(c(why, paste("reason", 1:4), NA, ""))
+  expect_match(many, "reason 2", fixed = TRUE)
+  expect_no_match(many, "reason 3", fixed = TRUE)
+  expect_match(many, "And 2 more drugs.", fixed = TRUE)
+  expect_match(tdmScheduleNoneText(c(why, paste("reason", 1:3))), "And 1 more drug.", fixed = TRUE)
+  expect_no_match(tdmScheduleNoneText(c(why, why, "reason 1")), "more drug")
+
+  # in the app: mannitol alone, with a level, and Suggest a schedule clicked
+  notes <- character(0)
+  local_mocked_bindings(showNotification = function(ui, ...) notes <<- c(notes, as.character(ui)))
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  shiny::testServer(app_server, {
+    session$setInputs(
+      timeUnits = "minutes", timeMode = "relative", referenceTime = "08:00", maximum = "1440",
+      plotWidth = 800, yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+      weight = 70, weightUnit = "1", height = 170, heightUnit = "1", age = 35, ageUnit = "1",
+      sex = "male", showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE,
+      osmolality = 290
+    )
+    dt <- doseTableInit
+    dt[1:4, ] <- list("mannitol", c("0", "20", "360", "380"), c("3", "0", "3", "0"), "g/kg/hr")
+    dt[5:6, ] <- list("", "", "", "")
+    setDoseTable(dt, timeFormat("minutes", "relative"))
+    session$flushReact()
+    session$setInputs(tdmScheduleOpen = 1)
+    session$flushReact()
+    opened <- notes[startsWith(notes, "No drug in the dose table can be given a schedule yet")]
+    expect_length(opened, 1)
+    expect_match(opened, "A schedule for mannitol is not yet offered", fixed = TRUE)
+  })
+})
+
 test_that("the TDM API reports a gap beside each level of mannitol", {
   skip_if_not_installed("jsonlite")
   request <- list(

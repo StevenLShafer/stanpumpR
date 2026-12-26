@@ -1401,6 +1401,26 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
        halfLife = halfLife, course = course, aucFrom = aucFrom)
 }
 
+# What the dialog says when it can offer no drug of the dose table: the
+# general rule, then why each drug is not offered, in the order given (the
+# measured drugs first).  The rule alone left a clinician with mannitol and
+# its levels to work out which part of it mannitol fails (Devin's QA of PR
+# 1438); no more than TDM_SCHEDULE_REASONS_SHOWN, a notification being a
+# few lines.
+TDM_SCHEDULE_REASONS_SHOWN <- 3L
+tdmScheduleNoneText <- function(reasons = character(0))
+{
+  rule <- paste(
+    "No drug in the dose table can be given a schedule yet: phase 1 is for drugs",
+    "given at a rate or as repeated doses whose concentration is in proportion to the dose.")
+  reasons <- unique(as.character(reasons[!is.na(reasons) & nzchar(reasons)]))
+  if (length(reasons) == 0) return(rule)
+  shown <- utils::head(reasons, TDM_SCHEDULE_REASONS_SHOWN)
+  more <- length(reasons) - length(shown)
+  paste(c(rule, shown, if (more > 0) sprintf(
+    "And %d more %s.", more, ngettext(more, "drug", "drugs"))), collapse = " ")
+}
+
 # Why the dialog cannot offer a drug, or NULL: one that is drawn, not an
 # inhaled agent nor part of a combination product, with a unit to schedule
 # in, and linear in its dose

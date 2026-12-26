@@ -667,8 +667,8 @@ bayesianFitDrug <- function(drug, drugs, DT, ET, measured, omega, sigma, rebuild
 #' @param observations measured concentrations: `Drug`, `Time` (minutes) and
 #'   `Concentration` in the drug's plotted units (bayesianObservations()); for
 #'   an osmotic agent (mannitol), whose plot is the serum osmolality, the
-#'   osmolar gap in mOsm/kg, the measured osmolality less 2 x sodium +
-#'   glucose / 18 + BUN / 2.8
+#'   osmolar gap in mOsm/kg: the measured osmolality less (2 x sodium +
+#'   glucose / 18 + BUN / 2.8), sodium in mmol/L, glucose and BUN in mg/dL
 #' @param pkVariability the between-patient variability of clearance, percent
 #'   (the coefficient of variation of the clearance factor about the model's;
 #'   the name is from when one value served clearance and volume, and the
