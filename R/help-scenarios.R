@@ -1502,6 +1502,36 @@ helpScenarioDefinitions <- function() {
       timeUnits = "days", maximum = 28 * MINS_PER_DAY,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
+    # Voriconazole after a stem-cell transplant, dosed to a plasma trough -- a
+    # Bayesian trough-fit teaching case WITHOUT Suggest a schedule, the one
+    # transplant-antifungal with a drawn trough target (2-6 mg/L).  A CYP2C19
+    # intermediate metaboliser on omeprazole runs higher than his genotype
+    # predicts, into the band, and the one measured trough overturns the
+    # model's underexposure prediction.  No schedule: voriconazole's
+    # elimination is saturable (Michaelis-Menten), so superposition fails and
+    # the schedule tool is not offered; the clinician titrates by repeat
+    # troughs.  Population d7 trough 1.18 mg/L, fit clearance 0.56x, individual
+    # d7 trough 2.34 (test-bayesian.R pins these, so a model or update change
+    # that moves them fails before the page is wrong).
+    # (Claude Code, 2026-12-25, at the request of Steven L. Shafer.)
+    helpScenario(
+      "voriconazole-trough-bayesian",
+      "Voriconazole: updating the model from a measured trough",
+      "Therapeutic drug monitoring",
+      "A 55-year-old man, after an allogeneic stem-cell transplant and on omeprazole, is treated for invasive aspergillosis with voriconazole 200 mg twice a day (`mg PO bid`). He is a CYP2C19 intermediate metaboliser, so the model predicts a steady-state trough near 1.2 mg/L, below the 2 to 6 mg/L target. But his trough, drawn twelve hours after the evening dose on the morning of day 7, is 3.0 mg/L: omeprazole, a CYP2C19 inhibitor the model does not carry, has slowed his clearance, and the measured trough overturns the model's underexposure prediction. The fit reads that one trough as a clearance about 0.56 times the model's, and the individualized trough settles near 2.3 mg/L, inside the band -- between the population's 1.2 and the measured 3.0, a single level holding the estimate partway. Voriconazole's elimination is saturable, so Suggest a schedule is not offered: a dose change moves the trough more than in proportion, and the clinician titrates by repeat troughs.",
+      age = 55, weight = 70, height = 170, sex = SEX_MALE,
+      cyp2c19 = CYP2C19_INTERMEDIATE,
+      doses = helpDoses(
+        c("voriconazole", 0, 200, "mg PO bid")
+      ),
+      # One plasma trough, drawn 12 h after the day-6 evening dose on the
+      # morning of day 7, as voriconazole is monitored (a single pre-dose C0)
+      measurements = helpMeasurements(
+        c("voriconazole", 7 * MINS_PER_DAY, 3.0)
+      ),
+      timeUnits = "days", maximum = 14 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
     # The two European vitamin-K antagonists (Verstuyft 2012) begun together, to
     # show how different their INR time courses are: fluindione accumulates
     # slowly to a sustained INR while acenocoumarol, which clears fast, swings
