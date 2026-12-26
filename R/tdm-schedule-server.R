@@ -236,10 +236,15 @@ tdmScheduleServer <- function(input, output, session, app)
     drugs <- currentDrugs()
     choices <- if (is.null(drugs)) list(ok = character(0), not = character(0)) else offered(drugs)
     if (length(choices$ok) == 0) {
-      showNotification(paste(
-        "No drug in the dose table can be given a schedule yet: phase 1 is for drugs",
-        "given at a rate or as repeated doses whose concentration is in proportion to the dose."),
-        type = "warning", duration = 10)
+      # ... and why each drug is not offered, the measured ones first
+      # (tdmScheduleNoneText()).  Nothing here may stop the notification: a
+      # req() in an observer ends it in silence.
+      measured <- tryCatch(unique(as.character(app$observations()$Drug)),
+                           shiny.silent.error = function(e) character(0),
+                           error = function(e) character(0))
+      not <- c(intersect(measured, choices$not), setdiff(choices$not, measured))
+      reasons <- unlist(lapply(not, function(d) tdmScheduleDrugProblem(d, drugs[[d]])))
+      showNotification(tdmScheduleNoneText(reasons), type = "warning", duration = 15)
       return()
     }
     observed <- unique(as.character(app$observations()$Drug))

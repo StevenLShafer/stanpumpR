@@ -396,17 +396,24 @@ tciApiCheckKeys <- function(x, pointer, node)
   dup <- nm[duplicated(nm)]
   if (length(dup))
     tciApiStop(400L, "DUPLICATE_KEY",
-               sprintf("duplicate key '%s' in %s", dup[1], where), paste0(pointer, "/", dup[1]))
+               sprintf("duplicate key '%s' in %s", dup[1], where),
+               paste0(pointer, "/", tciApiPointerToken(dup[1])))
   unknown <- setdiff(nm, node$keys)
   if (length(unknown))
     tciApiStop(400L, "UNKNOWN_FIELD",
                sprintf("unknown field '%s' in %s; API version %s accepts %s", unknown[1], where,
                        TCI_API_VERSION, paste(node$keys, collapse = ", ")),
-               paste0(pointer, "/", unknown[1]))
+               paste0(pointer, "/", tciApiPointerToken(unknown[1])))
   for (key in intersect(nm, names(node$children)))
     tciApiCheckKeys(x[[key]], paste0(pointer, "/", key), node$children[[key]])
   invisible()
 }
+
+# A key as one token of an RFC 6901 JSON Pointer: "~" is written "~0" and
+# "/" is "~1", in that order.  A client's own key went into the pointer as it
+# was, so an unknown field `weight/kg` was reported as /patient/weight/kg,
+# which names a field `kg` inside `weight` (ChatGPT's API audit, 2026-12-26).
+tciApiPointerToken <- function(x) gsub("/", "~1", gsub("~", "~0", x, fixed = TRUE), fixed = TRUE)
 
 # The same for every object of an array (the history), in a few vectorised
 # steps rather than one recursion per event.
@@ -427,7 +434,7 @@ tciApiCheckArrayKeys <- function(x, pointer, item)
   if (length(dup)) {
     at <- paste0(pointer, "/", idx[event[dup[1]]] - 1L)
     tciApiStop(400L, "DUPLICATE_KEY", sprintf("duplicate key '%s' in %s", all[dup[1]], at),
-               paste0(at, "/", all[dup[1]]))
+               paste0(at, "/", tciApiPointerToken(all[dup[1]])))
   }
   bad <- which(!(all %in% item$keys))
   if (length(bad)) {
@@ -435,7 +442,7 @@ tciApiCheckArrayKeys <- function(x, pointer, item)
     tciApiStop(400L, "UNKNOWN_FIELD",
                sprintf("unknown field '%s' in %s; API version %s accepts %s", all[bad[1]], at,
                        TCI_API_VERSION, paste(item$keys, collapse = ", ")),
-               paste0(at, "/", all[bad[1]]))
+               paste0(at, "/", tciApiPointerToken(all[bad[1]])))
   }
   for (key in names(item$children)) {
     for (j in unique(event[all == key]))

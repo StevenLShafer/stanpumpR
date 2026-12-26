@@ -189,6 +189,80 @@ half-life of 52 hours, which is the same order. At normal creatinine the model i
 unchanged for the reference patient. Clearance now falls with age, by about 14%
 at 50 years compared with 35.
 
+### Measured levels: the osmolar gap — added 2026-12-26
+
+A measured level of mannitol is its **osmolar gap**, the measured osmolality
+less (2 × sodium + glucose/18 + BUN/2.8), not the osmolality stanpumpR plots
+(Steven L. Shafer, 2026-12-25: "Is it possible to use measurements of serum
+osmoles to provide therapeutic drug monitoring to improve mannitol dosing?",
+then "Build gap monitoring"). The whole of it is `R/osmolarGap.R`, whose
+header carries the derivations; the user's account is
+`inst/app-help/models/osmolar-gap.md`; `data-raw/osmolarGap.R` reproduces
+every number. In short:
+
+- **Why not the osmolality.** Read as an osmolality, a level could not move
+  the estimate: the residual was a percentage of the whole osmolality, 97% of
+  which is the patient's own solutes (a patient clearing at 40% of the model
+  was fitted as 1.00 at the default settings and 0.67 at the slider's
+  minimum), and the baseline is fixed while the patient's sodium is not. In
+  García-Morales 2004's patients the trough osmolality was 15 mOsm/kg above
+  its baseline and the trough gap 2 above its own; fitted to a trend like
+  that, the old reading put the clearance at 0.17 of the model's.
+- **The model of a gap.** gap = the patient's own gap + plasma mannitol in
+  mmol/L + a normal error. The patient's own gap has a prior of 10 ± 5 mOsm/kg
+  and is integrated out exactly; the error is 6 mOsm/kg at the default
+  Within-patient variability. A gap measured before the first dose is used,
+  as a measurement of the patient's own gap. All three numbers are Claude's
+  reading of García-Morales 2004 and Gondim 2005, awaiting Dr Shafer's review.
+- **What it buys.** At 1 g/kg every 6 hours in a patient clearing at 40% of
+  the model, the fitted clearance factor after 4, 8 and 12 troughs is 0.63
+  (5% to 95%: 0.45 to 0.87), 0.49 (0.38 to 0.65) and 0.46 (0.38 to 0.56). It
+  is a way of seeing accumulation over a day or two, not of adjusting a dose.
+- **The plot.** A panel *mannitol osmolar gap* under the drug's own, with
+  the predicted gap, the model's line beside the patient's once there is an
+  estimate, and the measured gaps as points. The levels are never drawn on
+  the osmolality panel.
+- **Suggest a schedule** is refused for mannitol: asked to hold 310 mOsm/kg
+  it wrote a continuous 29 g/hr.
+
+García-Morales 2004 also checks two things in the model itself:
+
+- **The 0.555 factor**, independently of Rudehill: from trough to peak the
+  osmolality rose 11 mOsm/kg and the gap 20 (0.55); from trough to an hour
+  after the dose, 8 and 14 (0.57). So section 3's "single constant from a
+  single study" now has a second study behind it, in a different setting
+  (repeated doses, days into intensive care).
+- **The clearance, which looks too low for such patients.** For their mean
+  dose of 0.99 g/kg the model's steady-state trough in the reference man is
+  5.3, 8.4 and 14.9 mmol/L at 8-, 6- and 4-hour intervals, where the 19
+  lowest of their 57 measured concentrations average 4.2. Matching 4.2 needs
+  a clearance of 79, 105 or 155 mL/min, against the model's 70 (the label:
+  87 to 109; Rudehill: 87). The paper gives neither weights nor each
+  patient's interval, so this is a range, and the model has not been changed.
+
+### Open decisions
+
+Each was put to Dr Shafer on 2026-12-25 or 2026-12-26 and is not yet
+answered:
+
+1. **Raise CL1?** The evidence just above, with the label's 87 to 109 mL/min
+   and section 2's own remark that both of Kaneda's clearances leave a
+   terminal half-life longer than other studies report.
+2. **The renal slider moves only 80% of mannitol's clearance**
+   (`inst/extdata/physiologyParameters.csv`, `fraction_renal` 0.8, from the
+   label's "approximately 80% of an administered dose ... excreted in the
+   urine in three hours"), while the Serum creatinine field moves all of it.
+   At a tenth of normal renal function the slider gives a terminal half-life
+   of 15 hours and the creatinine field 41; the label says about 36. The 0.8
+   is a three-hour recovery, not a nonrenal route (the row's own note: "most
+   of the remainder also leaves in the urine later"; Dorman 1990 quotes 90%
+   in 24 hours from Dominguez 1947, which has not been read). Claude's
+   recommendation is a renal fraction of 1.
+3. **The gap's three constants** (10, 5 and 6 mOsm/kg), above.
+4. **Intermittent dose units.** Mannitol is offered only as g/hr and g/kg/hr,
+   so a dose is two rows. A unit such as "g/kg over 20 min", with a
+   repetition, is what a schedule for it would need.
+
 ### Not modelled
 
 - **A fitted renal covariate.** Kaneda's patients had normal renal function
@@ -209,4 +283,7 @@ at 50 years compared with 35.
 - Kaneda K et al. J Clin Pharmacol 2010;50(5):536–543. [PMID 20051588](https://pubmed.ncbi.nlm.nih.gov/20051588/) — the PK model.
 - Rudehill A et al. J Neurosurg Anesthesiol 1993;5(1):4–12. [PMID 8431668](https://pubmed.ncbi.nlm.nih.gov/8431668/), [doi:10.1097/00008506-199301000-00002](https://doi.org/10.1097/00008506-199301000-00002) — the external check, and φ.
 - Cloyd JC et al. J Pharmacol Exp Ther 1986;236(2):301–306. [PMID 3080582](https://pubmed.ncbi.nlm.nih.gov/3080582/) — mannitol and serum osmolality in four humans; elimination half-life 71 min.
+- García-Morales EJ et al. Crit Care Med 2004;32:986–991. [PMID 15071390](https://pubmed.ncbi.nlm.nih.gov/15071390/), [doi:10.1097/01.ccm.0000120057.04528.60](https://doi.org/10.1097/01.ccm.0000120057.04528.60) — the osmolar gap against measured mannitol; its value before mannitol; trough, peak and one-hour gaps and osmolalities.
+- Gondim FAA et al. J Neurosurg 2005;103:444–447. [PMID 16235675](https://pubmed.ncbi.nlm.nih.gov/16235675/), [doi:10.3171/jns.2005.103.3.0444](https://doi.org/10.3171/jns.2005.103.3.0444) — the gap before mannitol in 84 patients; gap-guided dosing in practice.
+- Dorman HR et al. Medicine (Baltimore) 1990;69:153–159. [PMID 2111870](https://pubmed.ncbi.nlm.nih.gov/2111870/), [doi:10.1097/00005792-199005000-00003](https://doi.org/10.1097/00005792-199005000-00003) — mannitol-induced renal failure and its gaps; the proposal of a gap below 55.
 - Kobayashi et al. Acta Neurochir Suppl 1994;60:538–540. [PMID 7976642](https://pubmed.ncbi.nlm.nih.gov/7976642/), [doi:10.1007/978-3-7091-9334-1_148](https://doi.org/10.1007/978-3-7091-9334-1_148) — mannitol gradient and ICP.

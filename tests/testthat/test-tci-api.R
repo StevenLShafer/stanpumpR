@@ -1562,3 +1562,19 @@ test_that("the look-ahead computes within its wall-clock ceiling", {
   expect_lt(budget(case$hm), TIME_BUDGET)
   expect_lt(budget(case$hmCapped), HORIZON_TIME_BUDGET)
 })
+
+# ChatGPT's audit of the live API at 90c8d70 (2026-12-26): a client's own key
+# went into the error's JSON Pointer as it was, so an unknown field
+# `weight/kg` was reported as /patient/weight/kg, a field `kg` inside `weight`.
+test_that("a key with a slash or a tilde is one token of the error's JSON Pointer", {
+  req <- baseRequest()
+  req$patient[["weight/kg"]] <- 70
+  expectApiError(req, 400, "UNKNOWN_FIELD", "/patient/weight~1kg")
+  req <- baseRequest(history = list(list(time = atMin(-1), bolus = 20, units = "mg")))
+  req$history[[1]][["units~v1"]] <- "mg"
+  expectApiError(req, 400, "UNKNOWN_FIELD", "/history/0/units~0v1")
+  req <- baseRequest()
+  req$pump <- c(req$pump, list("a~/b" = 1, "a~/b" = 2))
+  expectApiError(req, 400, "DUPLICATE_KEY", "/pump/a~0~1b")
+  expect_equal(tciApiPointerToken(c("plain", "a/b", "a~b", "~/")), c("plain", "a~1b", "a~0b", "~0~1"))
+})
