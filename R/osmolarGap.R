@@ -124,10 +124,15 @@
 # of those tables and that figure, 2026-12-26.  What they cost was simulated
 # before the build (1 g/kg every 6 hours, a patient clearing at 40% of the
 # model, one gap before mannitol): the fitted clearance factor after 4, 8
-# and 12 troughs is 0.63 (5% to 95%: 0.45 to 0.87), 0.49 (0.38 to 0.65) and
-# 0.46 (0.38 to 0.56) at a residual of 6, and 0.53, 0.45 and 0.43 at 4; a
-# patient who clears as the model does is fitted as 1.00 (0.75 to 1.26).
+# and 12 troughs is 0.67 (5% to 95%: 0.47 to 0.92), 0.53 (0.40 to 0.73) and
+# 0.49 (0.38 to 0.63) at a residual of 6, and 0.56, 0.47 and 0.46 at 4; a
+# patient who clears as the model does is fitted as 1.00 (0.75 to 1.22).
+# (At the clearance the model had until 2026-12-26, 0.07 L/min in the
+# reference man where it is now 0.0860: 0.63, 0.49 and 0.46 at 6.)
 # data-raw/osmolarGap.R prints these, and the figure's statistics above.
+# Put to him on 2026-12-26 with the recommendation to keep all three (the
+# residual, the weakest, errs on the cautious side if too large, and the
+# slider scales it); he has not said whether he accepts them.
 #
 # The panel's Within-patient variability slider scales the residual: at its
 # default (BAYES_RESIDUAL_VARIABILITY_DEFAULT) the standard deviation is

@@ -28,7 +28,8 @@ test_that("returns the published parameters with the switch off", {
       "Kaneda K et al., J Clin Pharmacol 2010;50(5):536-543. https://pubmed.ncbi.nlm.nih.gov/20051588/",
       "Osmolality: Rudehill A et al., J Neurosurg Anesthesiol 1993;5(1):4-12. https://pubmed.ncbi.nlm.nih.gov/8431668/",
       "Renal function: stanpumpR assumption, CL1 scaled by Cockcroft-Gault creatinine clearance",
-      "over the reference patient's, from the entered creatinine or an assumed normal one."
+      "over that of Kaneda's own 1 g/kg patients (with fat-free-mass scaling off, over the",
+      "reference patient's), from the entered creatinine or an assumed normal one."
     ),
     osmotic = list(
       baseline = 280,
@@ -44,21 +45,82 @@ test_that("returns the published parameters with the switch off", {
 kanedaCohort <- function() cohortFactorsIndependent(list(groups = list(
   list(weight = 79, height = 167, age = 56, men = 3, women = 7),
   list(weight = 93, height = 168, age = 56, men = 3, women = 9))))
+# The Cockcroft-Gault creatinine clearance of Kaneda's 1.0 g/kg patients (Table
+# I: 93 kg, 168 cm, 56 y, creatinine 0.8 mg/dL, 3 men and 9 women), written out
+# here and not taken from the package: Al-Sallami's fat-free mass, the weight a
+# model scaled on it sees (70 kg x FFM / the reference man's FFM), Cockcroft and
+# Gault, and the geometric mean of the man and the woman weighted 3 to 9.  On
+# total weight when fatFree is FALSE.
+kanedaCrcl <- function(fatFree = TRUE) {
+  ffm <- function(w, h, a, male) {
+    bmi <- w / (h / 100)^2
+    if (male) (0.88 + 0.12 / (1 + (a / 13.4)^(-12.7))) * 9270 * w / (6680 + 216 * bmi)
+    else (1.11 - 0.11 / (1 + (a / 7.1)^(-1.1))) * 9270 * w / (8780 + 244 * bmi)
+  }
+  one <- function(male) {
+    w <- if (fatFree) 70 * ffm(93, 168, 56, male) / ffm(70, 170, 35, TRUE) else 93
+    (140 - 56) * w / (72 * 0.8) * if (male) 1 else 0.85
+  }
+  exp((3 * log(one(TRUE)) + 9 * log(one(FALSE))) / 12)
+}
+# The reference man's own, at the assumed 0.9 mg/dL: (140 - 35) x 70 / (72 x 0.9)
+referenceCrcl <- 105 * 70 / (72 * 0.9)
+
 # The reference man's parameters: V1, V3, CL2, CL3 anchored at Kaneda's two
-# dose groups (Table I), V2 at his 87 kg typical patient, CL1 Kaneda's at the
-# reference creatinine clearance.
+# dose groups (Table I), V2 at his 87 kg typical patient, and CL1 Kaneda's
+# 0.0683 L/min (Table IV) at the creatinine clearance of the patients it was
+# measured in, the 1.0 g/kg group (since 2026-12-26; 0.07 at his own until
+# then).
 mannitolReferenceSet <- function() {
   k <- kanedaCohort()
   list(v1 = 2.80 / k$volume, v2 = 8.86 * 54.475206 / 52.692510, v3 = 12.0 / k$volume,
-       cl1 = 0.07, cl2 = 2.07 / k$clearance, cl3 = 0.16 / k$clearance)
+       cl1 = 0.0683 * referenceCrcl / kanedaCrcl(),
+       cl2 = 2.07 / k$clearance, cl3 = 0.16 / k$clearance)
 }
+
+test_that("CL1 is Kaneda's clearance at the creatinine clearance of Kaneda's own patients", {
+  # Steven L. Shafer, 2026-12-26 ("Build both"): the cohort rule, applied to
+  # CL1 through its Cockcroft-Gault term.  Kaneda 2010's 1.0 g/kg group, the
+  # one whose clearance the model uses, cleared 0.0683 L/min (Table IV).
+  # The creatinine clearance the model gives those patients, against the
+  # computation above, which shares no code with it: 90.03 mL/min
+  expect_equal(mannitolCohortCrcl(), kanedaCrcl(), tolerance = 1e-9)
+  expect_equal(kanedaCrcl(), 90.032, tolerance = 1e-5)
+  # so a patient like them receives the clearance measured in them: the
+  # geometric mean of the cohort's man and woman, weighted as the cohort was
+  one <- function(sex, ...) mannitol(93, 168, 56, sex, creatinine = 0.8, ...)$PK$default$cl1
+  cohort <- function(...) exp((3 * log(one("male", ...)) + 9 * log(one("female", ...))) / 12)
+  expect_equal(cohort(), 0.0683, tolerance = 1e-9)
+  # and the reference man, whose creatinine clearance is 113.43, receives
+  # 0.0683 x 113.43 / 90.03 = 0.0860 L/min, where he had 0.07
+  expect_equal(mannitol(70, 170, 35, "male")$PK$default$cl1, 0.0860469, tolerance = 1e-6)
+  # Until 2026-12-26 the 0.07 was his, and Kaneda's own patients received 81%
+  # of what was measured in them
+  expect_equal(0.07 * kanedaCrcl() / referenceCrcl / 0.0683, 0.8135, tolerance = 1e-3)
+  # With the switch off nothing changed: the printed 0.07 at the reference
+  # man's creatinine clearance, on total weight ...
+  expect_equal(mannitol(70, 170, 35, "male", adjustToFFM = FALSE)$PK$default$cl1, 0.07)
+  expect_equal(cohort(adjustToFFM = FALSE), 0.07 * kanedaCrcl(fatFree = FALSE) / referenceCrcl,
+               tolerance = 1e-9)
+  # ... on which Kaneda's patients' Cockcroft-Gault is the 120 mL/min the
+  # paper's own Table I prints (120 +/- 48), so they are within 9% of 0.0683
+  expect_equal(kanedaCrcl(fatFree = FALSE), 120, tolerance = 0.005)
+  expect_equal(cohort(adjustToFFM = FALSE) / 0.0683, 1.085, tolerance = 1e-3)
+  # The renal factor still does everything else it did: twice the creatinine
+  # is half the clearance, in either position of the switch
+  for (ffm in c(TRUE, FALSE))
+    expect_equal(mannitol(80, 175, 60, "female", adjustToFFM = ffm, creatinine = 1.6)$PK$default$cl1,
+                 mannitol(80, 175, 60, "female", adjustToFFM = ffm, creatinine = 0.8)$PK$default$cl1 / 2)
+})
 
 test_that("scales to fat-free mass for a 120 kg man", {
   # 120 kg, 170 cm, 50 y male: volumes x 1.3049067, distribution clearances
   # x 1.2209126 (the factors pinned in test-drugs-alfentanil.R, worked out by
   # hand).  CL1 is renal: Cockcroft-Gault at the pharmacokinetic weight
   # 70 x 1.3049067 = 91.343 kg, (140 - 50) x 91.343 / (72 x 0.9) = 126.87
-  # mL/min, over the reference man's 113.43, so CL1 = 0.07 x 1.118491.
+  # mL/min, over the 90.032 of Kaneda's own 1.0 g/kg patients, so
+  # CL1 = 0.0683 x 1.409113 (until 2026-12-26: over the reference man's
+  # 113.43, CL1 = 0.07 x 1.118491 = 0.078294402).
   # V2 is first re-anchored from Kaneda's 87 kg typical patient to the
   # reference man: 8.86 x 54.475206 / 52.692510 (R/drugs_mannitol.R).
   # The size-free V1, V3, CL2, CL3 are over Kaneda's cohort's factors.
@@ -68,7 +130,7 @@ test_that("scales to fat-free mass for a 120 kg man", {
     v1 = 3.6537388 / k$volume,
     v2 = 8.86 * 54.475206 / 52.692510 * 1.3049067,
     v3 = 15.658880 / k$volume,
-    cl1 = 0.078294402,
+    cl1 = 0.09624277,
     cl2 = 2.5272891 / k$clearance,
     cl3 = 0.19534602 / k$clearance
   )
@@ -76,9 +138,9 @@ test_that("scales to fat-free mass for a 120 kg man", {
 })
 
 test_that("the reference man receives the cohort-anchored parameters, V2 at 87 kg", {
-  # Kaneda's means, unscaled: his fat-free mass is the reference, and his
-  # Cockcroft-Gault clearance at the assumed creatinine of 0.9 mg/dL is the
-  # reference 113.43 mL/min.  V2 alone is re-anchored from Kaneda's 87 kg
+  # Kaneda's means: his fat-free mass is the reference.  CL1 is Kaneda's at
+  # the creatinine clearance of Kaneda's own patients, so his, at 113.43
+  # mL/min, is 0.0860 (the test above).  V2 is re-anchored from Kaneda's 87 kg
   # typical patient (167.5 cm, 56 y, 6 men to 16 women) by fat-free mass,
   # worked by hand from the Al-Sallami formula: men 60.284918, women
   # 49.845357, weighted 52.692510 kg, against the reference man's 54.475206.
@@ -238,10 +300,42 @@ test_that("clearance follows the entered serum creatinine", {
   # Blank means the assumed value, 0.9 mg/dL for a man.
   expect_equal(mannitol(70, 170, 50, "male", creatinine = SCR_ASSUMED_MALE)$PK, normal$PK)
   expect_equal(mannitol(70, 170, 50, "male", creatinine = NA)$PK, normal$PK)
-  # (140 - 50) x 70 / (72 x 2) = 43.75 mL/min over 113.43: CL1 = 0.07 x 0.385714
-  expect_equal_rounded(high$PK$default$cl1, 0.027)
+  # (140 - 50) x 70 / (72 x 2) = 43.75 mL/min over the 90.032 of Kaneda's own
+  # patients: CL1 = 0.0683 x 0.485938 (0.07 x 43.75 / 113.43 = 0.027 until
+  # 2026-12-26)
+  expect_equal_rounded(high$PK$default$cl1, 0.03318956)
   expect_equal(high$PK$default[c("v1", "v2", "v3", "cl2", "cl3")],
                normal$PK$default[c("v1", "v2", "v3", "cl2", "cl3")])
+})
+
+test_that("the Renal function slider moves all of the clearance, as the creatinine does", {
+  # Steven L. Shafer, 2026-12-26 ("Build both"): mannitol's renal share is 1.
+  # It was 0.8, the label's urinary recovery in three hours, which is not a
+  # route: a tenth of normal renal function then left 28% of the clearance.
+  expect_equal(physiologyTable()$fraction_renal[physiologyTable()$drug == "mannitol"], 1)
+  cl <- function(...) getDrugPK("mannitol", 70, 170, 35, "male", ...)$PK$default$cl1
+  for (renal in c(0.1, 0.5, 2))
+    expect_equal(cl(physiology = c(renal = renal)) / cl(), renal, tolerance = 1e-9)
+  # so the slider and the Serum creatinine field agree about one physiology:
+  # a tenth of normal renal function is ten times the creatinine
+  expect_equal(cl(physiology = c(renal = 0.1)), cl(creatinine = 10 * SCR_ASSUMED_MALE),
+               tolerance = 1e-9)
+  # and nothing but the clearance moves
+  set <- function(...) getDrugPK("mannitol", 70, 170, 35, "male", ...)$PK$default
+  rest <- c("v1", "v2", "v3", "cl2", "cl3")
+  expect_equal(set(physiology = c(renal = 0.1))[rest], set()[rest])
+  # At a tenth of normal renal function the terminal half-life is 33 hours;
+  # the label reports about 36 in renal failure.  With the 0.8 it was 12
+  # hours, and 17 with no renal function at all, so no setting reached 36
+  # (data-raw/mannitolClearance.R).
+  halfLife <- function(p) {
+    K <- matrix(c(-(p$cl1 + p$cl2 + p$cl3) / p$v1, p$cl2 / p$v2, p$cl3 / p$v3,
+                  p$cl2 / p$v1, -p$cl2 / p$v2, 0,
+                  p$cl3 / p$v1, 0, -p$cl3 / p$v3), 3, byrow = TRUE)
+    log(2) / min(abs(Re(eigen(K)$values))) / 60
+  }
+  expect_equal(halfLife(set(physiology = c(renal = 0.1))), 33, tolerance = 0.02)
+  expect_equal(halfLife(set()), 3.8, tolerance = 0.02)
 })
 
 test_that("a high creatinine prolongs the osmolality rise", {
@@ -252,13 +346,13 @@ test_that("a high creatinine prolongs the osmolality rise", {
     w$Plasma[w$Time == 480]
   }
   # The reference man with a creatinine of 3.6 mg/dL, four times the assumed
-  # 0.9, has a quarter of the reference creatinine clearance, so CL1 = 0.0175
-  # L/min.  Eight hours after 1 g/kg over 30 minutes his plasma mannitol is
+  # 0.9, has a quarter of the reference creatinine clearance, so CL1 is a
+  # quarter of his 0.0860 L/min (0.0175 while his was 0.07).  Eight hours after 1 g/kg over 30 minutes his plasma mannitol is
   # 10.874983 mOsm/L, from an independent matrix-exponential solution (not
   # this code, V2 9.159752 L), against 3.7472890 with normal kidneys.
   # Since 2026-11-18, with the cohort-anchored parameters (the 10.874983
   # above was at the unanchored V1 and V3), recomputed independently here.
-  set <- modifyList(mannitolReferenceSet(), list(cl1 = 0.0175))
+  set <- modifyList(mannitolReferenceSet(), list(cl1 = mannitolReferenceSet()$cl1 / 4))
   expect_equal(run(4 * SCR_ASSUMED_MALE),
                280 + 0.55483249 * mammillaryReference(set, 480, rate = 384.26 / 30, tStop = 30),
                tolerance = 1e-5)
@@ -301,7 +395,8 @@ test_that("pregnancy: creatinine clearance x 1.5 when the creatinine is blank", 
   # V2 re-anchored from Kaneda's 87 kg patient: x 54.475206 / 52.692510
   expect_equal_rounded(7.142002171 * 54.475206 / 52.692510, actual$v2)
   expect_equal_rounded(9.673140638 / k$volume, actual$v3)
-  expect_equal_rounded(0.0847911234, actual$cl1)
+  # 0.0847911234 x 0.0683 / 0.07 x 113.4259 / 90.0321 since 2026-12-26
+  expect_equal_rounded(0.1042288, actual$cl1)
   expect_equal_rounded(1.761002763 / k$clearance, actual$cl2)
   expect_equal_rounded(0.1361161556 / k$clearance, actual$cl3)
 })

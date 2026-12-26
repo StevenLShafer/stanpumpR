@@ -174,7 +174,10 @@ test_that("gaps from a patient who clears mannitol at 40% find that patient", {
   # shrunk toward the model by the prior, as every MAP estimate is
   expect_gt(fit$clearance, 0.40)
   expect_lt(fit$clearance, 0.50)
-  expect_equal(fit$volume, 1, tolerance = 0.08)
+  # (to within 12% since 2026-12-26: at the model's higher clearance the
+  # troughs are lower and say a little less; the optimum itself is held
+  # exactly, below)
+  expect_equal(fit$volume, 1, tolerance = 0.12)
   expect_gt(fit$gapBaseline, own)
   expect_lt(fit$gapBaseline, own + 2.5)
 
@@ -667,13 +670,13 @@ test_that("the mannitol teaching scenario gives the numbers its page quotes", {
   expect_true(loaded$fit$converged)
   expect_length(loaded$problems, 0)
   # the clearance, the volume and the patient's own gap the panel reports
-  expect_equal(c(loaded$fit$clearance, loaded$fit$volume), c(0.478, 1.107), tolerance = 0.01)
-  expect_equal(loaded$fit$gapBaseline, 14.9, tolerance = 0.01)
+  expect_equal(c(loaded$fit$clearance, loaded$fit$volume), c(0.409, 1.129), tolerance = 0.01)
+  expect_equal(loaded$fit$gapBaseline, 15.6, tolerance = 0.01)
   # the troughs at 48 hours, and a day after the last dose
-  expect_equal(loaded$patient, c(42.1, 20.8), tolerance = 0.01)
-  expect_equal(loaded$model, c(25.0, 15.2), tolerance = 0.01)
+  expect_equal(loaded$patient, c(41.5, 21.0), tolerance = 0.01)
+  expect_equal(loaded$model, c(22.9, 15.8), tolerance = 0.01)
   # the osmolality mannitol alone produces at that trough, on the upper panel
-  expect_equal(loaded$osmolality, c(295.1, 285.6), tolerance = 0.001)
+  expect_equal(loaded$osmolality, c(294.3, 284.1), tolerance = 0.001)
   # the terminal half-lives, hours
   halfLife <- function(set) {
     K <- matrix(c(-(set$cl1 + set$cl2 + set$cl3) / set$v1, set$cl2 / set$v2, set$cl3 / set$v3,
@@ -681,21 +684,21 @@ test_that("the mannitol teaching scenario gives the numbers its page quotes", {
                   set$cl3 / set$v1, 0, -set$cl3 / set$v3), 3, byrow = TRUE)
     log(2) / min(abs(Re(eigen(K)$values))) / 60
   }
-  expect_equal(halfLife(loaded$entries$mannitol$PK$default), 10.9, tolerance = 0.01)
-  expect_equal(halfLife(loaded$entries[["mannitol (population)"]]$PK$default), 5.0, tolerance = 0.01)
+  expect_equal(halfLife(loaded$entries$mannitol$PK$default), 10.6, tolerance = 0.01)
+  expect_equal(halfLife(loaded$entries[["mannitol (population)"]]$PK$default), 4.2, tolerance = 0.01)
 
   # Try next: without the gap from before the first dose
   without <- run(obs = s$measurements[-1, ])
-  expect_equal(without$fit$clearance, 0.46, tolerance = 0.01)
-  expect_equal(without$fit$gapBaseline, 14.1, tolerance = 0.01)
+  expect_equal(without$fit$clearance, 0.40, tolerance = 0.01)
+  expect_equal(without$fit$gapBaseline, 15.1, tolerance = 0.01)
   # with the Within-patient variability at 10%
-  expect_equal(run(residualVariability = 10)$fit$clearance, 0.44, tolerance = 0.01)
+  expect_equal(run(residualVariability = 10)$fit$clearance, 0.36, tolerance = 0.01)
   # with a serum creatinine of 2.0 mg/dL the model's line rises toward the
   # points and the estimate moves much less
   renal <- run(creatinine = 2)
-  expect_equal(renal$fit$clearance, 0.91, tolerance = 0.01)
-  expect_equal(renal$model[1], 41.2, tolerance = 0.01)
-  expect_equal(renal$patient[1], 44.5, tolerance = 0.01)
+  expect_equal(renal$fit$clearance, 0.764, tolerance = 0.01)
+  expect_equal(renal$model[1], 35.6, tolerance = 0.01)
+  expect_equal(renal$patient[1], 43.9, tolerance = 0.01)
 })
 
 test_that("these tests leave the app's notification function as they found it", {

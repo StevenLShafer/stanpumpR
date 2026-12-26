@@ -116,6 +116,10 @@ part of the curve remains the least certain.
 The 0.5 g/kg dose group cleared mannitol more slowly. After small or repeated
 doses the model may therefore underpredict how long the osmolality stays up.
 
+Which patient the 1.0 g/kg group's clearance belongs to was settled on
+2026-12-26: see *Whose clearance it is*, below. The reference man's CL1 is
+0.0860 L/min since then, not 0.07.
+
 ### 3. The pharmacodynamic link: 0.555, not 1 — changed
 
 The prototype linked osmolarity to plasma mannitol as `background + φ × Cp`
@@ -166,12 +170,17 @@ clearance, and it has not been validated in children.
 
 Mannitol is filtered at the glomerulus and not reabsorbed, and nearly all of a
 dose is excreted unchanged, so its clearance tracks GFR. stanpumpR scales CL1 by
-the patient's Cockcroft-Gault creatinine clearance over the reference patient's
-(70 kg, 35 years, male, creatinine 0.9 mg/dL: 113 mL/min):
+the patient's Cockcroft-Gault creatinine clearance. Until 2026-12-26 that was
+over the reference patient's (70 kg, 35 years, male, creatinine 0.9 mg/dL:
+113 mL/min), `CL1 = 0.07 L/min × CrCl / 113`; since then, with **Adjust weight
+to fat-free mass** on, it is over the creatinine clearance of Kaneda's own
+patients (*Whose clearance it is*, below):
 
 ```
-CL1 = 0.07 L/min × CrCl / 113
+CL1 = 0.0683 L/min × CrCl / 90.0
 ```
+
+With the switch off it is as it was.
 
 CrCl is computed from the **Serum creatinine** field in the Patient Profile, or
 from an assumed normal creatinine (0.9 mg/dL in men, 0.8 in women) when the field
@@ -183,11 +192,106 @@ on and total weight with it off, as the other renal models do. The volumes and
 the distribution clearances are unchanged.
 
 This is an assumption layered on Kaneda, not part of it. As a check, the label
-gives a half-life of up to 36 hours in renal impairment. A 70 kg, 50-year-old man
-with a creatinine of 10 mg/dL gets CL1 = 0.005 L/min here, and a terminal
-half-life of 52 hours, which is the same order. At normal creatinine the model is
-unchanged for the reference patient. Clearance now falls with age, by about 14%
-at 50 years compared with 35.
+gives a half-life of about 36 hours in renal impairment. A 70 kg, 50-year-old man
+with a creatinine of 10 mg/dL gets CL1 = 0.0066 L/min here, and a terminal
+half-life of 43 hours, which is the same order (0.005 L/min and 52 hours before
+the clearance was re-anchored). Clearance falls with age, by about 14% at 50
+years compared with 35.
+
+### Whose clearance it is — changed 2026-12-26
+
+Kaneda's clearance belongs to Kaneda's patients. The 0.07 L/min is the
+1.0 g/kg group's (Table IV: θ4 = 0.0683, 10% to 90% 0.0605 to 0.0755; Table III
+prints it as 0.07), and that group was 93 ± 26 kg, 168 ± 9 cm and 56 ± 14 years
+old, with a creatinine of 0.8 ± 0.1 mg/dL, nine of the twelve women (Table I,
+read on the PDF 2026-12-26). The renal scaling above gave the 0.07 to the
+35-year-old reference man and scaled everyone else from him, on the
+fat-free-mass weight. For Kaneda's own patients that came to 0.0556 L/min, 81%
+of the clearance measured in them: they were older, mostly women, and at 93 kg
+carried much less fat-free mass than their weight suggests.
+
+Dr Shafer's cohort rule of 2026-11-18 (`docs/weight-adjustment.md`, *Anchoring
+at the source's cohort*: a patient like the cohort's receives the published
+value) had been applied to V1, V3, CL2 and CL3 and not to CL1, because CL1's
+Cockcroft-Gault term already carries size, and the size factors on top of it
+would correct twice. It is now applied through that term, once: the reference
+of the renal factor is the creatinine clearance stanpumpR itself computes for
+Kaneda's 1.0 g/kg patients, the geometric mean of the cohort's man and woman
+weighted 3 to 9, at the paper's creatinine, 90.0 mL/min
+(`mannitolCohortCrcl()`). So:
+
+| | Creatinine clearance, as stanpumpR computes it | CL1 until 2026-12-26 | CL1 now |
+|---|---|---|---|
+| Kaneda's 1.0 g/kg patients | 90.0 mL/min | 0.0556 L/min | 0.0683 L/min (as measured) |
+| The reference man (70 kg, 170 cm, 35 y) | 113.4 mL/min | 0.0700 L/min | 0.0860 L/min |
+
+Put to Dr Shafer as a recommendation on 2026-12-26 ("I welcome your
+recommendations for the 4 questions"), with the renal share below, and asked
+for the same day ("Build both").
+
+What it was checked against, and not fitted to:
+
+| | End of infusion | 8 hours | Terminal half-life | Clearance |
+|---|---|---|---|---|
+| Rudehill, observed (1 g/kg over 30 min, n = 15) | 5.91 mg/mL | 0.58 mg/mL | 2.4 h | 87 mL/min |
+| The reference man, CL1 0.0700 | 4.70 mg/mL | 0.69 mg/mL | 4.6 h | 70 mL/min |
+| The reference man, CL1 0.0860 | 4.60 mg/mL | 0.51 mg/mL | 3.8 h | 86 mL/min |
+
+(These rows are with every parameter as the model has it now, cohort-anchored
+volumes included, which is why the 0.07 row differs a little from section 2's.)
+The label gives 87 to 109 mL/min in subjects with normal renal function.
+Rudehill's patients averaged 59 years and nine of his fifteen were women, and
+their weights are not reported, so for a patient like his the model's
+clearance is below the reference man's; the comparison is with the reference
+man because that is all the paper allows. The eight-hour concentration is now
+under the observed value by about as much as it was over it. García-Morales'
+measured concentrations are in the next section.
+
+With **Adjust weight to fat-free mass** off nothing changed: CL1 is the printed
+0.07 L/min at the reference man's creatinine clearance on total weight. Kaneda's
+own patients then receive 0.074 L/min, 9% above what was measured: their
+Cockcroft-Gault clearance on total weight is 120 mL/min by this calculation,
+which is the figure the paper's own Table I prints (120 ± 48).
+
+`data-raw/mannitolClearance.R` reproduces every number of this section and the
+next in base R, without the package.
+
+### The renal share of the Physiology panel — changed 2026-12-26
+
+The **Renal function** slider scales the renal share of a drug's clearance
+(`inst/extdata/physiologyParameters.csv`). Mannitol's was 0.8, from the label:
+"approximately 80% of an administered dose of mannitol is estimated to be
+excreted in the urine in three hours with lesser amounts thereafter". That is a
+recovery over three hours, not a route, and the row's own note said so. It is
+now 1, on Dr Shafer's decision of 2026-12-26 ("Build both"), for three reasons:
+
+- **0.8 cannot reproduce the label's own figure for renal failure.** The label
+  gives a half-life of about 36 hours "in patients with renal impairment
+  including acute renal failure and end stage renal failure" (estimated from
+  serum osmolarity, so a soft number). With a renal share of 0.8 the model's
+  half-life is 12 hours at a tenth of normal renal function and 17 hours with
+  none at all. Thirty-six hours needs a total clearance of 8 mL/min, 9% of the
+  reference man's, so the nonrenal share can be about a tenth at most.
+- **It is what the Serum creatinine field already does.** That field scales all
+  of CL1. Two controls for one physiology gave different answers.
+- **It errs toward showing more accumulation** in renal failure, not less.
+
+| Renal share | Half-life at a tenth of normal renal function | With no renal function |
+|---|---|---|
+| 0.8 | 12 h | 17 h |
+| 0.9 | 18 h | 33 h |
+| 1 | 33 h | not cleared |
+
+One measurement points the other way and was not used. Rudehill 1993 reports a
+renal clearance of 67.7 ± 25.3 mL/min and a nonrenal clearance of 14.1 ±
+8.1 mL/min beside the total of 87.4 ± 34.6 (Table 4, as the digest card
+`papers/digests/PMID_8431668.md` records it; the PDF is a 42 MB scan that the
+session could not download, so it was not confirmed on the page). The
+nonrenal figure is the total less the renal, a difference of two measured
+numbers, with the urine collected during a craniotomy; and a nonrenal
+clearance of 14 mL/min would by itself hold the half-life to 21 hours with no
+renal function at all, against the label's 36. If a nonrenal share of about a
+tenth is ever wanted, the Serum creatinine scaling should leave the same tenth.
 
 ### Measured levels: the osmolar gap — added 2026-12-26
 
@@ -215,8 +319,8 @@ every number. In short:
   as a measurement of the patient's own gap. All three numbers are Claude's
   reading of García-Morales 2004 and Gondim 2005, awaiting Dr Shafer's review.
 - **What it buys.** At 1 g/kg every 6 hours in a patient clearing at 40% of
-  the model, the fitted clearance factor after 4, 8 and 12 troughs is 0.63
-  (5% to 95%: 0.45 to 0.87), 0.49 (0.38 to 0.65) and 0.46 (0.38 to 0.56). It
+  the model, the fitted clearance factor after 4, 8 and 12 troughs is 0.67
+  (5% to 95%: 0.47 to 0.92), 0.53 (0.40 to 0.73) and 0.49 (0.38 to 0.63). It
   is a way of seeing accumulation over a day or two, not of adjusting a dose.
 - **The plot.** A panel *mannitol osmolar gap* under the drug's own, with
   the predicted gap, the model's line beside the patient's once there is an
@@ -232,36 +336,43 @@ García-Morales 2004 also checks two things in the model itself:
   after the dose, 8 and 14 (0.57). So section 3's "single constant from a
   single study" now has a second study behind it, in a different setting
   (repeated doses, days into intensive care).
-- **The clearance, which looks too low for such patients.** For their mean
-  dose of 0.99 g/kg the model's steady-state trough in the reference man is
+- **The clearance, which looked too low for such patients.** For their mean
+  dose of 0.99 g/kg the model's steady-state trough in the reference man was
   5.3, 8.4 and 14.9 mmol/L at 8-, 6- and 4-hour intervals, where the 19
   lowest of their 57 measured concentrations average 4.2. Matching 4.2 needs
-  a clearance of 79, 105 or 155 mL/min, against the model's 70 (the label:
-  87 to 109; Rudehill: 87). The paper gives neither weights nor each
-  patient's interval, so this is a range, and the model has not been changed.
+  a clearance of 79, 105 or 155 mL/min, against the model's 70 then (the
+  label: 87 to 109; Rudehill: 87). The paper gives neither weights nor each
+  patient's interval, so this is a range, and it is not what the clearance
+  was changed on (*Whose clearance it is*, above). With the reference man's
+  clearance at 86 mL/min the troughs are 3.6, 6.0 and 11.1 mmol/L.
+
+### Decided on 2026-12-26
+
+Four questions were put to Dr Shafer on 2026-12-25 and 2026-12-26. He asked
+for Claude's recommendations ("I welcome your recommendations for the 4
+questions") and, given them, for the two model changes and the dose units to
+be built ("Build both"):
+
+1. **Raise CL1?** Yes, by anchoring it at Kaneda's own patients: *Whose
+   clearance it is*, above.
+2. **The renal slider moved only 80% of mannitol's clearance.** It moves all
+   of it: *The renal share of the Physiology panel*, above.
+3. **Intermittent dose units.** To be built next, in a pull request of its
+   own: "g over 30 min" and "g/kg over 30 min", repeated every 8, 6 or 4
+   hours, on the finite-infusion mechanism the aminoglycosides use. Thirty
+   minutes is what the label gives (0.25 g/kg over 30 minutes, repeated every
+   six to eight hours) and what Rudehill used.
 
 ### Open decisions
 
-Each was put to Dr Shafer on 2026-12-25 or 2026-12-26 and is not yet
-answered:
-
-1. **Raise CL1?** The evidence just above, with the label's 87 to 109 mL/min
-   and section 2's own remark that both of Kaneda's clearances leave a
-   terminal half-life longer than other studies report.
-2. **The renal slider moves only 80% of mannitol's clearance**
-   (`inst/extdata/physiologyParameters.csv`, `fraction_renal` 0.8, from the
-   label's "approximately 80% of an administered dose ... excreted in the
-   urine in three hours"), while the Serum creatinine field moves all of it.
-   At a tenth of normal renal function the slider gives a terminal half-life
-   of 15 hours and the creatinine field 41; the label says about 36. The 0.8
-   is a three-hour recovery, not a nonrenal route (the row's own note: "most
-   of the remainder also leaves in the urine later"; Dorman 1990 quotes 90%
-   in 24 hours from Dominguez 1947, which has not been read). Claude's
-   recommendation is a renal fraction of 1.
-3. **The gap's three constants** (10, 5 and 6 mOsm/kg), above.
-4. **Intermittent dose units.** Mannitol is offered only as g/hr and g/kg/hr,
-   so a dose is two rows. A unit such as "g/kg over 20 min", with a
-   repetition, is what a schedule for it would need.
+1. **The gap's three constants** (10, 5 and 6 mOsm/kg), above. Claude's
+   recommendation of 2026-12-26 is to keep all three: the patient's own gap
+   rests on three samples with the same formula, and the residual, the
+   weakest of the three, errs on the cautious side if it is too large (the
+   levels then move the estimate more slowly) and is scaled by the
+   Within-patient variability slider. The 57 paired samples behind
+   García-Morales' Figure 1, by patient, would measure the within-patient
+   scatter directly. Dr Shafer has not said whether he accepts them.
 
 ### Not modelled
 

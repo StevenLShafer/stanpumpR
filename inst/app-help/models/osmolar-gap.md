@@ -55,11 +55,11 @@ Not as much as a drug assay. With an error of 6 mOsm/kg on each gap, a trough te
 
 | Trough gaps entered | Fitted clearance, as a multiple of the model's (true 0.40) |
 |---|---|
-| 4 (one day) | 0.63 (5% to 95% of patients: 0.45 to 0.87) |
-| 8 (two days) | 0.49 (0.38 to 0.65) |
-| 12 (three days) | 0.46 (0.38 to 0.56) |
+| 4 (one day) | 0.67 (5% to 95% of patients: 0.47 to 0.92) |
+| 8 (two days) | 0.53 (0.40 to 0.73) |
+| 12 (three days) | 0.49 (0.38 to 0.63) |
 
-A patient who clears as the model does is fitted as 1.00 (0.75 to 1.26). At 0.5 g/kg the signal is half as large, and eight troughs give 0.73 (0.53 to 0.94). So this is a way of seeing accumulation over a day or two of dosing, not of adjusting a single dose.
+A patient who clears as the model does is fitted as 1.00 (0.75 to 1.22). At 0.5 g/kg the signal is half as large, and eight troughs give 0.79 (0.59 to 0.97). So this is a way of seeing accumulation over a day or two of dosing, not of adjusting a single dose.
 
 It tells you nothing about intracranial pressure, which is measured directly and is what mannitol is titrated to.
 
@@ -84,8 +84,8 @@ García-Morales' own conclusion is the practical one: a trough gap back at the p
 
 ## Cautions
 
-- **The model's troughs may be too high for a patient in intensive care.** For García-Morales' regimen the model predicts steady-state troughs of 5 to 15 mmol/L in a 70 kg man, as the interval goes from 8 hours to 4, and more in a smaller patient, where the lowest third of their measured concentrations averaged 4. Matching that needs a clearance of 79 to 155 mL/min against the model's 70; the mannitol label gives 87 to 109. The paper reports neither weights nor each patient's interval, so this is a range and not a correction, and the model has not been changed. A fit to a patient's own gaps corrects it for that patient.
-- **Clearance is not constant when mannitol itself injures the kidney.** In Dorman's cases the gap reached 74 ± 39 mOsm/kg on 189 g a day, which the model reaches only if clearance has fallen about sixfold. The fit gives one clearance for the whole course; a rising run of troughs that it cannot follow is itself the finding.
+- **The model's troughs against measured ones.** For García-Morales' regimen the model predicts steady-state troughs of 3.6, 6.0 and 11 mmol/L in a 70 kg, 35-year-old man at intervals of 8, 6 and 4 hours, and more in a smaller or older patient, where the lowest third of their measured concentrations averaged 4. The paper reports neither weights nor each patient's interval, so this is a range and not a check of a value. Until 26 December 2026 the model's clearance was lower (70 mL/min in that man, now 86; see [mannitol](help:drugs/mannitol)) and those troughs were 5 to 15. A fit to a patient's own gaps corrects the clearance for that patient.
+- **Clearance is not constant when mannitol itself injures the kidney.** In Dorman's cases the gap reached 74 ± 39 mOsm/kg on 189 g a day, which the model reaches only at a clearance near 11 mL/min, about an eighth of a healthy 70 kg man's. The fit gives one clearance for the whole course; a rising run of troughs that it cannot follow is itself the finding.
 - **One formula.** A gap calculated another way has another baseline.
 - **The physiology sliders** do not enter the fit, as for every drug: the levels already carry the patient's physiology.
 

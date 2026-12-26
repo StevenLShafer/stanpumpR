@@ -142,8 +142,7 @@ and a drug's can be there for either of two reasons. It may be genuinely
 elsewhere: plasma and tissue esterases (remifentanil, all of whose clearance is
 in it), or Hofmann elimination (cisatracurium). Or the source may not let it be
 attributed -- a label that does not quantify biliary excretion (piperacillin),
-one that reports a renal loss it does not separate from the share already
-counted (mannitol), or a clearance above hepatic blood flow, which leaves no
+or a clearance above hepatic blood flow, which leaves no
 extraction ratio to compute (labetalol, daunorubicin, oxymorphone). Body
 temperature changes the rest either way (see below). Setting renal function
 to 0.1 removes 90% of the renal share and nothing else.
@@ -1429,6 +1428,10 @@ mannitol, lithium, pramipexole, amantadine and magnesium sulfate. Each
 renal share is the fraction its label gives as excreted unchanged; where a
 label says only "almost exclusively" or "predominantly" (gentamicin,
 tobramycin, sotalol, lithium), the row says the number is a judgement.
+Mannitol's is 1 (since 2026-12-26; 0.8 until then): its label's "approximately
+80%" is what is recovered in the urine in three hours, "with lesser amounts
+thereafter", and a share of 0.8 could not give the 36-hour half-life the same
+label reports in renal failure.
 Most of these models already read the patient's serum creatinine; the
 **Renal function** slider acts on top of it, as a what-if beyond the
 measured value.
