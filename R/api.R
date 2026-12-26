@@ -237,21 +237,16 @@ apiParseRequest <- function(text) {
   if (!is.list(request) || is.data.frame(request)) {
     apiError("The request must be a JSON object with `patient`, `doses` and `duration`.")
   }
-  # the request as it was sent, checked here for what every API shares and
-  # kept for the checks that are one API's own (apiGasShape())
+  # the request as it was sent: a key written twice is refused here, for
+  # every API, and the rest is kept for each API to check the fields it
+  # reads (apiRequestShape(), apiGasShape())
   sent <- jsonlite::fromJSON(paste(text, collapse = "\n"), simplifyVector = FALSE)
-  apiRequestShape(sent)
+  apiRequestDuplicates(sent)
   attr(request, "sent") <- sent
   request
 }
 
-# The fields of a request that are JSON objects, and the cells of its tables
-# that are numbers (names as apiField() matches them)
-# (only the fields every API reads as objects: one API's own field is an
-# unknown field to another, which warns of it and does not refuse it; Devin's
-# review of PR 1435)
-API_OBJECT_FIELDS <- c("patient", "output", "options", "pkmultipliers")
-API_TABLE_FIELDS <- c("doses", "levels", "events")
+# The cells of a request's tables that are numbers (as apiField() matches names)
 API_NUMERIC_CELLS <- c("dose", "time", "concentration")
 
 # What reading a request into tables loses, checked on the request as it was
@@ -264,34 +259,41 @@ API_NUMERIC_CELLS <- c("dose", "time", "concentration")
 # object belongs reads as that object (a `patient` in an array skipped the
 # unknown-field warning, S5); and a true where a dose, a time or a measured
 # concentration belongs has become 1 (S4, T1).  Each is a 400 that names the
-# place.  An R caller's list has none of these to lose.  What only the gas
-# API reads (`settings`, `parameters`, `runs`) is checked by apiGasShape().
-apiRequestShape <- function(raw) {
+# place.  An R caller's list has none of these to lose.
+#
+# A key written twice is refused for every API, by apiParseRequest().  The
+# rest is asked by each API of the fields it reads (`objects`, `tables`, as
+# apiField() matches names): one API's field is only an unknown field to
+# another, which warns of it and must not refuse it (Devin's and CodeRabbit's
+# reviews of PR 1435: a Simulation request with a `parameters` array, or
+# with a `levels` it does not read, was a 400).
+apiRequestDuplicates <- function(x, where = "the request") {
+  if (!is.list(x)) return(invisible(NULL))
+  nm <- names(x)
+  if (!is.null(nm)) {
+    dup <- nm[duplicated(nm)]
+    if (length(dup))
+      apiError("`", dup[1], "` is given more than once in ", where, "; give it once.")
+  }
+  for (i in seq_along(x))
+    apiRequestDuplicates(x[[i]], if (is.null(nm)) paste0(where, " [", i, "]")
+                                 else if (where == "the request") paste0("`", nm[i], "`")
+                                 else paste0(where, " `", nm[i], "`"))
+  invisible(NULL)
+}
+
+apiRequestShape <- function(raw, objects, tables) {
   key <- function(s) gsub("[_ .]", "", tolower(s))
   isObject <- function(x) is.list(x) && !is.null(names(x))
   isArray <- function(x) is.list(x) && is.null(names(x))
-  duplicates <- function(x, where) {
-    if (!is.list(x)) return(invisible(NULL))
-    nm <- names(x)
-    if (!is.null(nm)) {
-      dup <- nm[duplicated(nm)]
-      if (length(dup))
-        apiError("`", dup[1], "` is given more than once in ", where, "; give it once.")
-    }
-    for (i in seq_along(x))
-      duplicates(x[[i]], if (is.null(nm)) paste0(where, " [", i, "]")
-                         else if (where == "the request") paste0("`", nm[i], "`")
-                         else paste0(where, " `", nm[i], "`"))
-  }
-  duplicates(raw, "the request")
   if (!isObject(raw)) return(invisible(NULL))
   top <- key(names(raw))
   for (i in seq_along(raw)) {
     name <- names(raw)[i]
     value <- raw[[i]]
-    if (top[i] %in% API_OBJECT_FIELDS && isArray(value))
+    if (top[i] %in% key(objects) && isArray(value))
       apiError("`", name, "` must be a JSON object, not an array.")
-    if (top[i] %in% API_TABLE_FIELDS && is.list(value)) {
+    if (top[i] %in% key(tables) && is.list(value)) {
       logicalCell <- function(cell) is.logical(cell) && length(cell) == 1 && !is.na(cell)
       refuse <- function(row, column)
         apiError("`", name, "` row ", row, ": `", column, "` must be a number, not true or false.")
@@ -685,6 +687,8 @@ apiConcentrationUnits <- function(units) {
 #' @export
 apiSimulate <- function(request) {
   if (!is.list(request)) apiError("The request must be a list (a JSON object).")
+  apiRequestShape(attr(request, "sent"), objects = c("patient", "output", "options", "pkMultipliers"),
+                  tables = c("doses", "events"))
   opts    <- apiObject(apiField(request, "options"), "options")
   output  <- apiObject(apiField(request, "output"), "output")
   unit <- apiChoice(apiField(request, "timeUnit", TIME_UNIT_DEFAULT), "timeUnit", names(TIME_UNITS))
@@ -1120,29 +1124,45 @@ apiNegotiateFormat <- function(query = NULL, request = NULL, accept = NULL) {
   if (!is.null(query) && nzchar(query)) return(tolower(query))
   fromBody <- apiField(apiField(request, "output", list()), "format")
   if (!is.null(fromBody)) return(tolower(as.character(fromBody)))
-  # The Accept header as HTTP reads it: media types match whatever their
-  # case, one with q=0 is refused, and the highest q wins (in the header's
-  # own order among equals).  A plain search of the text took `Text/CSV` for
-  # nothing and `application/json;q=0, text/csv` for JSON (ChatGPT's API
-  # audit, 2026-12-26, S7).
-  if (!is.null(accept) && length(accept) == 1 && !is.na(accept)) {
-    known <- c(stats::setNames(names(API_CONTENT_TYPES), tolower(unlist(API_CONTENT_TYPES))),
-               "text/xml" = "xml")
+  # The Accept header as HTTP reads it (RFC 9110).  Each format takes the q
+  # of the most specific range that matches its media type: the type itself,
+  # then `type/*`, then `*/*`, whatever their case; q=0 refuses it, even
+  # under a broader range that allows it.  The highest q wins; among equals,
+  # a format named exactly, in the header's order, before one a wildcard
+  # allows, and JSON first among those.  A plain search of the text took
+  # `Text/CSV` for nothing and `application/json;q=0, text/csv` for JSON
+  # (ChatGPT's API audit, 2026-12-26, S7).  A header that names nothing the
+  # service has is answered in JSON, the default; one that refuses JSON and
+  # allows nothing else is a 406 (Devin's and CodeRabbit's reviews of PR 1435).
+  if (!is.null(accept) && length(accept) == 1 && !is.na(accept) && nzchar(trimws(accept))) {
+    media <- c(as.list(tolower(API_CONTENT_TYPES)), list(xml2 = "text/xml"))
     parts <- strsplit(strsplit(tolower(accept), ",", fixed = TRUE)[[1]], ";", fixed = TRUE)
-    type <- vapply(parts, function(p) trimws(p[1]), "")
+    range <- vapply(parts, function(p) trimws(p[1]), "")
     q <- vapply(parts, function(p) {
       w <- sub("^\\s*q\\s*=\\s*", "", grep("^\\s*q\\s*=", p[-1], value = TRUE))
       w <- if (length(w)) suppressWarnings(as.numeric(w[1])) else 1
       if (is.na(w)) 1 else w
     }, 1)
-    ok <- which(type %in% names(known) & q > 0)
-    if (length(ok)) return(unname(known[type[ok[order(-q[ok])][1]]]))
-    # JSON is the default, but not for a client that refused it by name and
-    # accepted nothing else the service has (Devin's review of PR 1435)
-    wild <- type %in% c("*/*", "application/*") & q > 0
-    if (any(type == "application/json" & q == 0) && !any(wild))
-      apiError("The Accept header refuses JSON and names no other format the service has ",
-               "(text/csv, application/xml, or the xlsx media type).", status = 406L)
+    best <- lapply(names(media), function(f) {
+      type <- media[[f]]
+      for (level in 1:3) {
+        hit <- which(range == c(type, sub("/.*$", "/*", type), "*/*")[level])
+        if (length(hit)) return(list(format = sub("2$", "", f), q = q[hit[1]], level = level, at = hit[1]))
+      }
+      NULL
+    })
+    best <- Filter(Negate(is.null), best)
+    if (length(best)) {
+      allowed <- Filter(function(b) b$q > 0, best)
+      if (length(allowed)) {
+        rank <- order(-vapply(allowed, function(b) b$q, 1), vapply(allowed, function(b) b$level, 1L),
+                      vapply(allowed, function(b) b$at, 1L),
+                      match(vapply(allowed, function(b) b$format, ""), API_FORMATS))
+        return(allowed[[rank[1]]]$format)
+      }
+      apiError("The Accept header allows none of the formats the service has ",
+               "(application/json, text/csv, application/xml, or the xlsx media type).", status = 406L)
+    }
   }
   "json"
 }

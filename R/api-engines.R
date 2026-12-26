@@ -239,6 +239,7 @@ apiGasSimulate <- function(request)
 {
   if (!is.list(request) || is.data.frame(request))
     apiError("The request must be a JSON object with `patient`, `doses` and `duration`.")
+  apiRequestShape(attr(request, "sent"), objects = c("patient", "output"), tables = "doses")
   apiGasShape(attr(request, "sent"))
   output <- apiObject(apiField(request, "output"), "output")
   duration <- apiField(request, "duration")
@@ -422,6 +423,8 @@ apiTdmFit <- function(request)
 {
   if (!is.list(request) || is.data.frame(request))
     apiError("The request must be a JSON object with `patient`, `doses`, `levels` and `duration`.")
+  apiRequestShape(attr(request, "sent"), objects = c("patient", "output", "variability"),
+                  tables = c("doses", "levels"))
   output <- apiObject(apiField(request, "output"), "output")
   unit <- apiChoice(apiField(request, "timeUnit", TIME_UNIT_DEFAULT), "timeUnit", names(TIME_UNITS))
   duration <- apiField(request, "duration")

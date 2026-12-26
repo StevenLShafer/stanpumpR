@@ -10,7 +10,7 @@ This is the first of two audits of the public API. It asks whether the live serv
 2. **Give it the files, as files, at that commit.** Earlier audits went wrong where an auditor rebuilt a file from memory. The list is section 3 of the prompt. An auditor that can read GitHub may read the repository at that commit instead; say which in the cover note.
 3. **Part B, the live service, is wanted from every auditor.** One with no way to send HTTP requests can do Parts A and C only and must say so at the top of its report. Do not accept a Part B written without requests actually sent.
 4. **One auditor at a time.** Section 8 sends slow requests on purpose, and each instance answers one request at a time; two auditors at once would each report the other's delay.
-5. Nothing sent is confidential. The package is MIT, and the bundle holds no paper and no digest card. The auditor reads cards only through the public API, which is what any member of the public can do.
+5. **Retention.** The bundle holds no paper and no digest card, and the package is MIT. The auditor does read digest cards, through the public API, and a card is a derivative of a copyrighted paper, so Steven Shafer's rule for external audits applies: before sending, confirm on the account being used that the provider does not retain or train on the content. The cards themselves are public since 2026-12-25, by his decision, which is why reading them through the API is allowed at all.
 6. Antigravity (Gemini) takes no zip of more than 100 files. The bundle is well under that.
 
 ## Making the bundle
@@ -18,17 +18,17 @@ This is the first of two audits of the public API. It asks whether the live serv
 From a checkout of the repository:
 
 ```
-git archive --format=zip -o api-audit-90c8d70.zip 90c8d70d1fb9a223276cdc4ae2e0ca24f7e28965 \
+COMMIT=90c8d70d1fb9a223276cdc4ae2e0ca24f7e28965   # the `build` that /health reports
+git archive --format=zip -o "api-audit-${COMMIT:0:7}.zip" "$COMMIT" \
   R/api-engines.R R/digests.R plumber.R R/tci-api-server.R R/tci-api.R inst/plumber/plumber.R \
   R/api.R R/api-docs.R R/gasEngineApi.R R/tdmEngineApp.R \
   inst/apidocs/api.md inst/app-help/apis.md inst/app-help/simulation-api.md inst/app-help/tci-api.md \
   inst/app-help/scripting.md docs/tci-api.md inst/api/openapi.json docs/api-hosting.md \
   deploy/cloudrun/Dockerfile deploy/cloudrun/cloudbuild.yaml .dockerignore \
-  tests/testthat/test-api-engines.R tests/testthat/test-digests.R tests/testthat/test-api.R \
-  docs/audits/api-audit-prompt.md
+  tests/testthat/test-api-engines.R tests/testthat/test-digests.R tests/testthat/test-api.R
 ```
 
-`git archive` takes the files as they were at that commit, whatever the checkout holds now. The prompt is newer than that commit, so add the current `docs/audits/api-audit-prompt.md` by hand, or paste it as the message.
+`git archive` takes the files as they were at that commit, whatever the checkout holds now. The prompt is not in the archive, so that an older copy of it never travels beside the one sent: paste the current `docs/audits/api-audit-prompt.md` as the message.
 
 ## After each report
 

@@ -113,14 +113,18 @@ digestParseCard <- function(lines, card)
       # a list on one line, split at the commas that are outside quotes (a
       # quoted question with a comma in it is one question; the same audit, D4)
       inner <- strsplit(substr(v, 2, nchar(v) - 1), "", fixed = TRUE)[[1]]
+      # (a quote opens only at the start of an item: the apostrophe of
+      # `What's uncertain?` is a letter of a plain item; CodeRabbit on PR 1435)
       quote <- ""
+      atStart <- TRUE
       piece <- integer(length(inner))
       n <- 1L
       for (i in seq_along(inner)) {
         ch <- inner[i]
-        if (nzchar(quote)) { if (ch == quote && (i == 1 || inner[i - 1] != "\\")) quote <- "" }
-        else if (ch %in% c("\"", "'")) quote <- ch
-        else if (ch == ",") { n <- n + 1L; piece[i] <- 0L; next }
+        if (nzchar(quote)) { if (ch == quote && inner[i - 1] != "\\") quote <- "" }
+        else if (atStart && ch %in% c("\"", "'")) quote <- ch
+        else if (ch == ",") { n <- n + 1L; piece[i] <- 0L; atStart <- TRUE; next }
+        if (!grepl("\\s", ch)) atStart <- FALSE
         piece[i] <- n
       }
       v <- vapply(split(inner[piece > 0], piece[piece > 0]), paste, character(1), collapse = "",
@@ -139,7 +143,8 @@ digestParseCard <- function(lines, card)
   pmid <- one("pmid")
   list(card = card,
        pmid = if (grepl("^[0-9]+$", pmid)) pmid else "",
-       doi = one("doi"),
+       # `doi: null` is YAML for no value, not a DOI spelled "null"
+       doi = if (tolower(one("doi")) %in% c("null", "~")) "" else one("doi"),
        citation = one("citation"),
        title = if (length(title)) trimws(sub("^#\\s+", "", title[1])) else "",
        kind = one("kind"),

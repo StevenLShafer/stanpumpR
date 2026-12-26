@@ -327,8 +327,9 @@ auditTdm <- function(extra = "", doses = paste0(
     '[{"Drug":"vancomycin","Time":0,"Dose":1000,"Units":"mg"},',
     '{"Drug":"vancomycin","Time":12,"Dose":1000,"Units":"mg"}]'), output = '"output":{"interval":12}')
   sprintf('{%s,"timeUnit":"hours","duration":48,"doses":%s,%s%s}', auditPatient, doses, output, extra)
-auditRefused <- function(text, pattern, status = 400L) {
-  e <- tryCatch(apiParseRequest(text), stanpumpr_api_error = function(e) e)
+# refused by the parser, or (given the API's own function) by that API
+auditRefused <- function(text, pattern, status = 400L, api = identity) {
+  e <- tryCatch(api(apiParseRequest(text)), stanpumpr_api_error = function(e) e)
   expect_s3_class(e, "stanpumpr_api_error")
   expect_equal(e$status, status)
   expect_match(conditionMessage(e), pattern, fixed = TRUE)
@@ -355,11 +356,18 @@ test_that("a key written twice inside a row, a run or a multiplier is refused (S
 
 test_that("true or false is not a number (S4, T1)", {
   auditRefused(auditSim('[{"drug":"fentanyl","time":0,"dose":true,"units":"mcg"}]'),
-               "`doses` row 1: `dose` must be a number, not true or false.")
+               "`doses` row 1: `dose` must be a number, not true or false.", api = apiSimulate)
+  # beside a number in another row, where reading the table makes it 1
   auditRefused(auditSim('[{"drug":"fentanyl","time":0,"dose":5,"units":"mcg"},{"drug":"fentanyl","time":true,"dose":5,"units":"mcg"}]'),
-               "`doses` row 2: `time` must be a number")
+               "`doses` row 2: `time` must be a number", api = apiSimulate)
   auditRefused(auditTdm(',"levels":[{"Time":4,"Concentration":true}]'),
-               "`levels` row 1: `Concentration` must be a number")
+               "`levels` row 1: `Concentration` must be a number", api = apiTdmFit)
+  auditRefused(auditTdm(',"levels":[{"Time":4,"Concentration":3},{"Time":5,"Concentration":true}]'),
+               "`levels` row 2: `Concentration` must be a number", api = apiTdmFit)
+  # CodeRabbit on PR 1435: the Simulation API does not read `levels`, so it
+  # names the field in `warnings` whatever is in it
+  unread <- apiSimulate(apiParseRequest(auditSim(extra = ',"levels":[{"Concentration":true}]')))
+  expect_true(any(grepl("levels", unread$warnings, fixed = TRUE)))
   expect_error(apiSimulate(apiParseRequest(sub('"age":50', '"age":true', auditSim()))),
                "patient.age must be a number, not true or false", class = "stanpumpr_api_error")
   expect_error(apiSimulate(apiParseRequest(sub('"duration":10', '"duration":true', auditSim()))),
@@ -377,9 +385,14 @@ test_that("true or false is not a number (S4, T1)", {
 test_that("an array is not an object, and a null is not a run (S5, G3)", {
   # a patient in an array read as that patient, without the unknown-field warning
   auditRefused(sub('"patient":\\{[^}]*\\}', '"patient":[{"weight":70,"height":170,"age":50,"sex":"male","creatnine":3}]',
-                   auditSim()), "`patient` must be a JSON object, not an array.")
-  auditRefused(auditSim(extra = ',"options":[]'), "`options` must be a JSON object")
-  auditRefused(auditSim(output = '"output":[]'), "`output` must be a JSON object")
+                   auditSim()), "`patient` must be a JSON object, not an array.", api = apiSimulate)
+  auditRefused(auditSim(extra = ',"options":[]'), "`options` must be a JSON object", api = apiSimulate)
+  auditRefused(auditSim(output = '"output":[]'), "`output` must be a JSON object", api = apiSimulate)
+  auditRefused(sub('"patient":\\{[^}]*\\}', '"patient":[{"weight":70,"height":170,"age":50,"sex":"male"}]', auditGas()),
+               "`patient` must be a JSON object", api = apiGasSimulate)
+  auditRefused(auditTdm(',"variability":[]'), "`variability` must be a JSON object", api = apiTdmFit)
+  # the gas API and the fit do not read `options`: named in `warnings`, not refused
+  expect_true(any(grepl("options", apiGasSimulate(apiParseRequest(auditGas(',"options":[]')))$warnings, fixed = TRUE)))
   expect_error(apiSimulate(list(patient = data.frame(weight = 70, height = 170, age = 50, sex = "male"),
                                 duration = 10, doses = list(list(drug = "fentanyl", time = 0, dose = 1, units = "mcg")))),
                "`patient` must be a JSON object", class = "stanpumpr_api_error")
@@ -491,8 +504,18 @@ test_that("the format and the layout are read as HTTP and the guide say (S6, S7,
   # (Devin's review of PR 1435)
   refused <- tryCatch(apiNegotiateFormat(accept = "application/json;q=0"), stanpumpr_api_error = function(e) e)
   expect_equal(refused$status, 406L)
-  expect_equal(apiNegotiateFormat(accept = "application/json;q=0, */*;q=0.1"), "json")
   expect_equal(apiNegotiateFormat(accept = "image/png"), "json")
+  # CodeRabbit on PR 1435: a range is matched most specific first (the type,
+  # `type/*`, `*/*`), and q=0 on the type itself refuses it under any wildcard
+  expect_equal(apiNegotiateFormat(accept = "application/json;q=0, */*;q=0.1"), "csv")
+  expect_equal(apiNegotiateFormat(accept = "application/json;q=0, text/*"), "csv")
+  expect_equal(apiNegotiateFormat(accept = "application/json;q=0, application/*"), "xlsx")
+  expect_equal(apiNegotiateFormat(accept = "text/*"), "csv")
+  expect_equal(apiNegotiateFormat(accept = "application/*"), "json")
+  expect_equal(apiNegotiateFormat(accept = "text/csv;q=0.5, */*;q=0.4"), "csv")
+  expect_equal(apiNegotiateFormat(accept = "*/*;q=0.9, text/csv;q=0.5"), "json")
+  none <- tryCatch(apiNegotiateFormat(accept = "*/*;q=0"), stanpumpr_api_error = function(e) e)
+  expect_equal(none$status, 406L)
   expect_equal(apiNegotiateFormat(accept = "text/xml"), "xml")
   expect_equal(apiNegotiateFormat(accept = NULL), "json")
   expect_equal(apiNegotiateFormat(query = "xml", accept = "text/csv"), "xml")

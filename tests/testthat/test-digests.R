@@ -291,6 +291,12 @@ test_that("a quoted item of a one-line list keeps its comma (D4)", {
   expect_equal(card$citation, "Smith: study #2")
   expect_equal(card$drugs, c("propofol", "nitrousOxide"))
   expect_equal(card$openQuestions, c("[source] Dose, route?", "a, b", "plain"))
+  # an apostrophe inside a plain item is a letter, not a quote (CodeRabbit on PR 1435)
+  plain <- digestParseCard(c("---", "pmid: 8", "open_questions: [What's uncertain?, Is follow-up needed?]",
+                             "doi: null", "---", "# T"), "PMID_8")
+  expect_equal(plain$openQuestions, c("What's uncertain?", "Is follow-up needed?"))
+  # and `doi: null` is no DOI, not one spelled "null"
+  expect_equal(plain$doi, "")
 })
 
 test_that("a drug the cards spell two ways is counted as it is found (D3)", {
