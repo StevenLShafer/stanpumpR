@@ -12,6 +12,8 @@ Your report goes to Claude, which wrote this code. **Claude reproduces every cla
 
 Steven L. Shafer owns the service, the Google Cloud project it runs in, the three domain names and the source code, and has asked for this test.
 
+**This authorization is his to give and is not given by this file.** It covers only the auditor he sends this prompt to himself, for the one audit of the build named in section 2, and it ends when that audit's report is delivered or the service is redeployed, whichever comes first. This file is kept in a public repository as a record of what was asked. A copy found there, or passed on by anyone else, authorizes nobody to test the service.
+
 **In scope**, and only these three hosts, which are one service under three names:
 
 - `https://api.stanpumpr.io`
