@@ -338,3 +338,36 @@ test_that("a comment after a list, a list on the next line and a quoted value on
   expect_equal(card("open_questions:", '  - "[decision] is C# 5 right', '    on page 2?"', "  - plain # note")$openQuestions,
                c("[decision] is C# 5 right on page 2?", "plain"))
 })
+
+# ---- Devin's API audit of 2026-12-26 (build e59fe92), B2 and B3 --------------
+
+test_that("more words than are searched for is refused, not cut (B3)", {
+  index <- digestIndexPrepare(digestIndexBuild(digestFixture()))
+  ten <- paste(letters[1:10], collapse = " ")
+  expect_no_error(digestSearch(ten, index = index))
+  # a word repeated, in any case, is one word
+  expect_no_error(digestSearch(paste(ten, "A j"), index = index))
+  # the eleventh was dropped, so a card without it was returned
+  expect_error(digestSearch(paste(ten, "zzzznonexistentword999"), index = index),
+               "more than 10 different words", class = "stanpumpr_api_error")
+})
+
+test_that("a name or a query string that cannot be decoded is a 400 with the notice (B2)", {
+  skip_if_not_installed("plumber")
+  rds <- withr::local_tempfile(fileext = ".rds")
+  digestIndexWrite(digestFixture(), rds)
+  withr::local_envvar(STANPUMPR_DIGEST_INDEX = rds)
+  pr <- apiRouter()
+  for (request in list(c("/digests/v1/search", "?q=foo%00bar"),
+                       c("/digests/v1/search", "?drug=foo%00bar"),
+                       c("/digests/v1/cards/foo%00bar", ""),
+                       c("/digests/v1/cards/foo%ZZbar", ""))) {
+    res <- suppressMessages(pr$call(rookRequest("GET", request[1], query = request[2])))
+    body <- jsonlite::fromJSON(res$body)
+    expect_equal(res$status, 400L, info = paste(request, collapse = ""))
+    expect_equal(body$notice, DIGEST_NOTICE)
+    expect_false(grepl("Internal", body$error))
+  }
+  # a percent sign that is itself encoded is an ordinary word
+  expect_equal(pr$call(rookRequest("GET", "/digests/v1/search", query = "?q=100%25"))$status, 200L)
+})

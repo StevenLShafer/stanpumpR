@@ -331,7 +331,8 @@ digestSnippet <- function(text, lower, term)
 #' and most have not been reviewed: the result carries that notice.
 #'
 #' @param q words to look for; a card must contain every one (case is
-#'   ignored).  Empty for every card the filters keep
+#'   ignored).  Empty for every card the filters keep; more than 10
+#'   different words is an error
 #' @param drug a drug's name as the library spells it (`propofol`); only
 #'   cards that list it
 #' @param kind the card's kind (`pk-model`, `clinical-trial`, `label`, ...)
@@ -362,7 +363,12 @@ digestSearch <- function(q = "", drug = "", kind = "", verification = "", pmid =
   terms <- character(0)
   if (given(q)) {
     terms <- unique(strsplit(tolower(trimws(substr(q, 1, DIGEST_SEARCH_MAX_CHARS))), "\\s+")[[1]])
-    terms <- utils::head(terms[nzchar(terms)], DIGEST_SEARCH_MAX_TERMS)
+    terms <- terms[nzchar(terms)]
+    # more words than are searched for is refused, not cut: every word is
+    # required, so a dropped one returned cards that do not hold it (Devin's
+    # API audit, 2026-12-26, B3)
+    if (length(terms) > DIGEST_SEARCH_MAX_TERMS)
+      apiError("`q` has more than ", DIGEST_SEARCH_MAX_TERMS, " different words.")
   }
   score <- numeric(nrow(c))
   for (term in terms) {
@@ -540,7 +546,9 @@ digestApiSearch <- function(req)
 digestApiCard <- function(req, id)
 {
   index <- digestApiIndex()
-  id <- utils::URLdecode(as.character(id)[1])
+  # a name that cannot be decoded (%00, %ZZ) is not a card's name
+  id <- tryCatch(utils::URLdecode(as.character(id)[1]),
+                 error = function(e) "", warning = function(w) "")
   if (!grepl("^[A-Za-z0-9._-]{1,150}$", id)) apiError("That is not a card's name.")
   card <- digestCard(id, index)
   if (is.null(card)) apiError("No digest card is named '", id, "'.", status = 404L)
