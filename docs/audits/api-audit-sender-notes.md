@@ -33,3 +33,24 @@ git archive --format=zip -o "api-audit-${COMMIT:0:7}.zip" "$COMMIT" \
 ## After each report
 
 The report goes back to the Claude session that maintains the API. Every finding is reproduced before anything is changed; a finding that cannot be reproduced is set aside and said so. Fixes are merged and the service redeployed before the next auditor starts, so that each auditor reads a build with the last one's findings already fixed.
+
+## The security audit
+
+`api-security-audit-prompt.md` is the second audit: an authorized attack on the live service, written after the three functional audits' fixes were merged (build `19989e44eb05a87ff2a2276e76c21bcbbedaae4a`). The rules above hold for it too (check `/health` first, files at that commit, one auditor at a time, the retention check), with these differences:
+
+- It sends hostile requests. Section 1 of the prompt holds the auditor to the three `api.` hosts, to about 3,000 requests one at a time, and to the least harmful proof of anything critical. Watch the Cloud Run request count and the billing alert while it runs.
+- Do not redeploy while it runs.
+- Its bundle is larger: it adds `R/constants.R`, the security and TCI HTTP tests, and the three functional audits' records.
+
+```
+COMMIT=19989e44eb05a87ff2a2276e76c21bcbbedaae4a
+git archive --format=zip -o "api-security-audit-${COMMIT:0:7}.zip" "$COMMIT" \
+  R/api-engines.R R/digests.R plumber.R R/tci-api-server.R R/tci-api.R inst/plumber/plumber.R \
+  R/api.R R/api-docs.R R/gasEngineApi.R R/tdmEngineApp.R R/constants.R \
+  inst/apidocs/api.md docs/tci-api.md inst/api/openapi.json docs/api-hosting.md \
+  deploy/cloudrun/Dockerfile deploy/cloudrun/cloudbuild.yaml .dockerignore \
+  tests/testthat/test-security-hardening.R tests/testthat/test-api-engines.R tests/testthat/test-digests.R \
+  tests/testthat/test-api.R tests/testthat/test-tci-api-http.R \
+  docs/audits/api-audit-chatgpt-2026-12-26.md docs/audits/api-audit-gemini-2026-12-26.md \
+  docs/audits/api-audit-devin-2026-12-26.md
+```
