@@ -251,3 +251,67 @@ test_that("a server with no index says so", {
   expect_equal(health$status, 200)
   expect_equal(jsonlite::fromJSON(health$body)$cards, 0)
 })
+
+# ChatGPT's audit of the live API at 90c8d70 (2026-12-26), each reproduced on
+# the two real cards before it was fixed.
+
+test_that("a header whose closing mark is on its last line is still a header (D1)", {
+  card <- digestParseCard(c(
+    "---", "pmid: 25162818", "kind: clinical-trial", "drugs: [raltegravir]",
+    "verification: matches", "open_questions:", '  - "[decision] Keep?"---', "",
+    "# Watts 2014", "Text."), "PMID_25162818")
+  expect_equal(card$pmid, "25162818")
+  expect_equal(card$kind, "clinical-trial")
+  expect_equal(card$drugs, "raltegravir")
+  expect_equal(card$verification, "matches")
+  expect_equal(card$openQuestions, "[decision] Keep?")
+  expect_equal(card$title, "Watts 2014")
+  # a file that is no card is still none: a rule in its text is not a header's end
+  none <- digestParseCard(c("---", "", "Some text", "more ---", "# T"), "X")
+  expect_equal(none$kind, "")
+})
+
+test_that("a comment on a line of its own belongs to no field (D2)", {
+  dir <- withr::local_tempdir()
+  writeLines(c("---", "pmid: 1642341", "# doi: unknown", "#   a second note",
+               "kind: pd-study", "drugs: [thiopental]", "---", "# Hung 1992"),
+             file.path(dir, "PMID_1642341.md"))
+  index <- digestIndexPrepare(digestIndexBuild(dir))
+  expect_equal(index$catalog$pmid, "1642341")
+  expect_equal(digestSearch(pmid = "1642341", index = index)$total, 1)
+  expect_equal(digestCard("1642341", index = index)$card, "PMID_1642341")
+  expect_equal(digestCard("PMID_1642341", index = index)$kind, "pd-study")
+})
+
+test_that("a quoted item of a one-line list keeps its comma (D4)", {
+  card <- digestParseCard(c(
+    "---", "pmid: 7", 'citation: "Smith: study #2"', "drugs: [propofol, nitrousOxide]",
+    "kind: review", "open_questions: [\"[source] Dose, route?\", 'a, b', plain]", "---", "# Smith"),
+    "PMID_7")
+  expect_equal(card$citation, "Smith: study #2")
+  expect_equal(card$drugs, c("propofol", "nitrousOxide"))
+  expect_equal(card$openQuestions, c("[source] Dose, route?", "a, b", "plain"))
+  # an apostrophe inside a plain item is a letter, not a quote (CodeRabbit on PR 1435)
+  plain <- digestParseCard(c("---", "pmid: 8", "open_questions: [What's uncertain?, Is follow-up needed?]",
+                             "doi: null", "---", "# T"), "PMID_8")
+  expect_equal(plain$openQuestions, c("What's uncertain?", "Is follow-up needed?"))
+  # and `doi: null` is no DOI, not one spelled "null"
+  expect_equal(plain$doi, "")
+})
+
+test_that("a drug the cards spell two ways is counted as it is found (D3)", {
+  dir <- withr::local_tempdir()
+  one <- function(name, drugs) writeLines(
+    c("---", "pmid: none", "kind: other", paste0("drugs: [", drugs, "]"), "---", paste("#", name)),
+    file.path(dir, paste0(name, ".md")))
+  one("A", "nitrousOxide"); one("B", "nitrous oxide"); one("C", "nitrousOxide, propofol")
+  one("D", "nitrousOxide, nitrous oxide")   # both spellings in one card: one card
+  index <- digestIndexPrepare(digestIndexBuild(dir))
+  counts <- digestDrugCounts(index)
+  expect_equal(counts$drug, c("nitrousoxide", "propofol"))
+  expect_equal(counts$cards, c(4L, 1L))
+  # each count is what a search for the drug finds
+  for (i in seq_len(nrow(counts)))
+    expect_equal(digestSearch(drug = counts$drug[i], index = index)$total, counts$cards[i])
+  expect_equal(digestSearch(drug = "Nitrous Oxide", index = index)$total, 4)
+})

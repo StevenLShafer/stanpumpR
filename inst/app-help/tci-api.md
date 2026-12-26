@@ -16,7 +16,7 @@ The two timing numbers are the controller's update interval (1 to 60 seconds) an
 
 ## What it receives
 
-The rate to run, in the pump's units and in mL/hr, naming any pump limit that changed it; the segment to program (the rate, for how long, how much drug); a fallback rate; the times at which the command takes effect, must stop, and the next request is due; the predicted plasma and effect-site concentrations now, at the start of the hold and at its end; the predicted peak, when the target will be reached, how long the concentration would take to fall to a lower one with the pump off, and when the syringe empties; the resolved model and its parameters, for the pump's screen and log; and any warnings (a target above the usual range, a pump that reports it is not running, a delivery total that disagrees with the history).
+The rate to run, in the pump's units (and in mL/hr whenever the request gives the syringe's concentration), naming any pump limit that changed it; the segment to program (the rate, for how long, how much drug); a fallback rate; the times at which the command takes effect, must stop, and the next request is due; the predicted plasma and effect-site concentrations now, at the start of the hold and at its end; the predicted peak, when the target will be reached, how long the concentration would take to fall to a lower one with the pump off (when the request asks for one) and when the syringe empties (when it says how much is left); the resolved model and its parameters, for the pump's screen and log; and any warnings (a target above the usual range, a pump that reports it is not running, a delivery total that disagrees with the history).
 
 ## The safety contract, in plain language
 
