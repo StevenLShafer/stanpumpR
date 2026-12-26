@@ -64,6 +64,8 @@ GAS_API_REQUEST_FIELDS <- c("patient", "doses", "duration", "output", "settings"
 GAS_API_PATIENT_FIELDS <- c("weight", "height", "age", "sex", "weightUnit", "heightUnit",
                             "ageUnit", "adjustToFFM")
 GAS_API_OUTPUT_FIELDS <- c("times", "interval")
+# the cardiac outputs the gas API takes as a setting, L/min
+GAS_API_CARDIAC_OUTPUT <- c(0.01, 100)
 # The settings of simulateGases() a request may give, each one value for the
 # whole run (a physiology event table is not offered in version 1)
 GAS_API_SETTINGS <- c("temperature", "altitude", "haemoglobin", "shunt", "endobronchial",
@@ -311,6 +313,15 @@ apiGasSimulate <- function(request)
     apiError("Run ", i, " has both the setting `cardiacOutput` and the model parameter `Q_cardiac`. ",
              "The setting takes the place of the model's cardiac output, so `Q_cardiac` would ",
              "change nothing; give one of them.")
+  # A cardiac output no body has: 1e200 L/min reached the engine and came
+  # back as R's own "missing value where TRUE/FALSE needed" (found beside
+  # ChatGPT's security audit of 2026-12-26, F1)
+  for (i in seq_along(rows)) {
+    flow <- rows[[i]][["cardiacOutput"]]
+    if (!is.null(flow) && (!is.finite(flow) || flow < GAS_API_CARDIAC_OUTPUT[1] || flow > GAS_API_CARDIAC_OUTPUT[2]))
+      apiError("Run ", i, ": `cardiacOutput` must be from ", GAS_API_CARDIAC_OUTPUT[1], " to ",
+               GAS_API_CARDIAC_OUTPUT[2], " L/min.")
+  }
   # the work, in the engine's steps, before any run is started
   changeTimes <- apiGasChangeTimes(DT$Time, maximum)
   counted <- list()
@@ -357,6 +368,7 @@ apiGasSimulate <- function(request)
     } else extra <- fixed
     out <- tryCatch(do.call(simulateGasesBatch, c(list(DT, one, runTimes), extra)),
                     error = function(e) {
+                      if (isTimeLimitError(e)) stop(e)
                       errors[[as.character(i)]] <<- conditionMessage(e)
                       NULL
                     })
@@ -592,8 +604,58 @@ apiEngineJson <- function(x)
                                 null = "null", na = "null"))
 }
 
+# The longest one request may hold the R process, in seconds, or NA for no
+# limit.  R answers one request at a time, so a request's time is every other
+# caller's wait, and the work a request asks for is bounded before it starts
+# only as well as each bound counts it: ChatGPT's security audit of
+# 2026-12-26 (F1) found a 341-byte gas request that passed the step budget
+# and ran 65 seconds.  This is the bound behind those bounds: R's own elapsed
+# time limit, set for the request's work and cleared after it.  The container
+# sets API_MAX_SECONDS_ENV; a service run elsewhere has no limit unless it
+# sets one.  The TCI API is not under it (its error codes are a closed list).
+API_MAX_SECONDS_ENV <- "STANPUMPR_API_MAX_SECONDS"
+
+apiMaxSeconds <- function(value = Sys.getenv(API_MAX_SECONDS_ENV, "")) {
+  seconds <- suppressWarnings(as.numeric(value))
+  if (length(seconds) != 1 || is.na(seconds) || !is.finite(seconds) || seconds <= 0) NA_real_ else seconds
+}
+
+# Run a request's work under that limit.  R clears the limit as it raises
+# it, so code that catches a run's error and carries on must pass this one on
+# (isTimeLimitError(); the gas batch and the gas API's own loop do).  Work
+# that caught it all the same and returned late is refused here: an answer
+# that took longer than the limit is not sent.  The limit is cleared as this
+# function is left, which is before the caller's own error handler runs.
+apiTimeLimited <- function(work, limit = apiMaxSeconds())
+{
+  if (is.na(limit)) return(work())
+  started <- proc.time()[["elapsed"]]
+  setTimeLimit(elapsed = limit, transient = FALSE)
+  on.exit(setTimeLimit(elapsed = Inf), add = TRUE)
+  value <- work()
+  if (proc.time()[["elapsed"]] - started > limit) stop(API_TIME_LIMIT_TEXT, call. = FALSE)
+  value
+}
+
+# R's own words for a time limit reached, wherever in an error's message
+# they arrive (the gas API quotes a run's error in its own).
+API_TIME_LIMIT_TEXT <- "reached elapsed time limit"
+
+# The error to send in an error's place: the time limit's is a 422 that says
+# how to ask for less; any other is itself.
+apiTimeLimitError <- function(e, limit = apiMaxSeconds())
+{
+  if (!isTimeLimitError(e)) return(e)
+  tryCatch(apiError("The request took longer than this service gives one request",
+                    if (is.na(limit)) "" else paste0(" (", format(limit), " s)"),
+                    ", and was stopped. Ask for less: a shorter ",
+                    "duration, fewer drugs, doses, runs or levels, or a larger step.", status = 422L),
+           error = function(limitError) limitError)
+}
+
 apiEngineFail <- function(res, e)
 {
+  e <- apiTimeLimitError(e)
   known <- inherits(e, "stanpumpr_api_error")
   res$status <- if (known) e$status else 500L
   res$setHeader("Content-Type", "application/json")
@@ -631,14 +693,26 @@ apiEnginePost <- function(work)
       if (!is.null(type) && nzchar(type) && !grepl("^\\s*application/json\\s*(;|$)", tolower(type)))
         apiError("Send the request body as application/json (its Content-Type was '", type, "').",
                  status = 415L)
+      apiQueryOnce(req$argsQuery, "format")
       format <- req$argsQuery$format
       format <- apiChoice(if (is.null(format)) "json" else tolower(as.character(format)[1]),
                           "format", c("json", "csv"))
-      result <- work(apiParseRequest(req$postBody))
-      if (format == "csv") apiEngineSend(res, apiCsv(result$timeseries), "text/csv")
-      else apiEngineSend(res, apiEngineJson(result))
+      body <- apiTimeLimited(function() {
+        result <- work(apiParseRequest(req$postBody))
+        if (format == "csv") apiCsv(result$timeseries) else apiEngineJson(result)
+      })
+      apiEngineSend(res, body, if (format == "csv") "text/csv" else "application/json")
     }, error = function(e) apiEngineFail(res, e))
   }
+}
+
+# A query parameter given twice is refused: the first was taken without a
+# word (ChatGPT's security audit, 2026-12-26).
+apiQueryOnce <- function(query, names)
+{
+  for (name in names) if (length(query[[name]]) > 1)
+    apiError("The query parameter `", name, "` is given more than once.")
+  invisible(NULL)
 }
 
 apiEngineGet <- function(value)

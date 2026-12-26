@@ -87,6 +87,61 @@ checkGasParameters <- function(parameters)
   parameters
 }
 
+#' Is an error R's own elapsed time limit?
+#'
+#' R clears a time limit as it raises it, so code that catches a run's error
+#' and carries on would run the rest unbounded; such code asks this first and
+#' passes the error on.
+#' @param e a condition
+#' @keywords internal
+isTimeLimitError <- function(e) grepl("reached elapsed time limit", conditionMessage(e), fixed = TRUE)
+
+#' How far a caller's parameter may be from the model's own value
+#'
+#' A volume, a flow, the oxygen consumption or a coefficient is taken within
+#' this factor of the value the model has for the patient, either way.  The
+#' engine's rates are quotients of these (a flow over a volume times a
+#' coefficient), and the matrix exponential squares once for each doubling of
+#' the largest rate, so a volume of 1e-100 L cost 330 squarings a step where
+#' the model's costs about ten: one request of 341 bytes held a worker of the
+#' public service 65 seconds (ChatGPT's security audit of 2026-12-26, F1).
+#' A hundredfold either way is far outside any body or any anesthetic and
+#' costs seven squarings.  [decision] The factor is Claude's choice.
+#' @keywords internal
+GAS_PARAMETER_FACTOR_MAX <- 100
+
+#' Refuse a parameter outside that range
+#' @param body the patient's body, before the parameters are applied
+#' @param p checkGasParameters()'s value
+#' @returns nothing; an error naming the parameter and its range
+#' @keywords internal
+gasParameterRange <- function(body, p)
+{
+  own <- list()
+  for (k in intersect(names(p), c("V_alveolar", "V_brain", "V_muscle", "V_fat", "Q_cardiac", "VO2")))
+    own[[k]] <- body[[k]]
+  coefficient <- setdiff(names(p), GAS_PARAMETERS$body)
+  if (length(coefficient)) {
+    props <- getGasProperties()
+    for (k in coefficient) {
+      part <- strsplit(k, ".", fixed = TRUE)[[1]]
+      own[[k]] <- props[[part[1]]][props$gas == part[2]]
+    }
+  }
+  for (k in names(own)) {
+    value <- own[[k]]
+    if (length(value) != 1 || !is.finite(value) || value <= 0) next
+    low <- value / GAS_PARAMETER_FACTOR_MAX
+    high <- value * GAS_PARAMETER_FACTOR_MAX
+    if (p[[k]] < low || p[[k]] > high)
+      stop("Gas engine parameter ", k, " of ", format(p[[k]]), " is outside what the engine takes for ",
+           "this patient: ", format(signif(low, 3)), " to ", format(signif(high, 3)),
+           " (within ", GAS_PARAMETER_FACTOR_MAX, " times the model's ", format(signif(value, 4)),
+           ", either way).", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
 #' A body with the caller's parameters in place of the patient's
 #' @param body getGasBody()'s value
 #' @param parameters as for simulateGases(parameters =)
@@ -96,6 +151,7 @@ gasApplyParameters <- function(body, parameters)
 {
   p <- checkGasParameters(parameters)
   if (!length(p)) return(body)
+  gasParameterRange(body, p)
   for (k in intersect(names(p), setdiff(GAS_PARAMETERS$body, "deadSpace")))
     body[[k]] <- unname(p[[k]])
   if ("deadSpace" %in% names(p)) body$deadSpace <- unname(p[["deadSpace"]])
@@ -166,7 +222,12 @@ simulateGasesBatch <- function(doseTable, parameters, times, ...)
               lapply(as.list(parameters[i, patient, drop = FALSE]), function(v) if (is.factor(v)) as.character(v) else v),
               fixed)
     out <- tryCatch(gasBatchRead(do.call(simulateGases, args), times, unique(doseTable$Drug)),
-                    error = function(e) { errors[[as.character(i)]] <<- conditionMessage(e); NULL })
+                    error = function(e) {
+                      # a caller's time limit ends the batch, not one run of it
+                      if (isTimeLimitError(e)) stop(e)
+                      errors[[as.character(i)]] <<- conditionMessage(e)
+                      NULL
+                    })
     if (is.null(out)) out <- data.frame(Time = times)
     cbind(run = i, out)
   })

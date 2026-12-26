@@ -16,6 +16,7 @@ plumber::options_plumber(maxRequestSize = 1e6)
 # Errors in the request are 400 (or the status apiError() gave), with the
 # message as JSON; anything else is a 500 that does not leak internals.
 apiFail <- function(res, e) {
+  e <- stanpumpR:::apiTimeLimitError(e)
   res$status <- if (inherits(e, "stanpumpr_api_error")) e$status else 500L
   res$setHeader("Content-Type", "application/json")
   message <- if (inherits(e, "stanpumpr_api_error")) {
@@ -153,9 +154,12 @@ function(req, res, format = "", layout = "") {
   # while the response warned that it had been ignored.  The arguments stay
   # for the generated (Swagger) documentation.
   query <- req$argsQuery
-  format <- if (is.null(query$format)) "" else as.character(query$format)[1]
-  layout <- if (is.null(query$layout)) "" else as.character(query$layout)[1]
   tryCatch({
+    # `?format=csv&format=json` took the first without a word (ChatGPT's
+    # security audit, 2026-12-26)
+    stanpumpR:::apiQueryOnce(query, c("format", "layout"))
+    format <- if (is.null(query$format)) "" else as.character(query$format)[1]
+    layout <- if (is.null(query$layout)) "" else as.character(query$layout)[1]
     # The body is JSON (the documentation's requests say so); a body declared
     # as anything else -- a browser form's, say -- is refused before it is
     # read.  No declaration at all is still read as JSON.
@@ -165,16 +169,21 @@ function(req, res, format = "", layout = "") {
       stanpumpR:::apiError("Send the request body as application/json (its Content-Type was '",
                            type, "').", status = 415L)
     }
-    request <- stanpumpR::apiParseRequest(req$postBody)
-    format <- stanpumpR:::apiNegotiateFormat(format, request, req$HTTP_ACCEPT)
-    # As for the format, the query parameter wins over the body.
-    # (read as every other field is: `request$output` matched a longer name by
-    # its start, and missed `Output`; ChatGPT's API audit, 2026-12-26, S6)
-    if (!nzchar(layout))
-      layout <- stanpumpR:::apiField(stanpumpR:::apiField(request, "output", list()), "layout", "long")
-    # Check the format before simulating, so a typo costs nothing.
-    stanpumpR:::apiChoice(format, "format", stanpumpR:::API_FORMATS)
-    result <- stanpumpR::apiSimulate(request)
-    apiSend(res, stanpumpR::apiFormatResult(result, format, layout))
+    # the parsing, the simulation and the formatting are the request's work,
+    # under the service's time limit where it has one (apiTimeLimited())
+    out <- stanpumpR:::apiTimeLimited(function() {
+      request <- stanpumpR::apiParseRequest(req$postBody)
+      format <- stanpumpR:::apiNegotiateFormat(format, request, req$HTTP_ACCEPT)
+      # As for the format, the query parameter wins over the body.
+      # (read as every other field is: `request$output` matched a longer name by
+      # its start, and missed `Output`; ChatGPT's API audit, 2026-12-26, S6)
+      if (!nzchar(layout))
+        layout <- stanpumpR:::apiField(stanpumpR:::apiField(request, "output", list()), "layout", "long")
+      # Check the format before simulating, so a typo costs nothing.
+      stanpumpR:::apiChoice(format, "format", stanpumpR:::API_FORMATS)
+      result <- stanpumpR::apiSimulate(request)
+      stanpumpR::apiFormatResult(result, format, layout)
+    })
+    apiSend(res, out)
   }, error = function(e) apiFail(res, e))
 }

@@ -555,6 +555,7 @@ a client should treat a response that is not JSON as a transport error.
 | Status | Meaning |
 |---|---|
 | 400 | The request is invalid. The message names the field and, for a table, the row. For example: ``"`doses` row 3: 'mg PO' is not a unit of propofol. Its units are: mg, mg/kg, ..."`` |
+| 400 | `format` or `layout` is given more than once in the query string. |
 | 400 | The query string cannot be decoded (it holds `%00`). Under `/tci/v1`, whose error codes are a closed list, this is a 500 `INTERNAL`. |
 | 404 | No such path (`{"error": "No such endpoint; ..."}`), or, in the digest API, no card of that name. |
 | 405 | The path exists, with another method. The `Allow` header names the method it takes. |
@@ -563,6 +564,7 @@ a client should treat a response that is not JSON as a transport error.
 | 413 | (JSON) The response would be larger than the service can deliver. The public service delivers at most 30 MB; ask for fewer output times, fewer drugs or a shorter duration, or split the request. A service you run yourself has no such limit unless it sets `STANPUMPR_API_MAX_RESPONSE_BYTES`. |
 | 415 | The body was declared as something other than `application/json`. |
 | 422 | The request is valid, but a drug model could not simulate it, or the result is larger than the service returns (see Limits). The message includes the model's own error text, which can be specific to the patient or dose (not a generic message). |
+| 422 | The request took longer than the service gives one request, and was stopped. The public service gives 55 seconds; ask for a shorter duration, fewer drugs, doses, runs or levels, or a larger step. A service you run yourself has no limit unless you set `STANPUMPR_API_MAX_SECONDS`. Not under `/tci/v1`. |
 | 500 | A server error the service did not expect and could not attribute to the request. Details are written to the server log, not sent to the client. |
 
 ---
@@ -626,7 +628,7 @@ shunt, carbon dioxide and the oxygen stores as the app has them.
   | `respiratoryQuotient` | carbon dioxide produced per oxygen consumed | 0.8 |
   | `bicarbonate` | mEq/L | 24 |
   | `deadSpace` | fraction of each breath | 0.30 |
-  | `cardiacOutput` | L/min; takes the place of the model's cardiac output | the model's, from the patient |
+  | `cardiacOutput` | L/min, 0.01 to 100; takes the place of the model's cardiac output | the model's, from the patient |
   | `step` | minutes, the engine's step | `duration` ÷ 601 |
 
   Physiology events are not offered in version 1.
@@ -637,7 +639,9 @@ shunt, carbon dioxide and the oxygen stores as the app has them.
   consumption (`VO2`, L/min STPD), the dead space (`deadSpace`, a fraction),
   and each gas's `lambda_blood`, `tg_brain`, `tg_muscle`, `tg_fat` and
   `MAC40` (per cent), named `"<coefficient>.<gas>"`. `GET /gas/v1/parameters`
-  lists them.
+  lists them. A volume, a flow, the oxygen consumption or a coefficient is taken
+  within 100 times the model's own value for the patient, either way; one
+  outside that fails its run.
 - The names inside `settings`, `parameters` and a run are exact, as
   `/gas/v1/parameters` spells them (`temperature`, not `Temperature`): the
   rule that a field name ignores case and separators is for the request's own
