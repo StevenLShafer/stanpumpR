@@ -1737,3 +1737,108 @@ test_that("the help table gives the rest as its own computed column (2026-12-25)
   expect_match(page, "the share no organ slider changes", fixed = TRUE)
   expect_false(grepl("The rest is elimination outside the liver", page, fixed = TRUE))
 })
+
+test_that("the pulmonary hypertension rows (2026-12-25)", {
+  # The group was chosen for READABLE EVIDENCE, not coherence: its labels are
+  # modern PLR documents with quantitative mass-balance sections, where the
+  # corticosteroid labels (the other 0%-covered group of this size) carry no
+  # pharmacokinetics at all.
+  cl <- function(d, ...) {
+    getDrugPK(d, weight = 70, height = 170, age = 35, sex = "male",
+              ...)$PK[[1]]$cl1
+  }
+
+  # Four applied rows.  Each extraction ratio is computed, so the table test
+  # above already holds it to the model's own clearance; these pin the shares
+  # and the behaviour they are supposed to produce.
+  expect_equal(physiologyRow("treprostinil")$fraction_renal, 0.04)
+  expect_equal(physiologyRow("treprostinil")$fraction_hepatic, 0.96)
+  expect_equal(physiologyRow("bosentan")$fraction_renal, 0.03)
+  expect_equal(physiologyRow("bosentan")$blood_plasma_ratio, 0.55)
+  expect_equal(physiologyRow("ambrisentan")$fraction_renal, 0)
+  expect_equal(physiologyRow("sildenafil")$fraction_renal, 0)
+
+  for (d in c("treprostinil", "bosentan", "ambrisentan", "sildenafil"))
+  {
+    r <- physiologyRow(d)
+    base <- cl(d)
+    # The renal slider moves the drug by exactly its renal share
+    expect_equal(cl(d, physiology = c(renal = 0.5)) / base,
+                 r$fraction_renal * 0.5 + (1 - r$fraction_renal),
+                 tolerance = 1e-6, info = d)
+    # and every one of them answers the liver slider and body temperature
+    expect_lt(cl(d, physiology = c(liver = 0.5)), base)
+    expect_lt(cl(d, physiology = c(temperature = 32)), base)
+  }
+
+  # Body temperature scales enzyme CAPACITY and never blood flow, so the
+  # well-stirred model ATTENUATES it: a drug's clearance falls by less than
+  # the raw factor, by more the higher its extraction ratio.  Pinning the
+  # ordering is a test of that physics, where the equality this replaced
+  # (ratio == the raw factor) was simply wrong and failed on all four.
+  raw <- physiologyTemperatureFactor(c(temperature = 32))
+  cold <- vapply(c("ambrisentan", "bosentan", "treprostinil", "sildenafil"),
+                 function(d) cl(d, physiology = c(temperature = 32)) / cl(d),
+                 numeric(1))
+  E <- vapply(names(cold), function(d) physiologyRow(d)$extraction_ratio,
+              numeric(1))
+  expect_equal(order(E), seq_along(E))              # the four are in E order
+  expect_true(all(cold >= raw))                     # never more than the raw fall
+  expect_equal(order(cold), seq_along(cold))        # attenuation rises with E
+  # ambrisentan's extraction is negligible, so it nearly IS the raw factor
+  expect_lt(cold[["ambrisentan"]] - raw, 0.005)
+
+  # ambrisentan's extraction ratio is 0.012, so the well-stirred factor is
+  # within half a per cent of liver function itself -- which is the whole
+  # reason its row is written on the amiodarone pattern (E an upper bound
+  # from CL/F) rather than the cladribine pattern (hepatic share 0, slider
+  # inert): at this extraction the bound cannot mislead.
+  expect_lt(abs(cl("ambrisentan", physiology = c(liver = 0.5)) /
+                  cl("ambrisentan") - 0.5), 0.005)
+
+  # sildenafil is the group's only absolute clearance AND absolute oral F, so
+  # it is the only oral_first_pass TRUE row here.  Less liver function leaves
+  # more of an oral dose, and F never passes 1.
+  expect_true(physiologyRow("sildenafil")$oral_first_pass)
+  f <- function(l) getDrugPK("sildenafil", weight = 70, height = 170, age = 35,
+                             sex = "male",
+                             physiology = c(liver = l))$PK[[1]]$bioavailability_PO
+  expect_gt(f(0.1), f(1))
+  expect_lt(f(10), f(1))
+  expect_lte(f(0.1), 1)
+
+  # Two rows are held back, and are inert: physiologyRow() filters on
+  # verification, so nothing is applied and nothing errors.
+  for (d in c("riociguat", "tadalafil"))
+  {
+    expect_null(physiologyRow(d), info = d)
+    base <- cl(d)
+    for (p in list(c(liver = 0.5), c(renal = 0.5), c(temperature = 32)))
+      expect_equal(cl(d, physiology = p), base, tolerance = 1e-12, info = d)
+  }
+  # tadalafil is held on a CONTRADICTION, not a gap: its label and Forgue 2007
+  # both have renal impairment roughly doubling exposure while hepatic
+  # impairment leaves it unchanged, so a hepatic share of 1 would move it with
+  # the wrong slider.  Keep the reason in the row.
+  tab <- physiologyTable()
+  expect_match(tab$notes[tab$drug == "tadalafil"], "CONTRADICTION", fixed = TRUE)
+  expect_match(tab$notes[tab$drug == "riociguat"], "total radioactivity",
+               fixed = TRUE)
+
+  # Of the eight drugs in the group, two can take no row at all: a row on a
+  # model physiologyUnsupported() refuses makes getDrugPK() STOP once the
+  # sliders are off normal, so this is a guard against a later session adding
+  # one from the label alone.  selexipag forms ACT-333679 at a formation rate
+  # that is not the parent's whole k10; macitentan is on the saturable engine.
+  for (d in c("selexipag", "macitentan"))
+  {
+    expect_null(physiologyRow(d), info = d)
+    expect_false(d %in% tab$drug, info = d)
+    X <- get(d, envir = asNamespace("stanpumpR"))(70, 170, 35, "male")
+    expect_true(physiologyUnsupported(X), info = d)
+  }
+
+  # The pending rows are the first in the table with no shares reads, so the
+  # help table's em-dash column is no longer an empty loop
+  expect_true(any(is.na(tab$fraction_renal)))
+})
