@@ -141,6 +141,9 @@ apiScalar <- function(x, what) {
 
 apiNumber <- function(x, what, min = -Inf, max = Inf) {
   x <- apiScalar(x, what)
+  # as.numeric(TRUE) is 1: a JSON true where a number belongs was read as 1
+  # of whatever the field's unit is (ChatGPT's API audit, 2026-12-26, S4)
+  if (is.logical(x)) apiError(what, " must be a number, not true or false.")
   v <- suppressWarnings(as.numeric(x))
   if (!is_valid_number(v, min, max)) {
     apiError(what, " must be a number from ", min, " to ", max, "; got '", x, "'.")
@@ -157,6 +160,8 @@ apiNumber <- function(x, what, min = -Inf, max = Inf) {
 apiPkMultipliers <- function(x, drugs) {
   x <- apiObject(x, "pkMultipliers")
   if (length(x) == 0) return(NULL)
+  if (anyDuplicated(names(x)))
+    apiError("`pkMultipliers` names ", names(x)[duplicated(names(x))][1], " more than once; give it once.")
   out <- list()
   for (drug in names(x)) {
     if (!drug %in% drugs)
@@ -232,7 +237,84 @@ apiParseRequest <- function(text) {
   if (!is.list(request) || is.data.frame(request)) {
     apiError("The request must be a JSON object with `patient`, `doses` and `duration`.")
   }
+  apiRequestShape(jsonlite::fromJSON(paste(text, collapse = "\n"), simplifyVector = FALSE))
   request
+}
+
+# The fields of a request that are JSON objects, and the cells of its tables
+# that are numbers (names as apiField() matches them)
+API_OBJECT_FIELDS <- c("patient", "output", "options", "settings", "parameters", "variability",
+                       "pkmultipliers")
+API_TABLE_FIELDS <- c("doses", "levels", "events")
+API_NUMERIC_CELLS <- c("dose", "time", "concentration")
+
+# What reading a request into tables loses, checked on the request as it was
+# sent (ChatGPT's API audit, 2026-12-26, each reproduced first).  The tables
+# of a request are simplified to data frames before a field is read, and by
+# then: a key given twice in one row has lost one of its two values (the
+# first silently won: a dose of 10 and of 100 in one row, S2; two models for
+# one drug in `pkMultipliers`, S3; and a `?format=` in the address returned
+# before the body's own duplicate was looked for, S8); an array where an
+# object belongs reads as that object (a `patient` in an array skipped the
+# unknown-field warning, S5); a null among `runs`, or a null setting in one
+# run, reads as nothing given (G3); and a true where a dose, a time or a
+# measured concentration belongs has become 1 (S4, T1).  Each is a 400 that
+# names the place.  An R caller's list has none of these to lose.
+apiRequestShape <- function(raw) {
+  key <- function(s) gsub("[_ .]", "", tolower(s))
+  isObject <- function(x) is.list(x) && !is.null(names(x))
+  isArray <- function(x) is.list(x) && is.null(names(x))
+  duplicates <- function(x, where) {
+    if (!is.list(x)) return(invisible(NULL))
+    nm <- names(x)
+    if (!is.null(nm)) {
+      dup <- nm[duplicated(nm)]
+      if (length(dup))
+        apiError("`", dup[1], "` is given more than once in ", where, "; give it once.")
+    }
+    for (i in seq_along(x))
+      duplicates(x[[i]], if (is.null(nm)) paste0(where, " [", i, "]")
+                         else if (where == "the request") paste0("`", nm[i], "`")
+                         else paste0(where, " `", nm[i], "`"))
+  }
+  duplicates(raw, "the request")
+  if (!isObject(raw)) return(invisible(NULL))
+  top <- key(names(raw))
+  for (i in seq_along(raw)) {
+    name <- names(raw)[i]
+    value <- raw[[i]]
+    if (top[i] %in% API_OBJECT_FIELDS && isArray(value))
+      apiError("`", name, "` must be a JSON object, not an array.")
+    if (top[i] %in% c("settings", "parameters") && isObject(value))
+      for (k in names(value)) if (is.null(value[[k]]))
+        apiError("`", name, ".", k, "` is null; leave it out, or give it a value.")
+    if (top[i] == "runs" && isArray(value)) for (r in seq_along(value)) {
+      run <- value[[r]]
+      if (!isObject(run))
+        apiError("`", name, "[", r, "]` must be an object (`{}` for a run with nothing changed).")
+      for (k in names(run)) if (is.null(run[[k]]))
+        apiError("`", name, "[", r, "].", k, "` is null; leave it out to take the request's own value.")
+    }
+    if (top[i] %in% API_TABLE_FIELDS && is.list(value)) {
+      logicalCell <- function(cell) is.logical(cell) && length(cell) == 1 && !is.na(cell)
+      refuse <- function(row, column)
+        apiError("`", name, "` row ", row, ": `", column, "` must be a number, not true or false.")
+      if (isArray(value)) {
+        # an array of rows
+        for (r in seq_along(value)) if (isObject(value[[r]]))
+          for (k in names(value[[r]])) if (key(k) %in% API_NUMERIC_CELLS && logicalCell(value[[r]][[k]]))
+            refuse(r, k)
+      } else {
+        # an object of columns
+        for (k in names(value)) if (key(k) %in% API_NUMERIC_CELLS) {
+          cells <- value[[k]]
+          if (!is.list(cells)) cells <- list(cells)
+          for (r in seq_along(cells)) if (logicalCell(cells[[r]])) refuse(r, k)
+        }
+      }
+    }
+  }
+  invisible(NULL)
 }
 
 # A table from JSON: an array of objects (a data frame after fromJSON()), an
@@ -296,6 +378,11 @@ apiTimes <- function(x, unit, what) {
 # kg, cm and years.  Every field but weight, height, age and sex is optional
 # and has the app's default.
 apiPatient <- function(patient) {
+  # one patient, as an object: a table of one row read as that patient, and
+  # its unknown fields were then not named in `warnings` (ChatGPT's API
+  # audit, 2026-12-26, S5)
+  if (is.data.frame(patient) || (is.list(patient) && length(patient) > 0 && is.null(names(patient))))
+    apiError("`patient` must be a JSON object, not an array.")
   if (!is.list(patient) || length(patient) == 0) {
     apiError("`patient` is required: weight, height, age and sex.")
   }
@@ -411,8 +498,10 @@ apiPatient <- function(patient) {
 # minutes.  The checks are validateDoseTableInput()'s, plus the one the app
 # makes through its units dropdowns: each drug only takes its own units.
 apiDoses <- function(doses, unit, maximum, allowIllicit,
-                     drugDefaults = getDrugDefaultsGlobal()) {
+                     drugDefaults = getDrugDefaultsGlobal(), illicitOption = TRUE) {
   DT <- apiTable(doses, "`doses`", API_DOSE_FIELDS)
+  if (is.logical(DT$Dose) && any(!is.na(DT$Dose)))
+    apiError("`doses` row ", which(!is.na(DT$Dose))[1], ": `Dose` must be a number, not true or false.")
   if (nrow(DT) == 0) apiError("`doses` is empty: give at least one dose.")
   if (nrow(DT) > MAX_DOSE_ROWS) apiError("`doses` has more than ", MAX_DOSE_ROWS, " rows.")
 
@@ -430,8 +519,12 @@ apiDoses <- function(doses, unit, maximum, allowIllicit,
                "simulate inhaled agents yet.")
     }
     if (!allowIllicit && isIllicitDrug(drug, drugDefaults)) {
+      # the remedy is offered only where it exists: the fit has no such option,
+      # and its message sent a client to set one (ChatGPT's API audit, T3)
       apiError("`doses` row ", i, ": ", drug, " is in the '", ILLICIT_DRUG_CATEGORY,
-               "' category, an opt-in research model; set options.allowIllicitDrugs to true.")
+               "' category, an opt-in research model",
+               if (illicitOption) "; set options.allowIllicitDrugs to true."
+               else ", which this endpoint does not take.")
     }
     # A metabolite-only drug's Units are NA, and a unit sent as null reads
     # as NA, so `NA %in% NA` let enalaprilat or desmetramadol be dosed in no
@@ -492,7 +585,8 @@ apiEvents <- function(events, unit, eventDefaults = getEventDefaults()) {
 
 # The output times (minutes): `times` if given, else a regular grid with step
 # `interval`, else the default grid.  NULL means each drug's own points.
-apiOutputTimes <- function(output, unit, maximum) {
+apiOutputTimes <- function(output, unit, maximum, maxPoints = API_MAX_POINTS,
+                           pointsName = "rows at most per drug", native = TRUE) {
   times <- apiField(output, "times")
   if (!is.null(times)) {
     if (length(unlist(times)) == 0) {
@@ -506,17 +600,24 @@ apiOutputTimes <- function(output, unit, maximum) {
     return(times)
   }
   interval <- apiField(output, "interval")
-  if (identical(tolower(as.character(interval)), "native")) return(NULL)
+  if (identical(tolower(as.character(interval)), "native")) {
+    if (!native) apiError("output.interval must be a number; this endpoint has no native grid.")
+    return(NULL)
+  }
   step <- if (is.null(interval)) {
     fits <- API_GRID_STEPS[maximum / API_GRID_STEPS <= API_DEFAULT_POINTS]
     if (length(fits) == 0) max(API_GRID_STEPS) else fits[1]
   } else {
     apiNumber(interval, "output.interval", 0, Inf) * TIME_UNITS[[unit]]
   }
-  if (step <= 0) apiError("output.interval must be greater than 0, or \"native\".")
-  if (maximum / step + 1 > API_MAX_POINTS) {
-    apiError("output.interval is too small: ", API_MAX_POINTS, " rows at most per drug ",
-             "(", signif(maximum / (API_MAX_POINTS - 1) / TIME_UNITS[[unit]], 3), " ", unit,
+  if (step <= 0) apiError("output.interval must be greater than 0", if (native) ", or \"native\"", ".")
+  if (maximum / step + 1 > maxPoints) {
+    # the smallest interval that fits, rounded UP at three figures: rounded
+    # to nearest, the interval the message named could itself be refused
+    least <- maximum / (maxPoints - 1) / TIME_UNITS[[unit]]
+    digits <- 2 - floor(log10(least))
+    apiError("output.interval is too small: ", maxPoints, " ", pointsName, " ",
+             "(", format(ceiling(least * 10^digits) / 10^digits, scientific = FALSE), " ", unit,
              " or more for this duration).")
   }
   # Built from integers so 0.1-minute steps do not drift.
@@ -1023,9 +1124,23 @@ apiNegotiateFormat <- function(query = NULL, request = NULL, accept = NULL) {
   if (!is.null(query) && nzchar(query)) return(tolower(query))
   fromBody <- apiField(apiField(request, "output", list()), "format")
   if (!is.null(fromBody)) return(tolower(as.character(fromBody)))
-  if (!is.null(accept)) {
-    for (f in API_FORMATS) if (grepl(API_CONTENT_TYPES[[f]], accept, fixed = TRUE)) return(f)
-    if (grepl("text/xml", accept, fixed = TRUE)) return("xml")
+  # The Accept header as HTTP reads it: media types match whatever their
+  # case, one with q=0 is refused, and the highest q wins (in the header's
+  # own order among equals).  A plain search of the text took `Text/CSV` for
+  # nothing and `application/json;q=0, text/csv` for JSON (ChatGPT's API
+  # audit, 2026-12-26, S7).
+  if (!is.null(accept) && length(accept) == 1 && !is.na(accept)) {
+    known <- c(stats::setNames(names(API_CONTENT_TYPES), tolower(unlist(API_CONTENT_TYPES))),
+               "text/xml" = "xml")
+    parts <- strsplit(strsplit(tolower(accept), ",", fixed = TRUE)[[1]], ";", fixed = TRUE)
+    type <- vapply(parts, function(p) trimws(p[1]), "")
+    q <- vapply(parts, function(p) {
+      w <- sub("^\\s*q\\s*=\\s*", "", grep("^\\s*q\\s*=", p[-1], value = TRUE))
+      w <- if (length(w)) suppressWarnings(as.numeric(w[1])) else 1
+      if (is.na(w)) 1 else w
+    }, 1)
+    ok <- which(type %in% names(known) & q > 0)
+    if (length(ok)) return(unname(known[type[ok[order(-q[ok])][1]]]))
   }
   "json"
 }

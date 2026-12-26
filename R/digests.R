@@ -56,8 +56,29 @@ DIGEST_CATALOG_COLUMNS <- c("card", "pmid", "doi", "citation", "title", "kind", 
 digestParseCard <- function(lines, card)
 {
   marks <- which(lines == "---")
+  # A header whose closing "---" was written onto the end of its last line
+  # (PMID_25162818: `  - "[decision] ..."---`) had one mark, so the card had
+  # no header at all: no PubMed identifier, kind, drugs or open questions,
+  # and no filter found it (ChatGPT's API audit, 2026-12-26, D1).  The mark
+  # is taken off that line and put on a line of its own.
+  if (length(marks) < 2 && length(lines) > 1 && lines[1] == "---") {
+    blank <- which(!nzchar(trimws(lines)))
+    blank <- blank[blank > 1]
+    attached <- grep("---\\s*$", lines)
+    attached <- attached[attached > 1 & (if (length(blank)) attached < blank[1] else TRUE)]
+    if (length(attached)) {
+      at <- attached[1]
+      lines <- c(lines[seq_len(at - 1)], sub("---\\s*$", "", lines[at]), "---", lines[-seq_len(at)])
+      marks <- which(lines == "---")
+    }
+  }
   header <- if (length(marks) >= 2 && marks[1] == 1) lines[seq_len(marks[2] - 1)[-1]] else character(0)
   body <- if (length(marks) >= 2 && marks[1] == 1) lines[-seq_len(marks[2])] else lines
+  # a line that is only a YAML comment belongs to no field: after
+  # `pmid: 1642341` one was read as the rest of the identifier, which then
+  # was not a number, and the card could not be found by its PubMed
+  # identifier (the same audit, D2)
+  header <- header[!grepl("^\\s*#", header)]
   starts <- grep("^[A-Za-z_]+:", header)
   fields <- list()
   for (i in seq_along(starts)) {
@@ -88,9 +109,23 @@ digestParseCard <- function(lines, card)
   many <- function(key) {
     v <- fields[[key]]
     if (is.null(v)) return(character(0))
-    if (length(v) == 1 && grepl("^\\[.*\\]$", v))
-      v <- strsplit(substr(v, 2, nchar(v) - 1), ",", fixed = TRUE)[[1]]
-    else {
+    if (length(v) == 1 && grepl("^\\[.*\\]$", v)) {
+      # a list on one line, split at the commas that are outside quotes (a
+      # quoted question with a comma in it is one question; the same audit, D4)
+      inner <- strsplit(substr(v, 2, nchar(v) - 1), "", fixed = TRUE)[[1]]
+      quote <- ""
+      piece <- integer(length(inner))
+      n <- 1L
+      for (i in seq_along(inner)) {
+        ch <- inner[i]
+        if (nzchar(quote)) { if (ch == quote && (i == 1 || inner[i - 1] != "\\")) quote <- "" }
+        else if (ch %in% c("\"", "'")) quote <- ch
+        else if (ch == ",") { n <- n + 1L; piece[i] <- 0L; next }
+        piece[i] <- n
+      }
+      v <- vapply(split(inner[piece > 0], piece[piece > 0]), paste, character(1), collapse = "",
+                  USE.NAMES = FALSE)
+    } else {
       # a block list: each item starts with "- ", and a line that does not
       # continues the item before it
       item <- cumsum(grepl("^\\s*-\\s+", v))
@@ -465,6 +500,29 @@ digestApiCount <- function(values)
   data.frame(name = names(n), cards = as.integer(n), stringsAsFactors = FALSE)
 }
 
+# The drugs the cards name, each with the number of cards a search for it
+# finds.  A drug is counted as it is matched (digestDrugKey(): case and
+# spaces ignored), a card once however it spells the drug, under the spelling
+# most cards use: counted by spelling, `nitrousoxide` had 17 cards and
+# `nitrous oxide` 6 where a search for either finds 23 (ChatGPT's API audit,
+# 2026-12-26, D3).
+digestDrugCounts <- function(index)
+{
+  card <- rep(seq_along(index$drugKeys), lengths(index$drugKeys))
+  key <- unlist(index$drugKeys)
+  name <- unlist(index$drugList)
+  keep <- nzchar(key)
+  if (!any(keep)) return(data.frame(drug = character(0), cards = integer(0), stringsAsFactors = FALSE))
+  card <- card[keep]; key <- key[keep]; name <- name[keep]
+  cards <- tapply(card, key, function(x) length(unique(x)))
+  spelling <- tapply(name, key, function(x) names(sort(table(x), decreasing = TRUE))[1])
+  out <- data.frame(drug = unname(spelling[names(cards)]), cards = as.integer(cards),
+                    stringsAsFactors = FALSE)
+  out <- out[order(-out$cards, out$drug), , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
 # An error from a digest endpoint carries the notice too, as every answer
 # about the cards does
 digestApiFail <- function(res, e)
@@ -494,7 +552,7 @@ digestApiRouter <- function()
   handle <- function(work) function(req, res)
     tryCatch(digestApiSend(res, work(req)),
              error = function(e) digestApiFail(res, e))
-  api <- apiEngineRouter(gets = list(), posts = list())
+  api <- apiEngineRouter(gets = list(), posts = list(), notice = DIGEST_NOTICE)
   api <- plumber::pr_get(api, "/health", handle(function(req) {
     index <- digestIndex()
     c(apiHealth(DIGEST_API_VERSION)(),
@@ -509,8 +567,7 @@ digestApiRouter <- function()
              error = function(e) digestApiFail(res, e)))
   api <- plumber::pr_get(api, "/drugs", handle(function(req) {
     index <- digestApiIndex()
-    out <- digestApiCount(unlist(index$drugList))
-    names(out)[1] <- "drug"
+    out <- digestDrugCounts(index)
     list(notice = DIGEST_NOTICE, drugs = out)
   }))
   plumber::pr_get(api, "/kinds", handle(function(req) {

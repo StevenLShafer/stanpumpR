@@ -56,6 +56,10 @@ function(pr) {
     }
     apiFail(res, err)
   })
+  # a wrong method is a 405 with its Allow header, and no such path a 404,
+  # both as JSON: plumber's own 405 is off where every API shares one router
+  # (stanpumpR::apiRouter()), and this handler answers in its place
+  pr <- plumber::pr_set_404(pr, stanpumpR:::apiEngineNotFound(pr))
   pr <- plumber::pr_set_docs(pr, FALSE)
   plumber::pr_set_api_spec(pr, function(spec) {
     guide <- paste("The request body and every response are specified in the guide served at /",
@@ -164,7 +168,10 @@ function(req, res, format = "", layout = "") {
     request <- stanpumpR::apiParseRequest(req$postBody)
     format <- stanpumpR:::apiNegotiateFormat(format, request, req$HTTP_ACCEPT)
     # As for the format, the query parameter wins over the body.
-    if (!nzchar(layout)) layout <- stanpumpR:::apiField(request$output, "layout", "long")
+    # (read as every other field is: `request$output` matched a longer name by
+    # its start, and missed `Output`; ChatGPT's API audit, 2026-12-26, S6)
+    if (!nzchar(layout))
+      layout <- stanpumpR:::apiField(stanpumpR:::apiField(request, "output", list()), "layout", "long")
     # Check the format before simulating, so a typo costs nothing.
     stanpumpR:::apiChoice(format, "format", stanpumpR:::API_FORMATS)
     result <- stanpumpR::apiSimulate(request)

@@ -146,7 +146,7 @@ Doses are converted using the drug's concentration units from the library: a dru
 
 ## The simulation window
 
-`maximum` is the end of the simulation, and the result covers 0 to `maximum` and nothing else. A dose at or after `maximum` is ignored, since it cannot change anything inside the window, and so are the repeats of a scheduled dose and the target changes of a TCI row that fall there. The returned series stop at `maximum`, and `max` (the peaks) and the normalised series are taken over the window, so a large dose after it no longer shrinks the curves before it. A dose given before `maximum` is simulated in full, including an oral dose whose absorption only starts after it. Choose `maximum` long enough to take in every dose you want simulated: the app does this for you, lengthening the plot to the last dose or event.
+`maximum` is the end of the simulation, and the result covers 0 to `maximum` and nothing else. A dose exactly at `maximum` is given, as one at time 0 is, so the last value of the series includes it. A dose after `maximum` is ignored, since it cannot change anything inside the window, and so are the repeats of a scheduled dose and the target changes of a TCI row that fall there. The returned series stop at `maximum`, and `max` (the peaks) and the normalised series are taken over the window, so a large dose after it no longer shrinks the curves before it. A dose given before `maximum` is simulated in full, including an oral dose whose absorption only starts after it. Choose `maximum` long enough to take in every dose you want simulated: the app does this for you, lengthening the plot to the last dose or event.
 
 ## The simulation API
 

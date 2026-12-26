@@ -168,7 +168,9 @@ The first of these that is present sets the format:
 1. the `format` query parameter (`/simulate?format=csv`)
 2. `output.format` in the request body
 3. the `Accept` header: `application/json`, `text/csv`, `application/xml`, or
-   `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` for xlsx
+   `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` for xlsx.
+   The types are matched whatever their case; of several, the one with the
+   highest `q` is used (the first of equals), and one with `q=0` is not
 
 If none is given, the response is JSON. The layout (`long` or `wide`) follows
 the same rule: the `layout` query parameter comes first, then `output.layout`
@@ -192,7 +194,13 @@ refused (400), because ignoring it would simulate a different regimen from the
 one the client meant. Set `options.unknownDoseFields` to `"warn"` to have such
 a column ignored and named in `warnings` instead. `patient`, `output` and `options` must be JSON objects, and
 every value, including each cell of `doses` and `events`, a single value (not
-an empty array or an object); anything else is refused (400).
+an empty array or an object); anything else is refused (400). A number is a
+JSON number or a string that reads as one; `true` or `false` where a number
+belongs (an age, a dose, a time, a measured concentration) is refused (400),
+never read as 1 or 0. The rule against a field given twice holds inside every
+object of the request: a row of `doses`, one drug's entry in `pkMultipliers`,
+one run of the gas engine. There, a key written twice in the same spelling is
+refused, whatever a query parameter says.
 
 ```jsonc
 {
@@ -338,8 +346,10 @@ be an object of equal-length columns:
 - **Time.** A time is a number in `timeUnit`, or an elapsed time written
   `"H:MM"`, read as H hours plus MM minutes whatever `timeUnit` is: `"1:60"`
   is 120 minutes and `"99:99"` is 6,039, and either part may be left out
-  (`":30"`, `"1:"`). Doses at or after `duration` are ignored: the response
-  warns about them and marks them `Simulated: false` in `doses`.
+  (`":30"`, `"1:"`). A dose exactly at `duration` is given, as one at time 0
+  is, so the last value of the series includes it. Doses after `duration` are
+  ignored: the response warns about them and marks them `Simulated: false` in
+  `doses`.
 
 ### Events
 
@@ -374,7 +384,12 @@ study of many patients sends one request for each set of multipliers.
 The multipliers apply only to a drug whose model is a plain mammillary model.
 A drug with saturable elimination, a transit chain, parallel systems, a
 biliary store, an active metabolite it forms, parameters that change with the
-dose or during a course, or a clotting-time output is refused with a 400. The
+dose or during a course, or a clotting-time output is refused with a 400. That
+is about the drug's own published model. The antiseizure interactions
+(`options.antiseizureInteractions`) are applied on top of any model, so
+carbamazepine, whose model is a plain one and whose induction of its own
+clearance is one of those interactions, takes multipliers; the interaction
+then acts on the patient's clearance as multiplied. The
 multipliers applied are returned in `meta.pkMultipliers` (as text in XML and in
 the workbook's About sheet).
 
@@ -388,7 +403,7 @@ the workbook's About sheet).
 | Duration | more than 0, up to 365 days |
 | Rows per drug in the time series | 20,000, on a requested grid and on the native one |
 | Rows in the whole time series, every drug and metabolite | 500,000 |
-| Request body | 1 MB, however the service is started. Send it with a `Content-Length` header: a chunked body (`Transfer-Encoding: chunked`) is refused with 413 however small it is. |
+| Request body | 1 MB, however the service is started. Send it with a `Content-Length` header: a service you run yourself refuses a chunked body (`Transfer-Encoding: chunked`) with 413 however small it is. The public service sits behind a proxy that may send a chunked body on with its length, in which case it is read. |
 
 A request over a limit is refused before it is simulated where the limit can
 be known in advance (400); the native grid and the rows a metabolite adds are
@@ -440,7 +455,13 @@ Each row of `drugs` has these columns:
 - the repeats of each scheduled dose
 
 Each row has `Drug`, `Time`, `Dose`, `Units` and `Simulated`, which is `false`
-for a row at or after `duration`, which the simulation ignored.
+for a row after `duration`, which the simulation ignored.
+
+A combination product is the exception to "the rows you sent": it is
+simulated and returned as its components, so a row of `Kcentra` in IU comes
+back as four rows, `factorII`, `factorVII`, `factorIX` and `factorX`, each
+with its own amount, and no row named `Kcentra`. Match such a response to the
+request by time, not by the product's name.
 
 Each row of `timeseries` has `Drug`, `Time`, `Plasma`, `EffectSite` and
 `ConcentrationUnits`, plus `Recovery` if you requested it.
@@ -518,13 +539,18 @@ after every dose, but its times differ from drug to drug.
 
 ## Errors
 
-An error response has a JSON body of the form `{"error": "..."}`, whatever
-format was requested (except 413, below).
+An error response from the service has a JSON body of the form
+`{"error": "..."}`, whatever format was requested (except the first 413
+below). The public service is reached through a proxy, which answers some
+malformed requests itself before the service sees them (a `GET` sent with a
+body, a body past the transport's own limit): those answers are not JSON, so
+a client should treat a response that is not JSON as a transport error.
 
 | Status | Meaning |
 |---|---|
 | 400 | The request is invalid. The message names the field and, for a table, the row. For example: ``"`doses` row 3: 'mg PO' is not a unit of propofol. Its units are: mg, mg/kg, ..."`` |
-| 413 | The body is larger than 1 MB, or was sent chunked (see Limits). This one comes from the HTTP server before the service reads the request, so its body is the plain text `Maximum upload size exceeded`, not JSON. |
+| 405 | The path exists, with another method. The `Allow` header names the method it takes. |
+| 413 | The body is larger than 1 MB, or was sent chunked (see Limits). Where every API is served together (`run_apis()`, the public service) it is JSON, `{"error": "The request body is over 1 MB."}`; from the Simulation API served alone (`run_api()`) it comes from the HTTP server before the service reads the request, as the plain text `Maximum upload size exceeded`. |
 | 413 | (JSON) The response would be larger than the service can deliver. The public service delivers at most 30 MB; ask for fewer output times, fewer drugs or a shorter duration, or split the request. A service you run yourself has no such limit unless it sets `STANPUMPR_API_MAX_RESPONSE_BYTES`. |
 | 415 | The body was declared as something other than `application/json`. |
 | 422 | The request is valid, but a drug model could not simulate it, or the result is larger than the service returns (see Limits). The message includes the model's own error text, which can be specific to the patient or dose (not a generic message). |
@@ -572,27 +598,61 @@ shunt, carbon dioxide and the oxygen stores as the app has them.
   times in minutes. The request is run as given: the rules the app applies to
   a dose table (air added at the start, a minimum ventilation) are not
   applied, so a request needs its own ventilation and fresh gas.
-- `duration` is in minutes, 720 at most. `output` takes `interval` (minutes)
-  or `times`; 2,000 times at most.
-- `settings` are one value each for the whole run: `temperature` (°C),
-  `altitude` (m), `haemoglobin` (g/dL), `shunt` (fraction), `endobronchial`
-  (true or false), `ieRatio`, `metabolism`, `respiratoryQuotient`,
-  `bicarbonate`, `deadSpace` (fraction), `cardiacOutput` (L/min) and `step`
-  (the engine's step, minutes). Physiology events are not offered in version 1.
-- `parameters` replace the model's own values: the body's volumes and flows
+- `duration` is in minutes, 720 at most. `output` takes `interval` (a number
+  of minutes; there is no `"native"` grid here) or `times`; 2,000 times at
+  most. With neither, the series is every minute (coarser where that would
+  pass 2,000 times). `output.format`, `layout` and `recovery` are the
+  Simulation API's and are not read here; `?format=csv` is how to ask for CSV.
+- `settings` are one value each for the whole run. Each has the app's default
+  when it is left out:
+
+  | Setting | Unit | Default |
+  |---|---|---|
+  | `temperature` | °C | 37 |
+  | `altitude` | m | 0 |
+  | `haemoglobin` | g/dL | 15 |
+  | `shunt` | fraction of cardiac output | 0.10 (0.50 with `endobronchial`) |
+  | `endobronchial` | true or false | false |
+  | `ieRatio` | the expiratory part to one of inspiration: 1, 1.5, 2, 3 or 4 | 2 (an I:E of 1:2) |
+  | `metabolism` | multiple of normal oxygen consumption | 1 |
+  | `respiratoryQuotient` | carbon dioxide produced per oxygen consumed | 0.8 |
+  | `bicarbonate` | mEq/L | 24 |
+  | `deadSpace` | fraction of each breath | 0.30 |
+  | `cardiacOutput` | L/min; takes the place of the model's cardiac output | the model's, from the patient |
+  | `step` | minutes, the engine's step | `duration` ÷ 601 |
+
+  Physiology events are not offered in version 1.
+- `parameters` replace the model's own values: the body's volumes
+  (`V_alveolar`, `V_brain`, `V_muscle`, `V_fat`, L), its cardiac output
+  (`Q_cardiac`, L/min) and the share each tissue group takes (`f_brain`,
+  `f_muscle`, `f_fat`: all three together, summing to 1), the oxygen
+  consumption (`VO2`, L/min STPD), the dead space (`deadSpace`, a fraction),
   and each gas's `lambda_blood`, `tg_brain`, `tg_muscle`, `tg_fat` and
-  `MAC40`, named `"<coefficient>.<gas>"`. `GET /gas/v1/parameters` lists them.
+  `MAC40` (per cent), named `"<coefficient>.<gas>"`. `GET /gas/v1/parameters`
+  lists them.
+- The names inside `settings`, `parameters` and a run are exact, as
+  `/gas/v1/parameters` spells them (`temperature`, not `Temperature`): the
+  rule that a field name ignores case and separators is for the request's own
+  fields and the columns of `doses`. A name it does not list is refused.
+- `deadSpace` is one number, a setting and a parameter at once: give it in
+  `settings` or in `parameters`, not both (400). `cardiacOutput` takes the
+  place of the model's `Q_cardiac`, so a run that would have both is refused
+  (400) rather than run at the setting with its `Q_cardiac` unused.
 - `runs` is an array of objects, each holding the parameters and settings of
   one run, which take the place of the request's own. Without it there is one
-  run. A request may ask for 500 runs, and for 15,000 steps of the engine over
+  run; `{}` is a run with nothing changed. An empty array, a `null` among the
+  runs, or a `null` value inside one is refused (400). A request may ask for 500 runs, and for 15,000 steps of the engine over
   all of them. The engine advances each interval between two changes of
   setting (two rows of `doses` at different times) on its own, in steps that
   start at 0.01 minute and grow by a tenth to `step`; where no `step` is given
   it is `duration` ÷ 601, whatever the duration. So a run with every row at
   time 0 costs about 640 steps at the default step, and each later change of
   setting adds a few dozen: 23 such runs, or about 140 one-hour runs at a
-  `step` of 1 minute, which differs from the default by under 0.1%. A request
-  past the limit is refused with the count.
+  `step` of 1 minute. At a constant setting that step differs from the
+  default by under 0.1% of each value; in the minutes after a change of
+  setting, where a value is small and moving fast, the difference has been
+  seen at 0.5% of the value (0.001 percentage points of sevoflurane). A
+  request past the limit is refused with the count.
 - Every run is run to `duration`, whichever times are read, so a value does
   not depend on which other times were asked for.
 - A field in a `doses` row other than Drug, Time, Dose and Units is refused.
@@ -605,7 +665,10 @@ mmHg, the dry gas of a standard atmosphere at 37 °C, so 1 per cent is 7.13
 mmHg), `MAC`, `PETCO2`, `PaCO2`, `PaO2` (mmHg)
 and `SaO2` (per cent). Values after unsustainable hypoxia are null. A run that
 fails has null values and a row in `errors` (`run`, `message`); if every run
-fails the response is a 422.
+fails the response is a 422. `meta.units.partialPressure` says the same scale
+(100% is 713 mmHg, not 760). The CSV holds the time series alone, a failed
+run's values blank: it cannot carry `errors`, so ask for JSON where a run may
+fail.
 
 ### Therapeutic drug monitoring: `/tdm/v1`
 
@@ -637,17 +700,29 @@ multiples of the published model's, at normal physiology.
 }
 ```
 
-- `patient`, `doses`, `duration`, `timeUnit` and `output` are the
+- `patient`, `doses`, `duration` and `timeUnit` are the
   [simulation request's](#the-request), with `doses` of one drug and
   `duration` of at most 365 days. A field in a `doses` row other than Drug,
   Time, Dose and Units is refused (there is no `options.unknownDoseFields`).
+  A dose after `duration` is ignored and named in `warnings`; one exactly at
+  `duration` is given. The response has no `doses` table.
+- `output` takes `interval` (a number in `timeUnit`; there is no `"native"`
+  grid here) or `times`. `output.format`, `layout` and `recovery` are not
+  read (they are named in `warnings`); `?format=csv` is how to ask for CSV.
+- `drug` is optional: the drug's name, which must be the one `doses` names.
+- One drug, and one the fit can take: not a combination product (Kcentra,
+  Coartem), not a drug that is only a metabolite, not an inhaled agent, and
+  not a drug of the Simulation API's opt-in Illicit drugs category (there is
+  no option here to allow one). `GET /tdm/v1/drugs` lists what it takes.
 - `levels` are the measured concentrations, in the units the drug is plotted
-  in (`drug.ConcentrationUnits` in the response; the INR for warfarin), at
-  times in `timeUnit`. A level at or before the first dose, or after
-  `duration`, is set aside and named in `warnings`.
+  in (`drug.ConcentrationUnits` in the response; the INR for warfarin, the
+  activated clotting time in seconds for `heparinCPB`, whose label is `ACT`),
+  at times in `timeUnit`. Each is a number above 0; 500 at most. A level at
+  or before the first dose, or after `duration`, is set aside and named in
+  `warnings`; one exactly at `duration` is used.
 - `variability` is optional: the between-patient CV of clearance and of
-  volume and the within-patient (residual) CV, in per cent. The defaults are
-  35, 35 and 23.
+  volume and the within-patient (residual) CV, in per cent, each from 1 to
+  200. The defaults are 35, 35 and 23.
 
 The response has `estimate` (`updated`, `clearance`, `volume`, `levelsUsed`),
 `levels` (each with the concentration the `Individual` and the `Population`
@@ -656,6 +731,21 @@ model predict at its time), and `timeseries` with a `Model` column:
 Without levels the response is the population model and `estimate.updated`
 is false. The estimate describes the patient the levels found; it is not a
 dose recommendation.
+
+- Times in the response are minutes, whatever `timeUnit` was.
+- `timeseries` rows are `Drug`, `Model`, `Time`, `Plasma`, `EffectSite` (null
+  for a drug with no effect site) and `ConcentrationUnits`. A drug that forms
+  a metabolite the library also models returns both (codeine and morphine),
+  each in its own units, so match a row by `Drug`, `Model` and `Time`.
+- A level that was set aside is still listed in `levels`. Its `Individual` is
+  null when no estimate was made, and both predictions are null for a level
+  after `duration`.
+- Each factor is searched between a twentieth of the model's value and 20
+  times it. An estimate held at either end is named in `warnings`: check the
+  levels and their units.
+- `patient` echoes the weight, height, age and sex the fit used, in kg, cm
+  and years; the optional covariates are applied but not echoed.
+  `meta.variability` holds the three CVs used.
 
 ---
 
@@ -670,13 +760,15 @@ open. The cards hold facts and paraphrase, never a copy of the paper.
 |---|---|---|
 | `GET` | `/digests/v1/search` | Search the cards |
 | `GET` | `/digests/v1/cards/{id}` | One card |
-| `GET` | `/digests/v1/drugs` | The drugs the cards name, with the number of cards for each |
+| `GET` | `/digests/v1/drugs` | The drugs the cards name, with the number of cards a search for each finds (a drug the cards spell two ways is one drug) |
 | `GET` | `/digests/v1/kinds` | The kinds of card and the verification statuses, with their numbers |
 | `GET` | `/digests/v1/health` | Status, the number of cards, whether their text is searchable, and when the index was built |
 
-Every request is a `GET` with no body. Every response is JSON and carries
-`notice`, an error included (beside its `error`); only the `404` for a path
-that is not an endpoint has none:
+Every request is a `GET` with no body. Every response the service makes
+under `/digests/v1` is JSON and carries `notice`, an error included (beside
+its `error`): a card that does not exist, a path that is not an endpoint, a
+wrong method. Only an answer the proxy in front of the public service makes
+by itself (see [Errors](#errors)) has none:
 
 > These digests were written by Claude, an AI model made by Anthropic, for the
 > stanpumpR project. We have endeavored to be careful in creating them, but
@@ -690,15 +782,17 @@ that is not an endpoint has none:
 | Parameter | Meaning |
 |---|---|
 | `q` | Words, separated by spaces (at most 10 are used, 200 characters). A card must contain every one; case is ignored. The words are looked for in the citation, title, drugs and identifiers, and in the card's text where `fullText` is true |
-| `drug` | A drug's name as stanpumpR spells it (`propofol`); only cards whose header lists it |
-| `kind` | `pk-model`, `pkpd-model`, `pd-study`, `clinical-trial`, `review`, `label`, `methods`, `guideline`, `meac/analgesia`, `other` (see `/digests/v1/kinds`) |
+| `drug` | A drug's name as stanpumpR spells it (`propofol`); only cards whose header lists it. Case and spaces are ignored (`nitrous oxide` is `nitrousOxide`) |
+| `kind` | Usually one of `pk-model`, `pkpd-model`, `pd-study`, `clinical-trial`, `review`, `label`, `methods`, `guideline`, `meac/analgesia`, `other`. The list is open: a card may name another kind, and `/digests/v1/kinds` lists every kind in use |
 | `verification` | How the card's numbers compared with stanpumpR's model: `matches`, `discrepancy`, `partly-verified`, `verified`, or `not-applicable` for a paper no model is built from |
-| `pmid` | A PubMed identifier; that paper's cards (its supplements have cards of their own) |
+| `pmid` | A PubMed identifier, up to 12 digits; that paper's cards (its supplements have cards of their own) |
 | `limit` | Results to return, 1 to 100; 20 by default |
-| `offset` | Results to pass over, for paging; 0 by default |
+| `offset` | Results to pass over, for paging, 0 to 1,000,000; 0 by default |
 
 With no parameter the search returns every card, 20 at a time. An unknown
-parameter is ignored and named in `warnings`.
+parameter is ignored and named in `warnings`. A parameter given twice, a
+value longer than 200 characters, or a `pmid`, `limit` or `offset` that does
+not read as a number in its range is refused (400).
 
 **The search response**: `notice`, `total` (cards matched), `offset`, `limit`,
 `fullText`, `indexBuilt`, `warnings` and `results`, an array, best match
@@ -710,7 +804,9 @@ identifiers, then the text; ties in citation order). Each result has `card`
 without the text) and `url`, the card on GitHub.
 
 **A card**: `{id}` is the card's name, in any case, or a PubMed identifier,
-which gives the paper's own card. The response has the search result's fields
+which gives the paper's own card. A name longer than 150 characters, or with
+a character a card's name cannot have, is refused (400). The response has
+`notice`, `indexBuilt`, the search result's fields but `snippet`,
 and `sourceRead` (what of the paper was read), `digestBy`, `checkedAgainst`
 (the stanpumpR commit its comparison was made against), `openQuestions` (an
 array of the questions themselves, each tagged with its kind, such as
