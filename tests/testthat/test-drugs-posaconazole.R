@@ -67,6 +67,10 @@ test_that("body size scales the derived values", {
 test_that("posaconazole is offered as the injection only, with no band", {
   dd <- getDrugDefaultsGlobal()
   units <- unlist(dd$Units[dd$Drug == "posaconazole"])
-  expect_setequal(units, c("mg", "mg/kg", "mg/hr", "mg/kg/hr"))
+  # Injection only (no oral/SL route), with the once- and twice-daily
+  # scheduled forms its daily dosing takes (qd maintenance, bid loading or
+  # treatment), so Suggest a schedule can dose it to the prophylaxis trough
+  # floor (scenario posaconazole-trough-guided).  Still no band: Upper is 0.
+  expect_setequal(units, c("mg", "mg/kg", "mg/hr", "mg/kg/hr", "mg qd", "mg bid"))
   expect_equal(dd$Upper[dd$Drug == "posaconazole"], 0)
 })
