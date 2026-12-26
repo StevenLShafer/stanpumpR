@@ -315,3 +315,26 @@ test_that("a drug the cards spell two ways is counted as it is found (D3)", {
     expect_equal(digestSearch(drug = counts$drug[i], index = index)$total, counts$cards[i])
   expect_equal(digestSearch(drug = "Nitrous Oxide", index = index)$total, 4)
 })
+
+# ---- Gemini's API audit of 2026-12-26 (build a7ac4eb), A4 --------------------
+
+test_that("a comment after a list, a list on the next line and a quoted value on two lines are read", {
+  card <- function(...) digestParseCard(c("---", "file: a.pdf", ..., "---", "# T", "text"), "PMID_1")
+  # 81 cards on master wrote `drugs: [x]   # a note`, were read as having no
+  # drug, and so were on no drug's page and under no `drug=` filter
+  expect_equal(card("drugs: [propofol, fentanyl]   # main agents")$drugs, c("propofol", "fentanyl"))
+  expect_length(card("drugs: []   # no drug")$drugs, 0)
+  expect_equal(card("drugs:", "  [propofol, fentanyl]")$drugs, c("propofol", "fentanyl"))
+  expect_equal(card("drugs:", "  - propofol # main", "  - fentanyl")$drugs, c("propofol", "fentanyl"))
+  expect_equal(card('drugs: ["a, b", c] # two')$drugs, c("a, b", "c"))
+  expect_equal(card('doi: ""   # not printed')$doi, "")
+  # a quoted value keeps its own "#", on its first line or a later one
+  expect_equal(card('citation: "Smith J. Trial', '  #2 of propofol."')$citation,
+               "Smith J. Trial #2 of propofol.")
+  expect_equal(card('citation: "Smith J. Trial', '  two of propofol."   # checked')$citation,
+               "Smith J. Trial two of propofol.")
+  expect_equal(card('citation: "Trial #2"', "kind: pk # a note", "# a comment", "pmid: 12")[c("citation", "kind", "pmid")],
+               list(citation = "Trial #2", kind = "pk", pmid = "12"))
+  expect_equal(card("open_questions:", '  - "[decision] is C# 5 right', '    on page 2?"', "  - plain # note")$openQuestions,
+               c("[decision] is C# 5 right on page 2?", "plain"))
+})

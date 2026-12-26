@@ -594,3 +594,91 @@ test_that("a prefix without its slash is that API's (R3), and the digests' 413 h
   expect_equal(body(over)$notice, DIGEST_NOTICE)
   expect_null(body(pr$call(rookRequest("POST", "/gas/v1/simulate", big)))$notice)
 })
+
+# ---- Gemini's API audit of 2026-12-26 (build a7ac4eb) ------------------------
+
+geminiGas <- function(extra = "", output = '{"interval":10}') {
+  apiParseRequest(paste0(
+    '{"patient":{"weight":70,"height":170,"age":50,"sex":"male"},"duration":20,',
+    '"doses":[{"Drug":"ventilation","Time":0,"Dose":6.2,"Units":"L/min (FGC)"},',
+    '{"Drug":"oxygen","Time":0,"Dose":6,"Units":"L/min"},',
+    '{"Drug":"sevoflurane","Time":0,"Dose":2,"Units":"%"}],',
+    '"output":', output, ',"settings":{"step":1}', extra, '}'))
+}
+
+test_that("B1: an object or an array where a run's value belongs is refused, never dropped", {
+  # read into a table, an object of two keys, an empty object and any object
+  # under an unknown name were dropped, and the run was simulated at the
+  # model's own cardiac output with a 200
+  for (value in c('{"value":2.5,"units":"L/min"}', '{}', '{"value":2.5}', '[2.5,3]', '[]')) {
+    expect_error(apiGasSimulate(geminiGas(paste0(',"runs":[{"Q_cardiac":', value, '}]'))),
+                 "`runs[1].Q_cardiac` must be a single value", fixed = TRUE,
+                 class = "stanpumpr_api_error")
+  }
+  expect_error(apiGasSimulate(geminiGas(',"runs":[{},{"bogus_param":{"a":1,"b":2}}]')),
+               "`runs[2].bogus_param` must be a single value", fixed = TRUE)
+  expect_error(apiGasSimulate(geminiGas(',"parameters":{"Q_cardiac":{"value":2.5,"units":"x"}}')),
+               "`parameters.Q_cardiac` must be a single value", fixed = TRUE)
+  # and a value that is one number still changes the run
+  plain <- apiGasSimulate(geminiGas())$timeseries[["sevoflurane.alveolar"]]
+  low <- apiGasSimulate(geminiGas(',"runs":[{"Q_cardiac":2.5}]'))$timeseries[["sevoflurane.alveolar"]]
+  expect_gt(low[2], plain[2])
+})
+
+test_that("B2: a number is a time whatever way R would write it out", {
+  # as.character() gives "5e-05" and "1e+05", which the reader of typed times
+  # refused: a time under a ten-thousandth of the unit, and 100000.0
+  expect_equal(apiTimes(c(0, 0.00005, 100000, 1e15), "minutes", "x"), c(0, 0.00005, 100000, 1e15))
+  expect_equal(apiTimes(0.00005, "days", "x"), minutesInUnit(0.00005, "days"))
+  expect_equal(apiTimes(c("5e-05", "1E+05", "1:30", " 7 "), "minutes", "x"), c(0.00005, 100000, 90, 7))
+  expect_error(apiTimes(c(1, -1), "minutes", "x"), "row 2", class = "stanpumpr_api_error")
+  expect_error(apiTimes(c(1, NA), "minutes", "x"), "row 2", class = "stanpumpr_api_error")
+  expect_error(apiTimes(c("1", "-1e3"), "minutes", "x"), "row 2", class = "stanpumpr_api_error")
+  expect_error(apiTimes(Inf, "minutes", "x"), class = "stanpumpr_api_error")
+  sim <- function(time) apiSimulate(apiParseRequest(sprintf(paste0(
+    '{"patient":{"weight":70,"height":170,"age":50,"sex":"male"},"duration":200000,',
+    '"doses":[{"drug":"fentanyl","time":0,"dose":100,"units":"mcg"},',
+    '{"drug":"fentanyl","time":%s,"dose":100,"units":"mcg"}],"output":{"times":[0,%s]}}'), time, time)))
+  expect_equal(sim("100000.0")$doses$Time, c(0, 100000))
+  expect_equal(sim("1e5")$timeseries$Time, c(0, 100000))
+  expect_equal(sim("0.00005")$doses$Time, c(0, 0.00005))
+  expect_equal(nrow(apiGasSimulate(geminiGas(output = '{"times":[0,0.00005,10]}'))$timeseries), 3)
+})
+
+test_that("B3: too many output times are refused with the endpoint's own limit", {
+  many <- paste(seq(0, 20, length.out = API_MAX_POINTS + 1), collapse = ",")
+  expect_error(apiGasSimulate(geminiGas(output = paste0('{"times":[', many, ']}'))),
+               paste("more than", GAS_API_MAX_TIMES, "times"), class = "stanpumpr_api_error")
+})
+
+test_that("B4: an inhaled agent sent to another endpoint is pointed to the gas API", {
+  doses <- '"doses":[{"Drug":"sevoflurane","Time":0,"Dose":2,"Units":"%"}]'
+  patient <- '"patient":{"weight":70,"height":170,"age":50,"sex":"male"}'
+  for (run in list(function() apiSimulate(apiParseRequest(paste0('{', patient, ',"duration":60,', doses, '}'))),
+                   function() apiTdmFit(apiParseRequest(paste0('{', patient, ',"duration":60,', doses, ',"levels":[]}'))))) {
+    message <- tryCatch(run(), error = conditionMessage)
+    expect_match(message, "/gas/v1/simulate", fixed = TRUE)
+    expect_no_match(message, "yet", fixed = TRUE)
+  }
+})
+
+test_that("C3: the fit's levels come back in order of time", {
+  fit <- apiTdmFit(apiParseRequest(paste0(
+    '{"patient":{"weight":70,"height":170,"age":50,"sex":"male"},"timeUnit":"hours","duration":24,',
+    '"doses":[{"Drug":"vancomycin","Time":0,"Dose":1000,"Units":"mg"}],',
+    '"levels":[{"Time":23,"Concentration":8},{"Time":11.5,"Concentration":14}]}')))
+  expect_equal(fit$levels$Time, c(690, 1380))
+  expect_equal(fit$levels$Concentration, c(14, 8))
+})
+
+test_that("A5: one past each of the gas API's limits is refused before a run is started", {
+  runs <- paste0(',"runs":[', paste(rep("{}", GAS_API_MAX_RUNS + 1), collapse = ","), ']')
+  expect_error(apiGasSimulate(geminiGas(runs)), "runs", class = "stanpumpr_api_error")
+  times <- paste(seq(0, 20, length.out = GAS_API_MAX_TIMES + 1), collapse = ",")
+  expect_error(apiGasSimulate(geminiGas(output = paste0('{"times":[', times, ']}'))),
+               paste(GAS_API_MAX_TIMES, "times"), class = "stanpumpr_api_error")
+  rows <- paste(rep('{"Drug":"oxygen","Time":0,"Dose":6,"Units":"L/min"}', MAX_DOSE_ROWS + 1), collapse = ",")
+  request <- apiParseRequest(paste0(
+    '{"patient":{"weight":70,"height":170,"age":50,"sex":"male"},"duration":20,"doses":[', rows, ']}'))
+  expect_error(apiGasSimulate(request), "rows", class = "stanpumpr_api_error")
+})
