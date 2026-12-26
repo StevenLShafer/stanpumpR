@@ -555,6 +555,7 @@ a client should treat a response that is not JSON as a transport error.
 | Status | Meaning |
 |---|---|
 | 400 | The request is invalid. The message names the field and, for a table, the row. For example: ``"`doses` row 3: 'mg PO' is not a unit of propofol. Its units are: mg, mg/kg, ..."`` |
+| 400 | The query string cannot be decoded (it holds `%00`). Under `/tci/v1`, whose error codes are a closed list, this is a 500 `INTERNAL`. |
 | 404 | No such path (`{"error": "No such endpoint; ..."}`), or, in the digest API, no card of that name. |
 | 405 | The path exists, with another method. The `Allow` header names the method it takes. |
 | 406 | The `Accept` header refuses every format the service has. |
@@ -739,7 +740,11 @@ multiples of the published model's, at normal physiology.
   `drug` then has `LevelBasis` (`"osmolar gap, mOsm/kg"`) and `BaselineGap`
   (the patient's own gap, as estimated), and the `Individual` and
   `Population` beside each level are predicted gaps, while `timeseries`
-  remains the osmolality. Until 2026-12-26 a level of mannitol was read as
+  remains the osmolality. Both predictions stand on the same `BaselineGap`,
+  the patient's own: `Population` is the population model's mannitol added
+  to this patient's gap, not to a population gap, so it moves with the
+  levels as `BaselineGap` does, and `Population` less `BaselineGap` does
+  not. Until 2026-12-26 a level of mannitol was read as
   its osmolality, which could not move the estimate; this correction is the
   one change of meaning made within version 1.
 - `variability` is optional: the between-patient CV of clearance and of
@@ -805,7 +810,7 @@ by itself (see [Errors](#errors)) has none:
 
 | Parameter | Meaning |
 |---|---|
-| `q` | Words, separated by spaces (at most 10 are used, 200 characters). A card must contain every one; case is ignored. The words are looked for in the citation, title, drugs and identifiers, and in the card's text where `fullText` is true |
+| `q` | Words, separated by spaces (at most 10 different words and 200 characters; more is refused, 400). A card must contain every one; case is ignored. The words are looked for in the citation, title, drugs and identifiers, and in the card's text where `fullText` is true |
 | `drug` | A drug's name as stanpumpR spells it (`propofol`); only cards whose header lists it. Case and spaces are ignored (`nitrous oxide` is `nitrousOxide`) |
 | `kind` | Usually one of `pk-model`, `pkpd-model`, `pd-study`, `clinical-trial`, `review`, `label`, `methods`, `guideline`, `meac/analgesia`, `other`. The list is open: a card may name another kind, and `/digests/v1/kinds` lists every kind in use |
 | `verification` | How the card's numbers compared with stanpumpR's model: `matches`, `discrepancy`, `partly-verified`, `verified`, or `not-applicable` for a paper no model is built from |
@@ -815,7 +820,7 @@ by itself (see [Errors](#errors)) has none:
 
 With no parameter the search returns every card, 20 at a time. An unknown
 parameter is ignored and named in `warnings`. A parameter given twice, a
-value longer than 200 characters, or a `pmid`, `limit` or `offset` that does
+value longer than 200 characters, a `q` of more than 10 different words, or a `pmid`, `limit` or `offset` that does
 not read as a number in its range is refused (400).
 
 **The search response**: `notice`, `total` (cards matched), `offset`, `limit`,

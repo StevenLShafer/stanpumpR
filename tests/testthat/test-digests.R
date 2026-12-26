@@ -338,3 +338,48 @@ test_that("a comment after a list, a list on the next line and a quoted value on
   expect_equal(card("open_questions:", '  - "[decision] is C# 5 right', '    on page 2?"', "  - plain # note")$openQuestions,
                c("[decision] is C# 5 right on page 2?", "plain"))
 })
+
+# ---- Devin's API audit of 2026-12-26 (build e59fe92), B2 and B3 --------------
+
+test_that("more words than are searched for is refused, not cut (B3)", {
+  index <- digestIndexPrepare(digestIndexBuild(digestFixture()))
+  ten <- paste(letters[1:10], collapse = " ")
+  expect_no_error(digestSearch(ten, index = index))
+  # a word repeated, in any case, is one word
+  expect_no_error(digestSearch(paste(ten, "A j"), index = index))
+  # the eleventh was dropped, so a card without it was returned
+  expect_error(digestSearch(paste(ten, "zzzznonexistentword999"), index = index),
+               "more than 10 different words", class = "stanpumpr_api_error")
+  # nor is a long `q` cut before its words are counted (Devin on PR 1444)
+  long <- paste(c(sprintf("w%02d%s", 1:10, strrep("x", 16)), "zzzznonexistent"), collapse = " ")
+  expect_gt(nchar(long), 200)
+  expect_error(digestSearch(long, index = index), "longer than 200 characters",
+               class = "stanpumpr_api_error")
+})
+
+test_that("a name or a query string that cannot be decoded is a 400 with the notice (B2)", {
+  skip_if_not_installed("plumber")
+  rds <- withr::local_tempfile(fileext = ".rds")
+  digestIndexWrite(digestFixture(), rds)
+  withr::local_envvar(STANPUMPR_DIGEST_INDEX = rds)
+  pr <- apiRouter()
+  for (request in list(c("/digests/v1/search", "?q=foo%00bar"),
+                       c("/digests/v1/search", "?drug=foo%00bar"),
+                       c("/digests/v1/cards/foo%00bar", ""),
+                       c("/digests/v1/cards/foo%ZZbar", ""))) {
+    res <- suppressMessages(pr$call(rookRequest("GET", request[1], query = request[2])))
+    body <- jsonlite::fromJSON(res$body)
+    expect_equal(res$status, 400L, info = paste(request, collapse = ""))
+    expect_equal(body$notice, DIGEST_NOTICE)
+    expect_false(grepl("Internal", body$error))
+  }
+  # a prefix without its slash is answered as its API answers (Devin on PR
+  # 1444 expected otherwise; it did not reproduce, and this holds it)
+  bare <- pr$call(rookRequest("GET", "/digests/v1", query = "?x=%00"))
+  expect_equal(bare$status, 400L)
+  expect_equal(jsonlite::fromJSON(bare$body)$notice, DIGEST_NOTICE)
+  tci <- suppressMessages(pr$call(rookRequest("GET", "/tci/v1", query = "?x=%00")))
+  expect_equal(jsonlite::fromJSON(tci$body, simplifyVector = FALSE)$errors[[1]]$code, "INTERNAL")
+  # a percent sign that is itself encoded is an ordinary word
+  expect_equal(pr$call(rookRequest("GET", "/digests/v1/search", query = "?q=100%25"))$status, 200L)
+})

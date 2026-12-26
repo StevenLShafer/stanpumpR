@@ -682,3 +682,36 @@ test_that("A5: one past each of the gas API's limits is refused before a run is 
     '{"patient":{"weight":70,"height":170,"age":50,"sex":"male"},"duration":20,"doses":[', rows, ']}'))
   expect_error(apiGasSimulate(request), "rows", class = "stanpumpr_api_error")
 })
+
+# ---- Devin's API audit of 2026-12-26 (build e59fe92) -------------------------
+
+test_that("a query string that cannot be decoded is the caller's, on every API (B2)", {
+  skip_if_not_installed("plumber")
+  pr <- apiRouter()
+  for (path in c("/health", "/drugs", "/gas/v1/gases", "/tdm/v1/drugs")) {
+    res <- pr$call(rookRequest("GET", path, query = "?x=a%00b"))
+    expect_equal(res$status, 400L, info = path)
+    expect_match(jsonlite::fromJSON(res$body)$error, "query string", info = path)
+  }
+  # the TCI API's codes are a closed list with none for this: its own shape
+  res <- suppressMessages(pr$call(rookRequest("GET", "/tci/v1/drugs", query = "?x=%00")))
+  expect_equal(res$status, 500L)
+  expect_equal(jsonlite::fromJSON(res$body, simplifyVector = FALSE)$errors[[1]]$code, "INTERNAL")
+  expect_true(apiQueryReadable("?q=100%25&x=a+b"))
+  expect_true(apiQueryReadable(""))
+  expect_false(apiQueryReadable("?q=%00"))
+})
+
+test_that("mannitol's Population beside a level is the model's mannitol on the patient's own gap (B1)", {
+  fit <- function(a, b) apiTdmFit(apiParseRequest(sprintf(paste0(
+    '{"patient":{"weight":70,"height":170,"age":50,"sex":"male"},"timeUnit":"hours","duration":8,',
+    '"doses":[{"Drug":"mannitol","Time":0,"Dose":50,"Units":"g/hr"},{"Drug":"mannitol","Time":1,"Dose":0,"Units":"g/hr"}],',
+    '"levels":[{"Time":3,"Concentration":%s},{"Time":6,"Concentration":%s}]}'), a, b)))
+  low <- fit(25, 18)
+  high <- fit(80, 60)
+  # the baseline is the patient's, so the column moves with the levels ...
+  expect_gt(high$drug$BaselineGap, low$drug$BaselineGap + 10)
+  # ... and less that baseline it is the population model's, whatever they are
+  expect_equal(low$levels$Population - low$drug$BaselineGap,
+               high$levels$Population - high$drug$BaselineGap, tolerance = 1e-9)
+})

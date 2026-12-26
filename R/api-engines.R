@@ -811,6 +811,12 @@ apiRouter <- function(router = NULL, docs = FALSE)
     req$tciApiReceivedAt <- Sys.time()
     invisible(NULL)
   })
+  # A query string plumber cannot decode (`?q=a%00b`: R holds no NUL in a
+  # string) fails in plumber's own filter, before any route or mounted
+  # router, so it is answered here: plumber's default was a 500 in its own
+  # shape, under the digests' prefix without their notice (Devin's API audit,
+  # 2026-12-26, B2)
+  router <- plumber::pr_set_error(router, apiRouterError)
   router <- plumber::pr_mount(router, "/tci/v1", tciApiMounted())
   router <- plumber::pr_mount(router, "/gas/v1", gasApiRouter())
   router <- plumber::pr_mount(router, "/tdm/v1", tdmApiRouter())
@@ -825,6 +831,30 @@ apiRouter <- function(router = NULL, docs = FALSE)
   # wrong method itself (apiEngineNotFound(), tciApiNotFound())
   plumber::options_plumber(maxRequestSize = TCI_API_MAX_BODY_BYTES, methodNotAllowed = FALSE)
   plumber::pr_set_docs(router, docs)
+}
+
+# Whether a request's query string can be decoded, as plumber decodes it
+apiQueryReadable <- function(query)
+{
+  query <- as.character(query)
+  if (length(query) != 1 || is.na(query) || !nzchar(query)) return(TRUE)
+  if (grepl("%00", query, fixed = TRUE)) return(FALSE)
+  !inherits(tryCatch(utils::URLdecode(query), error = function(e) e), "error")
+}
+
+# The outer router's error handler: what fails before a request reaches its
+# own API.  An unreadable query string is the caller's (400); anything else
+# is internal (500).  The TCI API's errors are a closed list with no code for
+# a query string, so under its prefix its own handler answers (500 INTERNAL,
+# in its shape) until its owner decides otherwise.
+apiRouterError <- function(req, res, err)
+{
+  path <- as.character(req$PATH_INFO)
+  if (startsWith(path, "/tci/")) return(tciApiErrorHandler(req, res, err))
+  if (!apiQueryReadable(req$QUERY_STRING))
+    err <- tryCatch(apiError("The query string cannot be read: it holds a character a URL cannot carry (%00)."),
+                    error = function(e) e)
+  if (startsWith(path, "/digests/")) digestApiFail(res, err) else apiEngineFail(res, err)
 }
 
 #' Serve every HTTP API of the package
