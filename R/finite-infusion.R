@@ -29,6 +29,17 @@
 # entered as a rate and a 0.  A finite infusion's 0 row also ends a
 # continuous rate of the same drug that was running beside it, since one
 # rate is in force at a time: the two are not meant to be mixed.
+#
+# A 0 ENDS A DOSE THAT IS BEING GIVEN.  A dose of 0 in a finite-infusion unit
+# is a rate of 0 from its own time, so one placed while a dose is running,
+# typed or written by the plot's Stop button, ends that dose there (only the
+# part given by then is delivered) as well as cancelling the repeats; one
+# placed after the dose has finished cancels the repeats alone.  That is the
+# mechanism's since 2026-12-24 and is what Stop means for a pump that is
+# running; until 2026-12-26 mannitol's help page said the opposite, which
+# Devin's review of PR 1448 caught.  A single dose, not repeated, is not
+# offered Stop (ongoingAdministration() sees no rate and no schedule): a 0
+# typed in its unit while it runs ends it the same way.
 
 # Which units are a finite infusion: "<amount> over <minutes> min", the base
 # form only (the scheduled form ends in its frequency, and is turned into the

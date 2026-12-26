@@ -168,6 +168,41 @@ test_that("mannitol every 6 hours is one row, and a 0 in its unit stops it", {
   expect_equal(kept$Time, c(6, 12, 18, 24) * hour)
 })
 
+test_that("a 0 while a dose is being given ends the dose there, and one after it does not", {
+  # A dose of 0 in a finite-infusion unit is a rate of 0 from its own time, so
+  # placed at 15 minutes it stops the dose half given and cancels the repeats.
+  # The help said the opposite until Devin's review of PR 1448.
+  at <- c(15, 30, 45, 120, 360, 390, 420)
+  midDose <- rows(c("mannitol", 0, 1, "g/kg over 30 min qid"),
+                  c("mannitol", 15, 0, "g/kg over 30 min qid"))
+  halfByHand <- rows(c("mannitol", 0, 2, "g/kg/hr"), c("mannitol", 15, 0, "g/kg/hr"))
+  whole <- rows(c("mannitol", 0, 1, "g/kg over 30 min"))
+  expect_equal(mannitolAt(midDose, at), mannitolAt(halfByHand, at), tolerance = 1e-12)
+  # which is half the mannitol of a whole dose: less at every time after it
+  expect_true(all(mannitolAt(midDose, at[-1]) < mannitolAt(whole, at[-1])))
+  # and the same of one dose that is not repeated, with a 0 typed in its unit
+  expect_equal(mannitolAt(rows(c("mannitol", 0, 1, "g/kg over 30 min"),
+                               c("mannitol", 15, 0, "g/kg over 30 min")), at),
+               mannitolAt(halfByHand, at), tolerance = 1e-12)
+  # a 0 after the dose has ended leaves it whole and cancels only the repeats
+  for (when in c(30, 45, 200)) {
+    after <- rows(c("mannitol", 0, 1, "g/kg over 30 min qid"),
+                  c("mannitol", when, 0, "g/kg over 30 min qid"))
+    expect_equal(mannitolAt(after, at), mannitolAt(whole, at), tolerance = 1e-12, info = when)
+  }
+  # the aminoglycosides' unit is the same mechanism
+  gentamicinAt <- function(DT) {
+    w <- suppressMessages(withOutputTimes(at, simulateDrugsWithCovariates(
+      DT, noEvents, 80, 178, 45, "male", 1440, FALSE)))$gentamicin$wide
+    w$Plasma[match(at, w$Time)]
+  }
+  expect_equal(
+    gentamicinAt(rows(c("gentamicin", 0, 400, "mg over 30 min tid"),
+                      c("gentamicin", 15, 0, "mg over 30 min tid"))),
+    gentamicinAt(rows(c("gentamicin", 0, 800, "mg/hr"), c("gentamicin", 15, 0, "mg/hr"))),
+    tolerance = 1e-12)
+})
+
 test_that("a measured gap is fitted on mannitol entered in the new unit", {
   # the Bayesian update reads the doses through the same expansion: the
   # schedule and the sixteen rows it stands for give one estimate

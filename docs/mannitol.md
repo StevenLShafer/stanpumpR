@@ -374,8 +374,16 @@ Two limits, both the mechanism's:
 - One rate is in force at a time, so the end of a 30-minute dose also ends a
   continuous rate of mannitol running beside it. The two are not meant to be
   mixed.
-- **Stop** in the plot's dose dialog stops a schedule from its next dose; it
-  does not cut short a 30-minute dose already running.
+- A dose of 0 in the dose's unit is a rate of 0 from its own time. Placed
+  while a dose is being given, by hand or by **Stop** in the plot's dose
+  dialog, it ends that dose there (only the part given by then is delivered)
+  and cancels the repeats; placed after the dose has finished, it cancels the
+  repeats alone. Stop says "the dose being given and the repeated doses" when
+  it will do the first. Until Devin's review of pull request 1448 this
+  document and the help page said that Stop does not cut a running dose
+  short, which was never what the code did. A single dose that is not
+  repeated is not offered Stop; a 0 typed in its unit while it runs ends it
+  the same way.
 
 The default unit is still g/hr. Suggest a schedule is still refused for
 mannitol: the unit is for entering what was given, and the teaching scenario

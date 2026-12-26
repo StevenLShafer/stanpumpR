@@ -104,6 +104,35 @@ test_that("an intravenous scheduled dose is stopped on its own route", {
   expect_equal(r$units, unit)
 })
 
+test_that("Stop during a dose given over a fixed time says it ends that dose too", {
+  # The 0 row Stop writes is a rate of 0 from the time clicked, so a dose that
+  # is being given then is cut short (test-finite-infusion.R holds the curve).
+  # The button and the notice read this label (Devin's review of PR 1448).
+  for (unit in c("g/kg over 30 min qid", "mg over 30 min tid")) {
+    drug <- if (grepl("^g", unit)) "mannitol" else "gentamicin"
+    dt <- table(c(drug, "0", "1", unit))
+    interval <- scheduleInterval(unit)
+    both <- paste0("the dose being given and the repeated doses (", unit, ")")
+    repeats <- paste0("the repeated doses (", unit, ")")
+    # inside the first dose, and inside a later one
+    expect_equal(running(dt, drug, 15, maximum = 2880)$label, both, info = unit)
+    expect_equal(running(dt, drug, interval + 29, maximum = 2880)$label, both, info = unit)
+    # once the dose has ended, at a dose's own time, and between doses
+    for (when in c(30, 45, interval, interval + 30, interval - 1))
+      expect_equal(running(dt, drug, when, maximum = 2880)$label, repeats, info = paste(unit, when))
+    # the row written is the schedule's own 0 at the time clicked, either way
+    s <- stopAdministration(dt, drug, 15, 2880, minutes)
+    expect_equal(s$stopped$kind, "schedule")
+    expect_true(any(s$table$Drug == drug & s$table$Time == "15" &
+                      s$table$Dose == "0" & s$table$Units == unit))
+  }
+  # a bolus schedule has no dose being given
+  expect_equal(running(table(c("cefazolin", "0", "2000", "mg bid")), "cefazolin", 15,
+                       maximum = 2880)$label, "the repeated doses (mg bid)")
+  # one dose over 30 minutes, not repeated, is neither a rate nor a schedule
+  expect_equal(nrow(running(table(c("mannitol", "0", "1", "g/kg over 30 min")), "mannitol", 15)), 0)
+})
+
 test_that("an inhaled agent's setting is turned off with a 0", {
   dt <- table(c("sevoflurane", "0", "2", "%"))
   r <- running(dt, "sevoflurane", 30)
