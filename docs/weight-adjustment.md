@@ -162,6 +162,20 @@ values**, and the reference man, and everyone else, are scaled from there.
   term with weight inside it, that term takes no size factor at all; the
   volumes, the intercompartmental clearances and any non-renal clearance are
   anchored (cefazolin, mannitol, metformin, dabigatranHip, etoposide).
+  **Mannitol's renal term has a reference of its own to choose, and since
+  2026-12-26 it is the cohort's** (Shafer, that day, on Claude's
+  recommendation: "Build both"). The rule above keeps the size factors off a
+  renal term, and still does. But mannitol's renal term is stanpumpR's own
+  addition to a source with no renal covariate (Kaneda 2010), so something
+  had to say whose creatinine clearance the published clearance belongs to,
+  and it had been the reference man's, 113 mL/min. Kaneda's own patients, at
+  90 mL/min as stanpumpR computes it on the fat-free-mass weight, then
+  received 81% of the clearance measured in them. The reference is now the
+  creatinine clearance of the cohort the clearance was measured in
+  (`mannitolCohortCrcl()` in `R/drugs_mannitol.R`): one correction, made
+  through the renal term, with no size factor added to it. A source's own
+  creatinine-clearance equation needs nothing of the kind, being centered on
+  its cohort already. With the switch off mannitol's clearance is as it was.
 - **A parameter with its own sex term** (an intercept fitted for men, with a
   factor for women) is anchored at the typical patient of the patient's own
   sex, not at the pooled one (`cohortSexSizeFactors()`; etoposideKroghMadsen's

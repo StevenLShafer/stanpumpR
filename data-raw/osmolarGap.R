@@ -55,7 +55,8 @@ cat(sprintf("  the 19 lowest concentrations (the troughs are among them): mean %
 #    out; the estimate is the maximum a posteriori one on a grid.
 # ---------------------------------------------------------------------------
 set.seed(20261226)
-model <- c(v1 = 2.918, v2 = 9.160, v3 = 12.506, cl1 = 0.07, cl2 = 2.135, cl3 = 0.165)
+# CL1 0.0860 L/min since 2026-12-26 (0.07 until then: data-raw/mannitolClearance.R).
+model <- c(v1 = 2.918, v2 = 9.160, v3 = 12.506, cl1 = 0.0860, cl2 = 2.135, cl3 = 0.165)
 priorMean <- 10; priorSD <- 5          # OSMOLAR_GAP_BASELINE_MEAN, _SD
 sdLog <- function(cv) sqrt(log(1 + cv^2))
 unitResponse <- function(p, duration, s) {
@@ -124,5 +125,5 @@ trough <- function(clearance, every) {
 for (every in c(240, 360, 480)) {
   factor <- stats::uniroot(function(f) trough(f, every) - 4.2, c(0.5, 20))$root
   cat(sprintf("  every %d h: %.1f mmol/L; clearance x%.2f = %.0f mL/min\n",
-              every / 60, trough(1, every), factor, factor * 70))
+              every / 60, trough(1, every), factor, factor * 1000 * model[["cl1"]]))
 }

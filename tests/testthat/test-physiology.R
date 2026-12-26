@@ -1730,8 +1730,9 @@ test_that("the help table gives the rest as its own computed column (2026-12-25)
                    grepl("; NA |", md, fixed = TRUE)))
 
   # The page defines the rest as the share no organ slider changes, and does
-  # not claim it is always outside the liver and kidneys: mannitol's leaves in
-  # the urine later and piperacillin's is biliary
+  # not claim it is always outside the liver and kidneys: piperacillin's is
+  # biliary (and mannitol's, until its renal share became 1 on 2026-12-26,
+  # left in the urine later)
   page <- paste(readLines(system.file("app-help", "models", "physiology.md",
                                       package = "stanpumpR")), collapse = " ")
   expect_match(page, "the share no organ slider changes", fixed = TRUE)

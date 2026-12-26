@@ -1927,9 +1927,10 @@ helpPhysiologyTableMarkdown <- function()
   # twice.  Until this column a reader had to subtract to see it, so
   # remifentanil, whose clearance is wholly in it, read as two zeros.
   # The name is the page's own: "split into a renal share, a hepatic share, and
-  # the rest".  Deliberately NOT "extrahepatic", which is false for mannitol
-  # (its remainder leaves in the urine later) and for piperacillin (biliary
-  # excretion the label does not quantify).
+  # the rest".  Deliberately NOT "extrahepatic", which is false for
+  # piperacillin (biliary excretion the label does not quantify), and was for
+  # mannitol while its row held the label's three-hour urinary recovery, 0.8,
+  # the remainder leaving in the urine later (1 since 2026-12-26).
   # Rounded before formatting because the two shares are binary fractions:
   # alfentanil's 1 - 0.003 - 0.997 is -1.1e-16, which would print as a
   # bewildering "-1.1e-16" rather than 0.  A remainder that is genuinely
