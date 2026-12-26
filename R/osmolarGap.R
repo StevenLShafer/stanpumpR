@@ -167,6 +167,10 @@ OSMOLAR_GAP_PER_MMOL <- 1
 # osmolality, so that an osmolality typed where a gap is asked for (298), or
 # a link made while a level of mannitol WAS its osmolality, is set aside and
 # said, never fitted as a gap of 298.
+# It is a cutoff, not a boundary between the two quantities: another solute
+# can take a true gap past it (a massive ingestion of an alcohol or a glycol;
+# CodeRabbit's review of PR 1438 cites a reported 271).  Such a gap is set
+# aside and said like the rest, which fails safe, and it is not mannitol's.
 OSMOLAR_GAP_MAX <- 200
 
 # The gap panel's series is "<drug> osmolar gap", under the drug's own panel

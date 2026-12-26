@@ -9,7 +9,7 @@ Serum osmolality is what is measured, every few hours, in a patient on osmothera
 
 So the osmolality overstates mannitol when the patient is dry and understates it when mannitol is accumulating, which is when it matters. Until 2026-12-26 stanpumpR read a level of mannitol as its osmolality; a patient clearing mannitol at 40% of the model's rate, with troughs to show it, was fitted as clearing it normally.
 
-A number above 200 typed as a level of mannitol is taken to be an osmolality. It is not used and not drawn, and a note under the table says so.
+A number above 200 typed as a level of mannitol is taken to be an osmolality. It is not used and not drawn, and a note under the table says so. No serum osmolality is that low, and in the published cases of mannitol intoxication no gap was that high (the largest was 180). Another solute can raise a gap past 200, a very large ingestion of an alcohol or a glycol for one; such a reading is set aside in the same way, and it does not measure mannitol.
 
 ## Calculating the gap
 
