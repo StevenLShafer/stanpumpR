@@ -332,7 +332,7 @@ digestSnippet <- function(text, lower, term)
 #'
 #' @param q words to look for; a card must contain every one (case is
 #'   ignored).  Empty for every card the filters keep; more than 10
-#'   different words is an error
+#'   different words, or more than 200 characters, is an error
 #' @param drug a drug's name as the library spells it (`propofol`); only
 #'   cards that list it
 #' @param kind the card's kind (`pk-model`, `clinical-trial`, `label`, ...)
@@ -362,7 +362,13 @@ digestSearch <- function(q = "", drug = "", kind = "", verification = "", pmid =
   if (given(pmid)) keep <- keep & c$pmid == trimws(pmid)
   terms <- character(0)
   if (given(q)) {
-    terms <- unique(strsplit(tolower(trimws(substr(q, 1, DIGEST_SEARCH_MAX_CHARS))), "\\s+")[[1]])
+    # a longer `q` is refused too, never cut: the HTTP entry refuses it
+    # before this, and an R caller's would have lost its last words (Devin's
+    # review of PR 1444)
+    q <- trimws(as.character(q)[1])
+    if (nchar(q) > DIGEST_SEARCH_MAX_CHARS)
+      apiError("`q` is longer than ", DIGEST_SEARCH_MAX_CHARS, " characters.")
+    terms <- unique(strsplit(tolower(q), "\\s+")[[1]])
     terms <- terms[nzchar(terms)]
     # more words than are searched for is refused, not cut: every word is
     # required, so a dropped one returned cards that do not hold it (Devin's

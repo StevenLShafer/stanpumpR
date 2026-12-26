@@ -18,7 +18,7 @@ digestSearch(
 \arguments{
 \item{q}{words to look for; a card must contain every one (case is
 ignored).  Empty for every card the filters keep; more than 10
-different words is an error}
+different words, or more than 200 characters, is an error}
 
 \item{drug}{a drug's name as the library spells it (\code{propofol}); only
 cards that list it}
