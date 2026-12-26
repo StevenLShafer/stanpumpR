@@ -9,7 +9,7 @@ Serum osmolality is what is measured, every few hours, in a patient on osmothera
 
 So the osmolality overstates mannitol when the patient is dry and understates it when mannitol is accumulating, which is when it matters. Until 2026-12-26 stanpumpR read a level of mannitol as its osmolality; a patient clearing mannitol at 40% of the model's rate, with troughs to show it, was fitted as clearing it normally.
 
-A number above 200 typed as a level of mannitol is taken to be an osmolality, is not used, and a note under the table says so.
+A number above 200 typed as a level of mannitol is taken to be an osmolality. It is not used and not drawn, and a note under the table says so.
 
 ## Calculating the gap
 
@@ -44,6 +44,8 @@ The three numbers, 10, 5 and 6, are stanpumpR's reading of those tables and that
 ## What is drawn
 
 As soon as mannitol has a level, a panel named **mannitol osmolar gap** appears under its own. It draws the predicted gap, the patient's own plus the mannitol, and the measured gaps as points. Once a level after a dose has updated the drug, the model's own line is drawn beside the patient's, from the same starting gap, since that is the patient's and not the model's. The hover reads the gap and its two parts. The estimate under the sliders gives the clearance and volume and the patient's own gap.
+
+A gap measured before any mannitol is given, even while its dose in the table is still 0, is already used: it sets the patient's own gap, and the panel is drawn from it.
 
 Mannitol's own panel still plots the serum osmolality mannitol alone would produce above the **Baseline serum osmolality** of the Patient Profile. The levels are never drawn there.
 

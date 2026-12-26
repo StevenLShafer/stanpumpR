@@ -56,6 +56,19 @@ gapMannitol <- function(times, clearance = 1, volume = 1, starts = gapStarts, gk
 }
 gapTroughs <- gapStarts + 355
 
+# The plot as the app draws it, and the measured points it drew
+gapPlot <- function(drugs, obs, ...) {
+  suppressMessages(simulationPlot(drugs, gapNoEvents, getDrugDefaultsGlobal(), getEventDefaults(),
+                                  xBreaks = seq(0, 2880, 480), xLabels = seq(0, 48, 8),
+                                  plasmaLinetype = "solid", effectsiteLinetype = "blank",
+                                  observations = obs, ...))
+}
+gapPointLayer <- function(plot) {
+  layers <- vapply(plot$plotObject$layers, function(l) class(l$geom)[1], "")
+  if (!"GeomPoint" %in% layers) return(NULL)
+  plot$plotObject$layers[[which(layers == "GeomPoint")[1]]]$data
+}
+
 test_that("the constants are the ones the header derives", {
   expect_equal(OSMOLAR_GAP_BASELINE_MEAN, 10)
   expect_equal(OSMOLAR_GAP_BASELINE_SD, 5)
@@ -254,6 +267,41 @@ test_that("gaps from before the first dose alone give the patient's own gap and 
   expect_match(paste(res$problems, collapse = " "), "12.5 mOsm/kg")
 })
 
+test_that("a gap entered before any mannitol is given still gives the patient's own gap", {
+  # the startup menu's row for a drug is a dose of 0 until one is typed, and
+  # a gap from then is exactly the measurement of the patient's own gap; it
+  # was refused with "no dose above 0 yet" and the panel drawn at the prior's
+  # 10 mOsm/kg (Devin's review of PR 1438)
+  DT <- data.frame(Drug = "mannitol", Time = 0, Dose = 0, Units = "g/kg/hr",
+                   stringsAsFactors = FALSE)
+  obs <- data.frame(Drug = "mannitol", Time = 0, Concentration = 16)
+  res <- gapFit(obs, DT = DT)
+  expect_length(res$fits, 0)
+  expect_null(res$drugs$mannitol$bayesian)
+  expect_equal(res$drugs$mannitol$osmolarGapBaseline, 10 + 25 / (36 + 25) * 6)
+  said <- paste(res$problems, collapse = " ")
+  expect_match(said, "this patient's own osmolar gap without mannitol \\(12.5 mOsm/kg\\)")
+  expect_no_match(said, "no dose above 0")
+  # an osmolality typed there is still set aside, and gives no gap
+  res <- gapFit(data.frame(Drug = "mannitol", Time = 0, Concentration = 290), DT = DT)
+  expect_null(res$drugs$mannitol[["osmolarGapBaseline", exact = TRUE]])
+  expect_match(paste(res$problems, collapse = " "), "1 level above 200 mOsm/kg is not used")
+  # and the panel is drawn with the patient's own gap, flat, the level on it
+  drugs <- suppressMessages(processdoseTable(
+    DT, gapNoEvents, gapFit(obs, DT = DT)$drugs, 2880, FALSE))
+  plot <- gapPlot(drugs, obs)
+  gap <- plot$plotResults[plot$plotResults$Drug == "mannitol osmolar gap", ]
+  expect_equal(range(gap$Y), rep(10 + 25 / (36 + 25) * 6, 2))
+  expect_equal(gapPointLayer(plot)$Concentration, 16)
+
+  # every other drug's levels still wait for a dose above 0
+  DT <- data.frame(Drug = "vancomycin", Time = 0, Dose = 0, Units = "mg", stringsAsFactors = FALSE)
+  res <- suppressMessages(bayesianUpdateDrugs(
+    gapPriors(DT), DT, gapNoEvents,
+    data.frame(Drug = "vancomycin", Time = 60, Concentration = 20), rebuild = gapRebuild(DT)))
+  expect_match(paste(res$problems, collapse = " "), "vancomycin has no dose above 0 yet")
+})
+
 test_that("another drug's level before its first dose is still set aside", {
   DT <- data.frame(Drug = "vancomycin", Time = c(60, 120), Dose = c(1000, 0), Units = "mg/hr",
                    stringsAsFactors = FALSE)
@@ -284,18 +332,6 @@ test_that("the patient's own gap stays on the drug when the physiology is applie
   out <- bayesianAtPhysiology(only$drugs, gapPriors(DT), gapRebuild(DT))
   expect_equal(out$mannitol$osmolarGapBaseline, 10 + 25 / (36 + 25) * 6)
 })
-
-gapPlot <- function(drugs, obs, ...) {
-  suppressMessages(simulationPlot(drugs, gapNoEvents, getDrugDefaultsGlobal(), getEventDefaults(),
-                                  xBreaks = seq(0, 2880, 480), xLabels = seq(0, 48, 8),
-                                  plasmaLinetype = "solid", effectsiteLinetype = "blank",
-                                  observations = obs, ...))
-}
-gapPointLayer <- function(plot) {
-  layers <- vapply(plot$plotObject$layers, function(l) class(l$geom)[1], "")
-  if (!"GeomPoint" %in% layers) return(NULL)
-  plot$plotObject$layers[[which(layers == "GeomPoint")[1]]]$data
-}
 
 test_that("the levels are drawn on a gap panel under the drug's own, never on its osmolality", {
   DT <- gapDT()
@@ -373,6 +409,31 @@ test_that("a gap is never drawn against the osmolality, even where its panel can
     expect_equal(levels(plot$plotResults$Wrap), "mannitol\n(mOsm/kg)")
     expect_null(gapPointLayer(plot))
   })
+})
+
+test_that("an osmolality typed as a level is not drawn as a gap either", {
+  # the fit sets a level above OSMOLAR_GAP_MAX aside; drawn as a gap of 310
+  # it stretched the panel's axis over the real gaps (Devin's review of PR
+  # 1438)
+  DT <- gapDT()
+  real <- data.frame(Drug = "mannitol", Time = c(0, gapTroughs[1:3]), Concentration = c(14, 22, 27, 31))
+  typed <- data.frame(Drug = "mannitol", Time = gapTroughs[4], Concentration = 310)
+  obs <- rbind(real, typed)
+  drugs <- suppressMessages(processdoseTable(DT, gapNoEvents, gapFit(obs)$drugs, 2880, FALSE))
+  plot <- gapPlot(drugs, obs)
+  points <- gapPointLayer(plot)
+  expect_equal(points$Concentration, real$Concentration)
+  built <- ggplot2::ggplot_build(plot$plotObject)
+  expect_lt(built$layout$panel_params[[2]]$y.range[2], 200)
+  # the level at the ceiling itself is a gap
+  expect_equal(osmolarGapTooHigh(c(199, 200, 200.1, NA)), c(FALSE, FALSE, TRUE, FALSE))
+
+  # an osmolality alone is no level to draw a panel for
+  expect_equal(osmolarGapObservedDrugs(drugs, typed), character(0))
+  expect_equal(osmolarGapObservedDrugs(drugs, obs), "mannitol")
+  alone <- gapPlot(drugs, typed)
+  expect_equal(levels(alone$plotResults$Wrap), "mannitol\n(mOsm/kg)")
+  expect_null(gapPointLayer(alone))
 })
 
 test_that("outside the United States both panels read mmol/kg and the osmolality panel keeps its floor", {

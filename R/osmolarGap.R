@@ -314,15 +314,30 @@ osmolarGapSeriesDrug <- function(series)
   ifelse(endsWith(series, suffix), substr(series, 1, nchar(series) - nchar(suffix)), NA_character_)
 }
 
+#' Is a level too high to be an osmolar gap?
+#'
+#' Above OSMOLAR_GAP_MAX a number is an osmolality typed in a gap's place.
+#' One definition, for the fit, which sets such a level aside and says so,
+#' and for the plot, which must not draw as a gap what the fit refused: drawn,
+#' a 310 stretched the gap panel's axis over the real gaps (Devin's review of
+#' PR 1438).
+#'
+#' @param level measured levels, mOsm/kg
+#' @returns a logical vector, FALSE for a level not given
+#' @noRd
+osmolarGapTooHigh <- function(level) !is.na(level) & level > OSMOLAR_GAP_MAX
+
 #' The drawn drugs whose measured levels are gaps
 #'
 #' @param drugs the drug list as simulationPlot() has it
 #' @param observations the measured levels (Drug, Time, Concentration)
 #' @returns the names of the osmotic agents among `drugs` that have a level
+#'   that can be a gap: an osmolality typed alone is no reason for a panel
 #' @noRd
 osmolarGapObservedDrugs <- function(drugs, observations)
 {
   if (is.null(observations) || nrow(observations) == 0) return(character(0))
+  observations <- observations[!osmolarGapTooHigh(observations$Concentration), , drop = FALSE]
   osmotic <- purrr::keep(drugs, \(x) is.null(x$companionOf) && isOsmolarGapDrug(x))
   intersect(purrr::map_chr(osmotic, "drug"), unique(as.character(observations$Drug)))
 }

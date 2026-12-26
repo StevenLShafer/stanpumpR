@@ -804,20 +804,25 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
     # Only the drug's own doses and its parents': with the interactions on,
     # another drug's dose counted (the same audit, H8)
     given <- DT$Drug %in% c(drug, parents) & suppressWarnings(as.numeric(DT$Dose)) > 0
-    if (!any(given, na.rm = TRUE)) {
+    # An osmotic agent's level is its osmolar gap (R/osmolarGap.R), and a gap
+    # needs no dose to mean something: before any mannitol it is the
+    # patient's own gap.  So such a drug's levels go on with no dose above 0,
+    # every one of them then "before the first dose", to the branch below
+    # that takes the patient's own gap from them; they were refused here, and
+    # the gap panel drawn at the prior's 10 (Devin's review of PR 1438)
+    gapDrug <- isOsmolarGapDrug(entry)
+    if (!any(given, na.rm = TRUE) && !gapDrug) {
       problems <- c(problems, sprintf(
         "%s has no dose above 0 yet, so its %s cannot be used.",
         drug, ngettext(nrow(rows), "measurement", "measurements")))
       next
     }
-    firstDose <- min(DT$Time[which(given)])
+    firstDose <- if (any(given, na.rm = TRUE)) min(DT$Time[which(given)]) else Inf
     early <- rows$Time <= firstDose
-    # An osmotic agent's level is its osmolar gap (R/osmolarGap.R).  A number
-    # no gap reaches is an osmolality typed in its place, or a link made
-    # while a level of mannitol was its osmolality: set aside and said.
-    gapDrug <- isOsmolarGapDrug(entry)
+    # A number no gap reaches is an osmolality typed in its place, or a link
+    # made while a level of mannitol was its osmolality: set aside and said.
     if (gapDrug) {
-      notGap <- rows$Concentration > OSMOLAR_GAP_MAX
+      notGap <- osmolarGapTooHigh(rows$Concentration)
       if (any(notGap)) {
         problems <- c(problems, sprintf(paste(
           "%s: %d %s above %s mOsm/kg %s not used. A level of %s is its osmolar gap,",

@@ -1316,11 +1316,13 @@ simulationPlot <- function(
   {
     drawn <- as.character(plotTable$Drug)
     # An osmotic agent's levels are osmolar gaps (R/osmolarGap.R): drawn on
-    # its gap panel, and never on its own, whose axis is the serum osmolality
+    # its gap panel, and never on its own, whose axis is the serum osmolality.
+    # A level the fit set aside as an osmolality is not drawn as a gap either
     observations$Drug <- as.character(observations$Drug)
     isGap <- observations$Drug %in% purrr::map_chr(
       purrr::keep(drugs, \(x) isOsmolarGapDrug(x)), "drug")
-    onGapPanel <- isGap & observations$Drug %in% gapPanels
+    onGapPanel <- isGap & observations$Drug %in% gapPanels &
+      !osmolarGapTooHigh(observations$Concentration)
     observations$Drug[onGapPanel] <- osmolarGapName(observations$Drug[onGapPanel])
     observations <- observations[!isGap | onGapPanel, , drop = FALSE]
     points <- observations[observations$Drug %in% drawn &
