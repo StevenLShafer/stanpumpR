@@ -484,7 +484,10 @@ def stranded_cards(stamp, say=print):
     for old, paths in sorted(_read_unpushed().items()):
         if old == stamp:
             continue
-        here = [p for p in paths if git("rev-parse", "HEAD:" + p).stdout.strip()]
+        # cat-file -e, not rev-parse: `git rev-parse HEAD:<missing>` ECHOES the expression to
+        # stdout and exits 128, so a stdout test keeps the very paths it means to drop and then
+        # _commit_on_master() fails the whole push for them (Devin, PR #1459; measured).
+        here = [p for p in paths if git("cat-file", "-e", "HEAD:" + p).returncode == 0]
         gone = [p for p in paths if p not in here]
         if gone:
             say("cards: %d card(s) from run %s are no longer in %s and are left out: %s"
@@ -500,10 +503,13 @@ def push_cards(stamp, paths, stems, sha, say=print):
     """Push `paths` as the run's own branch and open its pull request.  Returns the branch, or None.
 
     `paths` is every card the run committed, across however many commits commit_cards() made."""
+    # The stranded cards are folded in BEFORE the empty test: a run with nothing new to do is
+    # exactly when an earlier run's cards are waiting, and returning early skipped them entirely
+    # (Devin, PR #1459).  The batch of 2026-12-26 committed nothing, so this was not hypothetical.
+    paths = sorted(set(paths) | set(stranded_cards(stamp, say=say)))
     if not paths:
         say("cards: no card committed, nothing to push")
         return None
-    paths = sorted(set(paths) | set(stranded_cards(stamp, say=say)))
     msg = _run_message(stamp, stems, sha)
     body = open(msg, encoding="utf-8").read()
     branch = PUSH_PREFIX + stamp

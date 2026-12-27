@@ -601,11 +601,16 @@ def named_content_check(path, r):
     # journal_n is norm()ed, which strips the spaces, so _informative() on it yields one glued
     # token ("britishjournalofanaesthesia") that can never meet the printed words.  journal_w
     # keeps them; a caller that sets only journal_n behaves as it did (CodeRabbit, PR #1456).
+    # Journal-and-year is the weakest evidence here: the year can be anywhere, a citation
+    # included, and the journal words can come from a running header.  So unlike a DOI or a printed
+    # title it does NOT short-circuit -- the contradiction below is tested first and wins, or a
+    # newer paper from the same journal citing something of the expected year would be confirmed as
+    # the older one (Devin, PR #1459).
     jw = _informative(r.get("journal_w") or r.get("journal_n") or "") - JOURNAL_NOISE
-    if jw and year and year in text and len(jw & _informative(text)) >= min(2, len(jw)):
-        return "journal and year on page 1-2", None
+    journal_year = bool(jw and year and year in text
+                        and len(jw & _informative(text)) >= min(2, len(jw)))
 
-    # Nothing agreed.  Is there proof it is somebody else's paper?
+    # Nothing strong agreed.  Is there proof it is somebody else's paper?
     if year.isdigit():
         printed = [int(m.group(1)) for m in re.finditer(YEAR_RE, NOT_A_YEAR.sub(" ", text))]
         printed = [y for y in printed if y < time.localtime().tm_year]   # not the proxy's download stamp
@@ -615,6 +620,8 @@ def named_content_check(path, r):
                           "and rename it by hand" % (r["pmid"], r["label"],
                                                      re.sub(r"\s+", " ", text.strip())[:90] or "(no title found)",
                                                      max(printed), year))
+    if journal_year:
+        return "journal and year on page 1-2", None
     return None, None
 
 

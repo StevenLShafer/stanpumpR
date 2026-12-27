@@ -32,10 +32,18 @@ IN_HEAD = set()
 
 
 def stub_git(*a):
-    """Only rev-parse is asked for: does HEAD hold this path?"""
+    """git as it really behaves, which is the point of this stub.
+
+    `git rev-parse HEAD:<missing>` does NOT print nothing: it ECHOES the expression to stdout and
+    exits 128 (measured, PR #1459).  A stub that returned "" for a missing path modelled the
+    assumption instead of git, which is why the first version of this suite passed while the code
+    kept every path it meant to drop.  cat-file -e is the existence test: 0 present, 128 missing."""
+    if a[0] == "cat-file" and a[1] == "-e" and a[2].startswith("HEAD:"):
+        return types.SimpleNamespace(stdout="", returncode=0 if a[2][len("HEAD:"):] in IN_HEAD else 128)
     if a[0] == "rev-parse" and a[1].startswith("HEAD:"):
         p = a[1][len("HEAD:"):]
-        return types.SimpleNamespace(stdout=("blob\n" if p in IN_HEAD else ""), returncode=0)
+        return (types.SimpleNamespace(stdout="blob\n", returncode=0) if p in IN_HEAD
+                else types.SimpleNamespace(stdout=a[1] + "\n", returncode=128))
     return types.SimpleNamespace(stdout="", returncode=0)
 
 
@@ -85,6 +93,8 @@ check(read() == {} and stranded("RUN-2", say=say) == [], "an unreadable record r
 src = io.open(os.path.join(HERE, "cards.py"), encoding="utf-8").read()
 push = src[src.index("def push_cards"):]
 check("stranded_cards(" in push, "push_cards() publishes the stranded cards")
+check(push.index("stranded_cards(") < push.index("nothing to push"),
+      "recovery runs BEFORE the empty-batch return, so a run with nothing new still publishes")
 check(push.index("os.remove(UNPUSHED)") > push.index('say("cards: pushed'),
       "the record is cleared only after the push succeeded")
 

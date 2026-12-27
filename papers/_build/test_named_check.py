@@ -186,6 +186,18 @@ if _x:
 checked += 1
 print("  ok  an en-dash page range is not a citation year")
 
+# ...but journal-and-year is WEAK, so it must not mask a contradiction.  A 2017 paper from the
+# expected journal that cites something of 1981 would otherwise be confirmed as the 1981 paper, and
+# the filer would archive the newer work under the older PMID (Devin, PR #1459).
+_c, _x = _with_text("British Journal of Clinical Pharmacology 2017\nSee Blain 1981 for the earlier series",
+                    ref("7332730", surname="Zzzzz", year="1981",
+                        title="A title nowhere on this page",
+                        journal="British journal of clinical pharmacology"))
+if not _x:
+    sys.exit("FAIL: journal and year confirmed a paper the pages contradict (got %r)" % (_c,))
+checked += 1
+print("  ok  journal and year do not mask a later-year contradiction")
+
 if not checked:
     sys.exit("FAIL: none of the cases could be run -- every file was missing, so nothing was checked")
 if skipped:
