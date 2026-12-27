@@ -181,4 +181,20 @@ given[:] = []
 push_cards("RUN-9", [C], ["PMID_3"], "deadbeef", say=say)
 check(given == [[A, C]], "an earlier run's cards are published alongside this run's")
 
+
+
+# The compatibility wrapper must delegate even when nothing was committed, or a caller using it
+# skips recovery entirely -- and it is kept for exactly such a caller (CodeRabbit, PR #1459).
+wrap = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "commit_and_push"]
+if not wrap:
+    sys.exit("FAIL: cards.py no longer defines commit_and_push")
+asked = []
+wns = dict(ns)
+wns["commit_cards"] = lambda *a, **k: []                       # this run wrote nothing
+wns["push_cards"] = lambda stamp, paths, *a, **k: asked.append(list(paths)) or "a-branch"
+exec(compile(ast.Module(wrap, []), "cards.py", "exec"), wns)
+got = wns["commit_and_push"]("RUN-9", ["PMID_1"], "deadbeef", say=say)
+check(asked == [[]] and got == "a-branch",
+      "commit_and_push() delegates to push_cards() even with nothing committed")
+
 print("\n%d check(s) passed" % checked)

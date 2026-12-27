@@ -591,8 +591,8 @@ def commit_and_push(stamp, stems, sha, say=print):
 
     Kept so a caller that commits once at the end still works; digest_run.py now calls
     commit_cards() per batch and push_cards() once."""
-    mine = commit_cards(stamp, stems, sha, say=say)
-    if not mine:
-        say("cards: no card changed, nothing to push")
-        return None
-    return push_cards(stamp, mine, stems, sha, say=say)
+    # No early return on an empty commit: push_cards() decides, because a run with nothing new to
+    # do is exactly when an earlier run's unpushed cards are waiting.  A wrapper that quietly
+    # behaves differently from the pair it wraps is a trap for its next caller, and this one is
+    # kept FOR a future caller (CodeRabbit, PR #1459).  Nothing calls it today.
+    return push_cards(stamp, commit_cards(stamp, stems, sha, say=say), stems, sha, say=say)
