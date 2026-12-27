@@ -28,7 +28,8 @@ pct <- function(x, target) 100 * (x / target - 1)
 
 # A well-formed request, propofol to 3 mcg/mL by default.
 baseRequest <- function(drug = "propofol", now = atMin(0), target = 3, site = "effect",
-                        units = "mcg/mL", rateUnits = "mg/min", maxRate = 1e5,
+                        units = "mcg/mL", rateUnits = "mg/min",
+                        maxRate = unname(TCI_API_MAX_RATE_BY_UNITS[rateUnits]),
                         latency = 0, interval = 10, history = list(), requestId = "ch1-000001")
 {
   list(
@@ -92,7 +93,8 @@ convertedTarget <- function(target = 3, drug = "propofol")
 # record it; recordRepeats = TRUE records every command.
 simulatePump <- function(drug = "propofol", target = 3, site = "effect", interval = 10,
                          latency = 0, actualLatency = latency, rateUnits = "mg/min",
-                         maxRate = 1e5, minRate = NULL, rateResolution = NULL,
+                         maxRate = unname(TCI_API_MAX_RATE_BY_UNITS[rateUnits]),
+                         minRate = NULL, rateResolution = NULL,
                          infusate = NULL, minutes = 10, weight = 70, height = 170, age = 50,
                          accept = function(i, t) TRUE, lateRule = c("fallback", "hold"),
                          follow = c("interval", "nextRequestAt"), recordRepeats = FALSE,
@@ -406,7 +408,7 @@ test_that("limitedBy names each limit that changed the value, and minRate sends 
   expect_equal(r$rate$value, maint$rate$ideal / 2)
   expect_equal(r$rate$limitedBy, I("maxRate"))
   # A resolution: rounded down, never up.
-  req$pump$maxRate <- 1e5
+  req$pump$maxRate <- 1e4
   req$pump$rateResolution <- 1
   r <- api(req)
   expect_equal(r$rate$value, floor(maint$rate$ideal))
@@ -1577,4 +1579,89 @@ test_that("a key with a slash or a tilde is one token of the error's JSON Pointe
   req$pump <- c(req$pump, list("a~/b" = 1, "a~/b" = 2))
   expectApiError(req, 400, "DUPLICATE_KEY", "/pump/a~0~1b")
   expect_equal(tciApiPointerToken(c("plain", "a/b", "a~b", "~/")), c("plain", "a~1b", "a~0b", "~0~1"))
+})
+
+
+# Steven L. Shafer, 2026-12-27, after the second security audit of the API
+# (F5 and F6 of docs/audits/api-security-audit-chatgpt-2026-12-27.md): the
+# bounds "are OK, but pretty extreme. Should we narrow them so they don't look
+# ridiculous?"
+test_that("pump.maxRate has a ceiling for each rate unit", {
+  expect_setequal(names(TCI_API_MAX_RATE_BY_UNITS), TCI_API_RATE_UNITS)
+  # One mass rate, 10 g/min, in every mass unit; per kilogram a hundredth.
+  perMinute <- c("mg/hr" = 1 / 60, "mg/min" = 1, "mcg/hr" = 1e-3 / 60, "mcg/min" = 1e-3)
+  expect_equal(unname(TCI_API_MAX_RATE_BY_UNITS[names(perMinute)] * perMinute), rep(1e4, 4))
+  perKg <- c("mg/kg/hr" = "mg/hr", "mg/kg/min" = "mg/min", "mcg/kg/hr" = "mcg/hr", "mcg/kg/min" = "mcg/min")
+  expect_equal(unname(TCI_API_MAX_RATE_BY_UNITS[names(perKg)]),
+               unname(TCI_API_MAX_RATE_BY_UNITS[perKg]) / 100)
+
+  atCeiling <- function(units, by = 1, infusate = NULL) {
+    r <- baseRequest(rateUnits = units, maxRate = TCI_API_MAX_RATE_BY_UNITS[[units]] * by)
+    r$infusate <- infusate
+    r
+  }
+  syringe <- list(concentration = 10, units = "mg/mL")
+  # The ceiling itself is taken, in a unit whose old ceiling was lower too.
+  expect_true(is.numeric(tciNextRate(atCeiling("mcg/min"))$rate$value))
+  expect_true(is.numeric(tciNextRate(atCeiling("mL/hr", infusate = syringe))$rate$value))
+  for (units in c("mL/hr", "mg/min", "mcg/min", "mg/kg/hr")) {
+    e <- tryCatch(tciNextRate(atCeiling(units, 1.001, if (units == "mL/hr") syringe)),
+                  tci_api_error = function(e) e)
+    expect_s3_class(e, "tci_api_error")
+    expect_equal(c(e$status, e$code, e$pointer), c("422", "INVALID_VALUE", "/pump/maxRate"), info = units)
+    expect_match(e$message, units, fixed = TRUE)
+  }
+  # The 100 litres an hour the single ceiling of 1e5 allowed.
+  expect_error(tciNextRate(atCeiling("mL/hr", 10, syringe)), class = "tci_api_error")
+
+  lim <- tciApiDrugs()$limits
+  expect_equal(lim$maxRateByUnits, as.list(TCI_API_MAX_RATE_BY_UNITS))
+  expect_equal(lim$maxRate, max(TCI_API_MAX_RATE_BY_UNITS))
+  expect_equal(lim$minResolutionShare, TCI_API_MIN_RESOLUTION_SHARE)
+})
+
+test_that("pump.rateResolution is at least a billionth of maxRate", {
+  req <- baseRequest(rateUnits = "mg/min", maxRate = 1000)
+  req$pump$rateResolution <- 1e-6                       # exactly the floor
+  expect_true(is.numeric(tciNextRate(req)$rate$value))
+  for (res in c(1e-320, 1e-12, 0.99e-6)) {              # 1e-320 was a 500 INTERNAL
+    req$pump$rateResolution <- res
+    e <- tryCatch(tciNextRate(req), tci_api_error = function(e) e)
+    expect_s3_class(e, "tci_api_error")
+    expect_equal(c(e$status, e$code, e$pointer), c("422", "INVALID_VALUE", "/pump/rateResolution"),
+                 info = format(res))
+  }
+  # A pump of 1200 mL/hr that steps by 0.001: plausible, and taken.
+  req <- baseRequest(rateUnits = "mL/hr", maxRate = 1200)
+  req$infusate <- list(concentration = 10, units = "mg/mL")
+  req$pump$rateResolution <- 0.001
+  expect_true(is.numeric(tciNextRate(req)$rate$value))
+})
+
+
+# Devin's review of the pull request: the floor compared two separately
+# parsed decimals in binary, and the history's numbers had no 2^53 ceiling.
+test_that("the resolution's floor is inclusive for decimals parsed apart", {
+  expect_true(0.0000049 < 4.9 * 1e-6)                   # the binary fact behind it
+  # The floor written as a decimal, read as a JSON number, for several ceilings.
+  for (m in c("4.9", "1200", "0.3", "7.7", "36.3", "999.9")) {
+    req <- baseRequest(rateUnits = "mg/min", maxRate = as.numeric(m))
+    req$pump$rateResolution <- jsonlite::fromJSON(paste0(m, "e-9"))
+    expect_true(is.numeric(tciNextRate(req)$rate$value), info = m)
+    req$pump$rateResolution <- 0.98 * req$pump$rateResolution
+    expect_error(tciNextRate(req), class = "tci_api_error")
+  }
+})
+
+test_that("a history rate, delivered amount or bolus at 2^53 is refused", {
+  events <- list(
+    rate = list(time = atMin(0), rate = 2^53, units = "mg/min"),
+    delivered = list(from = atMin(0), to = atMin(1), delivered = 2^53, units = "mg"),
+    bolus = list(time = atMin(0), bolus = 2^53, units = "mg"))
+  for (k in names(events)) {
+    req <- baseRequest(now = atMin(2), history = list(events[[k]]))
+    e <- tryCatch(tciNextRate(req), tci_api_error = function(e) e)
+    expect_s3_class(e, "tci_api_error")
+    expect_equal(c(e$status, e$code, e$pointer), c("422", "INVALID_VALUE", paste0("/history/0/", k)), info = k)
+  }
 })

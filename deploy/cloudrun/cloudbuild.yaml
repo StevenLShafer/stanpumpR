@@ -15,6 +15,11 @@ substitutions:
   _SERVICE: stanpumpr-api
   _REPOSITORY: stanpumpr
   _MAX_INSTANCES: '4'
+  # The account the service runs as: one with no roles, so that code inside
+  # the container holds nothing in the project (docs/api-hosting.md, 4a).
+  # Made by deploy/cloudrun/use-runtime-account.sh; the account that builds
+  # must be allowed to act as it, which that script grants.
+  _RUNTIME_ACCOUNT: stanpumpr-api-run
 
 steps:
   - name: gcr.io/cloud-builders/docker
@@ -39,6 +44,7 @@ steps:
         gcloud run deploy "$_SERVICE" \
           --image "$(cat /workspace/image)" \
           --region "$_REGION" \
+          --service-account "$_RUNTIME_ACCOUNT@$PROJECT_ID.iam.gserviceaccount.com" \
           --allow-unauthenticated \
           --concurrency 1 \
           --max-instances "$_MAX_INSTANCES" \
