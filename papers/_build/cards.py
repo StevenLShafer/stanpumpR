@@ -468,8 +468,14 @@ def _remember_unpushed(stamp, paths):
     rec = _read_unpushed()
     rec[stamp] = sorted(set(rec.get(stamp, [])) | set(paths))
     try:
+        # Written to a temporary file and moved into place.  open(..., "w") truncates first, so a
+        # write that stopped halfway left an unreadable record and LOST every earlier batch -- in a
+        # file whose whole purpose is to survive a run that dies (CodeRabbit, PR #1459).
         os.makedirs(os.path.dirname(UNPUSHED), exist_ok=True)
-        json.dump(rec, open(UNPUSHED, "w", encoding="utf-8"), indent=1)
+        tmp = UNPUSHED + ".new"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(rec, fh, indent=1)
+        os.replace(tmp, UNPUSHED)
     except OSError:
         pass                           # the run must not fail because the note could not be written
 
@@ -482,8 +488,10 @@ def stranded_cards(stamp, say=print):
     card in it.  Cards were renamed and retired on 2026-12-26, so this is not hypothetical."""
     out = []
     for old, paths in sorted(_read_unpushed().items()):
-        if old == stamp:
-            continue
+        # The current stamp is NOT skipped.  The stamp has minute resolution, so a run that restarts
+        # within the same minute shares it, and skipping the entry dropped the dead predecessor's
+        # cards while publishing only this run's.  push_cards() unions these with its own paths, so
+        # an uninterrupted run sees no duplicate either way (CodeRabbit, PR #1459).
         # cat-file -e, not rev-parse: `git rev-parse HEAD:<missing>` ECHOES the expression to
         # stdout and exits 128, so a stdout test keeps the very paths it means to drop and then
         # _commit_on_master() fails the whole push for them (Devin, PR #1459; measured).

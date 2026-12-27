@@ -19,7 +19,7 @@ import tempfile
 import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NAMES = {"_read_unpushed", "_remember_unpushed", "stranded_cards"}
+NAMES = {"_read_unpushed", "_remember_unpushed", "stranded_cards", "push_cards"}
 
 tree = ast.parse(io.open(os.path.join(HERE, "cards.py"), encoding="utf-8").read())
 keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in NAMES]
@@ -74,28 +74,70 @@ remember("RUN-1", [A, B])
 IN_HEAD.update({A, B})
 check(sorted(stranded("RUN-2", say=say)) == [A, B], "an earlier run's committed cards are published")
 
-# The run's own cards are already in `paths`; returning them again would double them.
+# The stamp has minute resolution, so a run that restarts within the same minute shares it with the
+# run that died.  Its entry must NOT be skipped: push_cards() unions these with its own paths, so an
+# uninterrupted run sees no duplicate, while skipping lost the predecessor's cards (CodeRabbit, #1459).
 remember("RUN-2", [C])
 IN_HEAD.add(C)
-check(sorted(stranded("RUN-2", say=say)) == [A, B], "the run's own stamp is not returned to it")
+check(sorted(stranded("RUN-2", say=say)) == [A, B, C],
+      "a run sharing a stamp with a dead predecessor still recovers its cards")
 
 # A card renamed or retired since is DROPPED: _commit_on_master() returns None for a path HEAD does
 # not hold, which would fail the push for every card in it.  Cards were renamed on 2026-12-26.
 IN_HEAD.discard(B)
 said[:] = []
-check(stranded("RUN-2", say=say) == [A], "a card no longer in HEAD is dropped, not carried")
+check(sorted(stranded("RUN-2", say=say)) == [A, C], "a card no longer in HEAD is dropped, not carried")
 check(any("left out" in s for s in said), "and dropping it is said out loud")
 
 io.open(ns["UNPUSHED"], "w", encoding="utf-8").write("{ not json")
 check(read() == {} and stranded("RUN-2", say=say) == [], "an unreadable record reads as nothing owed")
 
-# push_cards() has to ASK for them, and clear the record only once the push itself succeeded.
-src = io.open(os.path.join(HERE, "cards.py"), encoding="utf-8").read()
-push = src[src.index("def push_cards"):]
-check("stranded_cards(" in push, "push_cards() publishes the stranded cards")
-check(push.index("stranded_cards(") < push.index("nothing to push"),
-      "recovery runs BEFORE the empty-batch return, so a run with nothing new still publishes")
-check(push.index("os.remove(UNPUSHED)") > push.index('say("cards: pushed'),
-      "the record is cleared only after the push succeeded")
+# A write that fails must leave the PREVIOUS record intact: open(..., "w") truncates first, so a
+# stopped write lost every earlier batch in the one file meant to survive a run that dies.
+io.open(ns["UNPUSHED"], "w", encoding="utf-8").write(json.dumps({"RUN-1": [A]}))
+class _Boom:
+    @staticmethod
+    def dump(*a, **k):
+        raise OSError("disk full")
+    load = staticmethod(json.load)
+_real_json = ns["json"]
+ns["json"] = _Boom
+try:
+    remember("RUN-9", [C])
+finally:
+    ns["json"] = _real_json
+check(read() == {"RUN-1": [A]}, "a failed write leaves the previous record intact")
+
+# push_cards() is CALLED, not read: a source-text assertion passes even when the behaviour is wrong
+# (CodeRabbit, PR #1459).  Everything it reaches outside the recovery is stubbed, and the paths it
+# hands the branch builder are captured.
+given = []
+ns["_commit_on_master"] = lambda paths, msg: (given.append(sorted(paths)) or "cafe1234")
+ns["_run_message"] = lambda stamp, stems, sha: os.path.join(tmp, "msg.txt")
+io.open(os.path.join(tmp, "msg.txt"), "w", encoding="utf-8").write("a message\n")
+ns["PUSH_PREFIX"] = "claude/digests-"
+ns["HERE"] = tmp
+os.makedirs(os.path.join(tmp, "digest_runs"), exist_ok=True)
+ns["TREE"] = tmp
+ns["CARDS"] = tmp
+ns["subprocess"] = types.SimpleNamespace(
+    run=lambda *a, **k: types.SimpleNamespace(returncode=0, stdout="https://pr", stderr=""),
+    TimeoutExpired=Exception)
+push_cards = ns["push_cards"]
+
+# an interrupted run left A; this run commits nothing at all
+io.open(ns["UNPUSHED"], "w", encoding="utf-8").write(json.dumps({"RUN-1": [A]}))
+IN_HEAD.clear(); IN_HEAD.add(A)
+given[:] = []
+push_cards("RUN-9", [], ["PMID_1"], "deadbeef", say=say)
+check(given == [[A]], "a run that commits nothing still publishes an earlier run's cards")
+check(not os.path.exists(ns["UNPUSHED"]), "and the record is cleared once the push succeeded")
+
+# and with cards of its own, both go in one branch
+io.open(ns["UNPUSHED"], "w", encoding="utf-8").write(json.dumps({"RUN-1": [A]}))
+IN_HEAD.add(C)
+given[:] = []
+push_cards("RUN-9", [C], ["PMID_3"], "deadbeef", say=say)
+check(given == [[A, C]], "an earlier run's cards are published alongside this run's")
 
 print("\n%d check(s) passed" % checked)
