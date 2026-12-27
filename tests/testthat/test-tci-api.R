@@ -1647,3 +1647,28 @@ test_that("a number at or past 2^53 is refused, not read as the nearest double",
   expect_error(tciApiNumber(2^53 - 1, "/x"), NA)
   expect_error(tciApiNumber(-2^53, "/x"), class = "tci_api_error")
 })
+
+
+# Devin's review of the pull request: the floor compared two separately
+# parsed decimals in binary, and the history's numbers had no 2^53 ceiling.
+test_that("the resolution's floor is inclusive for decimals parsed apart", {
+  expect_true(0.0000049 < 4.9 * 1e-6)                   # the binary fact
+  req <- baseRequest(rateUnits = "mg/min", maxRate = 4.9)
+  req$pump$rateResolution <- 0.0000049
+  expect_true(is.numeric(tciNextRate(req)$rate$value))
+  req$pump$rateResolution <- 0.0000048
+  expect_error(tciNextRate(req), class = "tci_api_error")
+})
+
+test_that("a history rate, delivered amount or bolus at 2^53 is refused", {
+  events <- list(
+    rate = list(time = atMin(0), rate = 2^53, units = "mg/min"),
+    delivered = list(from = atMin(0), to = atMin(1), delivered = 2^53, units = "mg"),
+    bolus = list(time = atMin(0), bolus = 2^53, units = "mg"))
+  for (k in names(events)) {
+    req <- baseRequest(now = atMin(2), history = list(events[[k]]))
+    e <- tryCatch(tciNextRate(req), tci_api_error = function(e) e)
+    expect_s3_class(e, "tci_api_error")
+    expect_equal(c(e$status, e$code, e$pointer), c("422", "INVALID_VALUE", paste0("/history/0/", k)), info = k)
+  }
+})

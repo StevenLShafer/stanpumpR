@@ -790,6 +790,13 @@ tciApiValidateHistory <- function(history, now, w)
   if (length(bad))
     tciApiStop(422L, "INVALID_VALUE", sprintf("%s must be finite", ptr(bad[1], kind[bad[1]])),
                ptr(bad[1], kind[bad[1]]))
+  # The same ceiling tciApiNumber() keeps for every other number of a request.
+  bad <- which(!is.na(val) & abs(val) >= TCI_API_MAX_EXACT)
+  if (length(bad))
+    tciApiStop(422L, "INVALID_VALUE",
+               sprintf("%s is 2^53 or beyond, where a JSON number is no longer read exactly",
+                       ptr(bad[1], kind[bad[1]])),
+               ptr(bad[1], kind[bad[1]]))
   for (k in names(unitsFor)) {
     bad <- which(kind == k & !(unit %in% unitsFor[[k]]))
     if (length(bad)) tciApiUnits(unit[bad[1]], ptr(bad[1], "units"), unitsFor[[k]])
@@ -1278,7 +1285,10 @@ tciApiValidate <- function(request, drug, w)
   rateResolution <- tciApiNumber(pump$rateResolution, "/pump/rateResolution", required = FALSE,
                                  min = 0, openMin = TRUE, max = maxRate / 10,
                                  maxName = "maxRate / 10")
-  if (!is.null(rateResolution) && rateResolution < maxRate * TCI_API_MIN_RESOLUTION_SHARE)
+  # The floor is inclusive, and the two numbers are parsed apart: 4.9e-6 is
+  # less than 4.9 * 1e-6 in binary, so the comparison allows for rounding.
+  if (!is.null(rateResolution) &&
+      rateResolution < maxRate * TCI_API_MIN_RESOLUTION_SHARE * (1 - 1e-9))
     tciApiStop(422L, "INVALID_VALUE",
                sprintf("/pump/rateResolution must be at least a millionth of maxRate (%g)",
                        maxRate * TCI_API_MIN_RESOLUTION_SHARE), "/pump/rateResolution")

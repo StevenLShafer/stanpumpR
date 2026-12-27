@@ -40,6 +40,19 @@ then open **Cloud Shell** (the `>_` button; it has `gcloud`, `git` and
     gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
     gcloud artifacts repositories create stanpumpr --repository-format=docker --location=us-central1
 
+The deploy runs the service as an account of its own with no roles
+(`_RUNTIME_ACCOUNT` in `cloudbuild.yaml`, section 4a), which has to exist
+before the first build, and the account that builds has to be allowed to
+deploy as it. In a new project that is the default compute account:
+
+    gcloud iam service-accounts create stanpumpr-api-run --display-name "stanpumpR API runtime (no roles)"
+    N=$(gcloud projects describe YOUR_PROJECT_ID --format='value(projectNumber)')
+    gcloud iam service-accounts add-iam-policy-binding stanpumpr-api-run@YOUR_PROJECT_ID.iam.gserviceaccount.com --member "serviceAccount:$N-compute@developer.gserviceaccount.com" --role roles/iam.serviceAccountUser
+
+(Not needed in the project in service, where
+`deploy/cloudrun/use-runtime-account.sh` did both on 2026-12-27. These three
+lines were not run; they are that script's own two commands.)
+
 `us-central1` is assumed throughout (`_REGION` in `cloudbuild.yaml`).
 Custom domain mappings exist only in some regions; check that the region is
 on the list in *Map custom domains* before choosing another.
