@@ -475,11 +475,28 @@ tdmScheduleRoundClosest <- function(doses, step, maxDose, objective, quadratic =
     # cost prunes; a segment the bound hardly sees (one long before the
     # window, whose effect there is the slow exponential alone, as its
     # neighbors' is) is held by its cap instead
-    decomposition <- qr(quadratic$M * step, tol = 0)
+    # The bound has a row for each reading, and there may be fewer readings
+    # than segments: a trough, or an interval's area, is read once for each
+    # dose, and with a level drawn at every dose there is a segment for each
+    # too.  Its triangle then had no row for the last segments, and the
+    # search stopped on R's own "missing value where TRUE/FALSE needed"
+    # (vancomycin given twice a day to an area over 24 hours, with the
+    # dialog's own defaults: five readings, six segments; found 2026-12-27
+    # while the HTTP endpoint was built, R/api-engines.R).  Rows of zeros add
+    # nothing to the squares and give every segment a row; a segment the
+    # readings do not see is then held by its cap, as one whose column is
+    # proportional to a neighbor's already was.
+    boundM <- quadratic$M * step
+    boundY <- quadratic$y
+    if (nrow(boundM) < K) {
+      boundY <- c(boundY, numeric(K - nrow(boundM)))
+      boundM <- rbind(boundM, matrix(0, K - nrow(boundM), K))
+    }
+    decomposition <- qr(boundM, tol = 0)
     R <- qr.R(decomposition)
     order <- decomposition$pivot
-    yHat <- qr.qty(decomposition, quadratic$y)[seq_len(K)]
-    floorValue <- max(sum(quadratic$y^2) - sum(yHat^2), 0)
+    yHat <- qr.qty(decomposition, boundY)[seq_len(K)]
+    floorValue <- max(sum(boundY^2) - sum(yHat^2), 0)
     # `cap`, the most each segment's dose can be in a schedule closer than the
     # best so far, in steps: the largest dose, and `quadratic$limit(bestValue)`
     # where given (in doses), which holds for every schedule closer than that
@@ -1302,7 +1319,15 @@ tdmScheduleLevelsDefault <- function(units, halfLife)
 #   (tdmScheduleTargetDefault()), step, maxDose, lastLevel,
 #   halfLife, course (does the drug's plan end in a stop?), aucFrom (where a
 #   course's area under the curve starts, minutes)
-tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaximum)
+# @param given what the caller has already chosen of `units`, `start` and
+#   `levels` (the time between levels, minutes), each in place of its default,
+#   so that the defaults that follow from it (the reach-by and hold-to times,
+#   the maintenance, the dose step) follow from what was chosen.  The dialogs
+#   give none: their user sees every entry and changes it there.  The HTTP
+#   API gives what its request names (apiTdmSchedule(), R/api-engines.R),
+#   whose caller sees no form.
+tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaximum,
+                                given = list())
 {
   rows <- if (is.null(DT)) NULL else DT[as.character(DT$Drug) == drug, , drop = FALSE]
   time <- if (is.null(rows)) numeric(0) else suppressWarnings(as.numeric(rows$Time))
@@ -1317,6 +1342,7 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
     default <- entry$drugDefaults$Default.Units
     if (isTRUE(default %in% offered)) default else if (length(offered)) offered[1] else NA_character_
   }
+  if (!is.null(given[["units", exact = TRUE]])) units <- given[["units", exact = TRUE]]
 
   # From the last level, at the next dose of a schedule running then; with no
   # level, from the drug's latest row (0 for a drug not yet given).  A dose
@@ -1343,10 +1369,12 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
             !isRateUnit(as.character(rows$Units)))
     if (doseThen) start <- MINS_PER_HOUR * (floor(lastLevel / MINS_PER_HOUR + 1e-9) + 1)
   }
+  if (!is.null(given[["start", exact = TRUE]])) start <- given[["start", exact = TRUE]]
 
   # The time between levels, by the unit's route
   halfLife <- tdmScheduleHalfLife(entry)
   every <- tdmScheduleLevelsDefault(units, halfLife)
+  if (!is.null(given[["levels", exact = TRUE]])) every <- given[["levels", exact = TRUE]]
   reachBy <- start + 3 * every
   holdTo <- min(max(plotMaximum, reachBy + 4 * every), BAYES_MAX_TIME)
   # Near the year's end the hold-to time is held to it: the reach-by time is

@@ -690,6 +690,7 @@ fail.
 |---|---|---|
 | `POST` | `/tdm/v1/fit` | The patient's own clearance and volume of one drug, from measured concentrations |
 | `POST` | `/tdm/v1/attainment` | [The probability of target attainment](#the-probability-of-target-attainment): the share of patients like this one above a target at each time, and when that share falls below 95% |
+| `POST` | `/tdm/v1/schedule` | [Suggest a schedule](#suggest-a-schedule): the fit, then a dose schedule that holds a target for the patient the levels found |
 | `GET` | `/tdm/v1/drugs` | The drugs, their dose units and concentration units; `TDMEngineR` marks those TDMEngineR's page offers, and `Attainment` those `/tdm/v1/attainment` can compute |
 | `GET` | `/tdm/v1/health` | Liveness, with the build |
 
@@ -948,6 +949,167 @@ The probability is a statement about patients like this one under a
 published model. It is advisory, like everything stanpumpR computes; it is
 not a dosing instruction, and how it applies to a patient is a matter of
 clinical judgement.
+
+### Suggest a schedule
+
+`POST /tdm/v1/schedule` is TDMEngineR's *Suggest a schedule* in one request:
+the fit of `/tdm/v1/fit`, and then a dose schedule from a start time on that
+holds a target, for the patient the measured levels found (with no level
+used, the model's typical patient). It is the same fit and the same schedule
+engine as the page and as stanpumpR's dialog (`tdmSchedule()` in R).
+
+The request is the fit's, with one more object, `schedule`, which may be
+left out altogether:
+
+```json
+{
+  "patient": {"weight": 70, "height": 170, "age": 60, "sex": "male"},
+  "timeUnit": "days",
+  "duration": 182,
+  "doses": [
+    {"Drug": "amiodarone", "Time": 0, "Dose": 1200, "Units": "mg/day PO"},
+    {"Drug": "amiodarone", "Time": 14, "Dose": 800, "Units": "mg/day PO"},
+    {"Drug": "amiodarone", "Time": 28, "Dose": 600, "Units": "mg/day PO"},
+    {"Drug": "amiodarone", "Time": 56, "Dose": 400, "Units": "mg/day PO"}
+  ],
+  "levels": [{"Time": 28, "Concentration": 2.8}],
+  "schedule": {"step": 100, "changeMiss": 2, "nextLevel": true}
+}
+```
+
+**What the schedule is, and is not.** Every response says these in
+`caveats`:
+
+1. **It is for the most likely patient.** The fit gives the single most
+   probable clearance and volume, and the schedule is computed for that
+   patient with no uncertainty. The next level is what corrects it.
+2. **Doses are rounded to a step**, not to the strengths the product is
+   supplied in.
+3. **It is advisory**: a suggested schedule for a clinician to judge, not a
+   prescription. stanpumpR does not control drug delivery and has not been
+   reviewed or cleared by any regulatory agency.
+
+**The rules behind the schedule are provisional.** How the schedule is
+chosen (what a change of dose costs, how the doses are rounded, where the
+next level is placed) is the first version of stanpumpR's own rules and
+will be revised; rounding to a step will become rounding to the strengths a
+product comes in. What this version fixes is the shape of the request and
+the response and what each field means. The same request may return a
+better schedule after such a revision, as it returns a different curve
+after a model is corrected. `meta.build` says which code answered.
+
+The request:
+
+- `patient`, `doses`, `levels`, `duration`, `timeUnit` and `variability`
+  are the fit's, with the same limits. There is no `output`: the response
+  carries the schedule's own series.
+- **The drug** must be one whose concentration is in proportion to its dose
+  and that has a rate unit or a repeated-dose unit to be scheduled in.
+  Refused (400, with the reason): a drug with saturable elimination or
+  dose-dependent absorption, a drug plotted as an INR or a clotting time
+  (warfarin, `heparinCPB`), an osmotic agent (mannitol), and a drug that
+  induces its own clearance (carbamazepine, 422). Warfarin and phenytoin
+  can be fitted by `/tdm/v1/fit` and not yet scheduled.
+- **The doses at or after `schedule.start` are the plan the schedule
+  replaces**; those before it are kept. The schedule may not start before
+  the last level, nor change a dose given at the last level's time.
+- `schedule`: every field is optional, and one left out takes the default
+  the page's dialog would show for this drug, these doses and these levels.
+  The defaults follow what the request does give: with a `start`, `units`
+  or `levelEvery` of its own, the reach-by and hold-to times, the
+  maintenance and the dose step are worked out from it. A field `schedule`
+  does not take is **refused** (400), not ignored, because it would change
+  what is prescribed without saying so. Times are in `timeUnit`.
+
+| Field | Meaning | Default |
+|---|---|---|
+| `start` | When the schedule starts | The last level (the next dose after it, for a repeated dose); with no level, the latest dose |
+| `units` | The dose unit the schedule is written in: one of the drug's rate units or repeated-dose units (`mg/day PO`, `mg/hr`, `mg PO bid`) | The unit of the drug's latest dose it can be scheduled in |
+| `levelEvery` | The time between levels. The dose changes only where a level is drawn. A repeated dose takes the nearest whole number of its doses | 12 hours for an intravenous unit, a week for an oral one, and never less than a repeated dose's interval |
+| `maintenance` | When the last dose of the schedule, the maintenance, starts | About midway between the reach-by and hold-to times, and no more than 15 levels after the start |
+| `reachBy` | When the target should be reached | Three levels after the start |
+| `holdTo` | The time the target is held to | `duration`, or four levels after `reachBy` if later |
+| `course` | `true` for a course that ends: the drug is stopped at `holdTo` and no steady state is judged | `true` where the doses already end in a stop |
+| `step` | The step doses are rounded to, in the dose unit; `0` for no rounding | 2.5 in the place below the first digit of the dose in force in that unit (25 for 400 mg/day); **no rounding where no dose has been given in that unit**, so give one |
+| `maxDose` | The largest dose allowed | None |
+| `changeMiss` | Fewer changes or closer to the target: the steady miss, in per cent of the target, that a change of dose must be worth. From 1 (closer) to 20 (fewer changes) | 5 |
+| `nextLevel` | `true` to be told when to take the next level | `false` |
+| `target` | An object, below | The drug's therapeutic range, where one is drawn |
+
+- `schedule.target`:
+  - `metric` is what the target is read as: `"concentration"` (at every
+    time), `"trough"` (before each dose), `"after"` (a stated time after
+    each dose, `after`, in `timeUnit`), `"average"` (over each dosing
+    interval), `"auc24"` (a maintenance regimen's area under the curve over
+    24 hours at steady state) or `"auc"` (the area under the curve of a
+    course, which needs `course` true; `from` is the time the course's area
+    starts).
+  - `value` is the target, and `lower` and `upper` the band it should stay
+    in, in the drug's plotted units (times hours for the two areas). A drug
+    with no therapeutic range drawn has no default and needs `value`.
+
+The response:
+
+```json
+{
+  "estimate": {"updated": true, "clearance": 0.808, "volume": 0.782, "levelsUsed": 1},
+  "schedule": {"start": 40320, "units": "mg/day PO", "levelEvery": 10080, "maintenance": 171360,
+               "reachBy": 70560, "holdTo": 262080, "course": false, "step": 100, "maxDose": null,
+               "changeMiss": 2,
+               "target": {"metric": "concentration", "value": 1.5, "lower": 1, "upper": 2.5, "units": "mcg/mL"}},
+  "rows": [
+    {"Drug": "amiodarone", "Time": 40320, "Dose": 0, "Units": "mg/day PO"},
+    {"Drug": "amiodarone", "Time": 60480, "Dose": 300, "Units": "mg/day PO"}
+  ],
+  "doses": [
+    {"Drug": "amiodarone", "Time": 0, "Dose": 1200, "Units": "mg/day PO"},
+    {"Drug": "amiodarone", "Time": 20160, "Dose": 800, "Units": "mg/day PO"},
+    {"Drug": "amiodarone", "Time": 40320, "Dose": 0, "Units": "mg/day PO"},
+    {"Drug": "amiodarone", "Time": 60480, "Dose": 300, "Units": "mg/day PO"}
+  ],
+  "summary": {"inBand": 1, "highest": 1.75, "steady": 1.59, "steadyTime": 525600,
+              "halfLife": 78267, "courseEnds": null, "replaced": 2},
+  "nextLevel": {"time": 48960, "value": 1.07, "rule": "beforeChange", "change": 50400, "dose": 0},
+  "notes": ["The maintenance is judged at 1 year, still short of its steady state."],
+  "caveats": ["For the most likely patient: ...", "Doses are rounded to a step ...", "Advisory: ..."],
+  "warnings": []
+}
+```
+
+- Times are minutes, whatever `timeUnit` was.
+- `estimate` is the fit's: which patient the schedule is for.
+  `estimate.updated` false means no level was used and the schedule is the
+  typical patient's.
+- `schedule` is every entry as it was used, the defaults filled in.
+- `rows` are the dose rows the schedule writes: a stop of anything running
+  at the start that it replaces, then each dose where it changes (equal
+  neighbors joined), and for a course its stop. `doses` is the request's
+  dose table with the schedule in it, ready to send to `/simulate` or back
+  to `/tdm/v1/fit` with the next level. `summary.replaced` is how many of
+  the request's rows the schedule took the place of.
+- `segments` has one row per time the dose could change: `Dose`, as
+  rounded, and `Unrounded`, the dose before rounding.
+- `summary.inBand` is the share (0 to 1) of the target's readings between
+  `reachBy` and `holdTo` that lie in the band; `highest` is its highest
+  reading from the start on; `steady` is the maintenance's reading at
+  `steadyTime`, five half-lives after it starts (or at one year where that
+  is sooner, which `notes` then says), or `null` for a course;
+  `halfLife` is the terminal half-life in minutes.
+- `metric` (`Time`, `Value`) is the target's reading as simulated, to
+  `holdTo`. `timeseries` (`Time`, `Concentration`) is the concentration the
+  schedule predicts, from time 0; `?format=csv` returns it alone.
+- `nextLevel` is `null` unless asked for. Its `time` is when to draw the
+  level and `value` what the schedule predicts it will read; `rule` is
+  `"beforeChange"` (the last reading in time to change the dose at
+  `change`), `"steady"` or `"holdTo"`.
+- `notes` are the engine's remarks on this schedule, for example that the
+  rounding is the closest found in the time allowed rather than proven the
+  closest.
+
+What the engine itself refuses is a 422 whose message gives its reason:
+for example a start before the last level, a maintenance before the start,
+or more than 16 times at which the dose may change. The fit and the search each
+have a time limit; a typical request takes two to five seconds.
 
 ---
 

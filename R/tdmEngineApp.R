@@ -317,12 +317,12 @@ tdmEngineScheduleEligibility <- function(fit, drug) {
 # The schedule form's default entries, seeded from the fit's drug, the doses
 # and the levels (tdmScheduleDefaults(), the same the stanpumpR dialog uses).
 tdmEngineScheduleDefaults <- function(fit, drug, DT, observations, maximum,
-                                      drugDefaults = getDrugDefaultsGlobal()) {
+                                      drugDefaults = getDrugDefaultsGlobal(), given = list()) {
   entry <- fit$drugs[[drug]]
   levels <- if (is.null(observations)) numeric(0)
             else suppressWarnings(as.numeric(observations$Time[as.character(observations$Drug) == drug]))
   levels <- levels[is.finite(levels)]
-  tdmScheduleDefaults(drug, entry, DT, levels, drugDefaults, maximum)
+  tdmScheduleDefaults(drug, entry, DT, levels, drugDefaults, maximum, given = given)
 }
 
 # The schedule form, a tagList for the modal, mirroring the stanpumpR dialog's

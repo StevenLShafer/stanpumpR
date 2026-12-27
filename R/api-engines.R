@@ -23,6 +23,9 @@
 #   * apiTdmAttainment(): POST /tdm/v1/attainment, the probability of target
 #     attainment, through targetAttainment(), the calculation of the app's
 #     panel: a priori, with no measured level (added 2026-12-27);
+#   * apiTdmSchedule(): POST /tdm/v1/schedule, the fit and then a dose
+#     schedule that holds a target, through tdmSchedule(), the engine of
+#     TDMEngineR's Suggest a schedule (added 2026-12-27);
 #   * apiRouter() / run_apis(): the Simulation API at /, the TCI API at
 #     /tci/v1, and these two, in ONE plumber router, which the repository's
 #     root plumber.R hands a host that publishes from git.
@@ -474,6 +477,37 @@ apiTdmDoses <- function(request, unit, maximum, what)
   DT
 }
 
+# The measured concentrations of a TDM request, in order of time, minutes
+apiTdmLevels <- function(request, drug, unit)
+{
+  levels <- apiTable(apiField(request, "levels"), "`levels`", TDM_API_LEVEL_FIELDS)
+  if (nrow(levels) > MAX_DOSE_ROWS) apiError("`levels` has more than ", MAX_DOSE_ROWS, " rows.")
+  if (nrow(levels) == 0)
+    return(data.frame(Drug = character(0), Time = numeric(0), Concentration = numeric(0)))
+  if (is.logical(levels$Concentration) && any(!is.na(levels$Concentration)))
+    apiError("`levels` row ", which(!is.na(levels$Concentration))[1],
+             ": the concentration must be a number above 0, not true or false.")
+  conc <- suppressWarnings(as.numeric(levels$Concentration))
+  bad <- which(!is.finite(conc) | conc <= 0)
+  if (length(bad))
+    apiError("`levels` row ", bad[1], ": the concentration must be a number above 0.")
+  levels <- data.frame(Drug = drug, Time = apiTimes(levels$Time, unit, "`levels`"),
+                       Concentration = conc, stringsAsFactors = FALSE)
+  levels[order(levels$Time), , drop = FALSE]
+}
+
+# The three variabilities of the Bayesian update, CV per cent
+apiTdmVariability <- function(variability)
+{
+  cv <- function(name, default) {
+    v <- apiField(variability, name)
+    if (is.null(v)) default else apiNumber(v, paste0("variability.", name), 1, 200)
+  }
+  list(clearance = cv("clearance", BAYES_PK_VARIABILITY_DEFAULT),
+       volume = cv("volume", BAYES_VOLUME_VARIABILITY_DEFAULT),
+       residual = cv("residual", BAYES_RESIDUAL_VARIABILITY_DEFAULT))
+}
+
 #' The Bayesian update of one drug for an API request
 #'
 #' The work behind `POST /tdm/v1/fit`: the patient's own clearance and volume
@@ -509,31 +543,12 @@ apiTdmFit <- function(request)
   DT <- apiTdmDoses(request, unit, maximum, "a fit")
   drug <- unique(DT$Drug)
 
-  levels <- apiTable(apiField(request, "levels"), "`levels`", TDM_API_LEVEL_FIELDS)
-  if (nrow(levels) > MAX_DOSE_ROWS) apiError("`levels` has more than ", MAX_DOSE_ROWS, " rows.")
-  if (nrow(levels) > 0) {
-    if (is.logical(levels$Concentration) && any(!is.na(levels$Concentration)))
-      apiError("`levels` row ", which(!is.na(levels$Concentration))[1],
-               ": the concentration must be a number above 0, not true or false.")
-    conc <- suppressWarnings(as.numeric(levels$Concentration))
-    bad <- which(!is.finite(conc) | conc <= 0)
-    if (length(bad))
-      apiError("`levels` row ", bad[1], ": the concentration must be a number above 0.")
-    levels <- data.frame(Drug = drug, Time = apiTimes(levels$Time, unit, "`levels`"),
-                         Concentration = conc, stringsAsFactors = FALSE)
-    levels <- levels[order(levels$Time), , drop = FALSE]
-  } else {
-    levels <- data.frame(Drug = character(0), Time = numeric(0), Concentration = numeric(0))
-  }
-
+  levels <- apiTdmLevels(request, drug, unit)
   variability <- apiObject(apiField(request, "variability"), "variability")
-  cv <- function(name, default, min, max) {
-    v <- apiField(variability, name)
-    if (is.null(v)) default else apiNumber(v, paste0("variability.", name), min, max)
-  }
-  pkCV <- cv("clearance", BAYES_PK_VARIABILITY_DEFAULT, 1, 200)
-  volumeCV <- cv("volume", BAYES_VOLUME_VARIABILITY_DEFAULT, 1, 200)
-  residualCV <- cv("residual", BAYES_RESIDUAL_VARIABILITY_DEFAULT, 1, 200)
+  cv <- apiTdmVariability(variability)
+  pkCV <- cv$clearance
+  volumeCV <- cv$volume
+  residualCV <- cv$residual
   times <- apiOutputTimes(output, unit, maximum, native = FALSE)
 
   warnings <- as.character(c(
@@ -956,6 +971,270 @@ apiTdmAttainment <- function(request)
     warnings = unique(warnings))
 }
 
+# ---- Suggest a schedule ---------------------------------------------------
+#
+# POST /tdm/v1/schedule (Steven L. Shafer, 2026-12-27: "Build schedule
+# endpoint"): what TDMEngineR's Suggest a schedule does, in one request.  The
+# fit of /tdm/v1/fit (tdmEngineFit()), then tdmSchedule() for the patient the
+# levels found, with what the page's dialog passes it: the antiseizure
+# interactions on, no change of dose at or before the last level.  Each entry
+# of the dialog is a field of `schedule`, and one left out takes the dialog's
+# own default (tdmScheduleDefaults()), worked out from the fields that were
+# given, a caller having no form to see the defaults in.
+#
+# THE RULES ARE PHASE 1's, AND THE GUIDE SAYS SO.  docs/tdm-dose-schedule.md
+# marks the schedule's decisions provisional, and its rounding is to a step
+# where it will be to the strengths a product is supplied in.  A path under
+# /tdm/v1 may only add, so what is fixed here is the request's and the
+# response's shape and what each field means, not the schedule a request
+# returns: a better rule may return a different schedule for the same request,
+# as a corrected model returns a different curve.
+TDM_API_SCHEDULE_REQUEST_FIELDS <- c("drug", "patient", "doses", "levels", "duration", "timeUnit",
+                                     "variability", "schedule")
+TDM_API_SCHEDULE_FIELDS <- c("start", "units", "levelEvery", "maintenance", "target", "reachBy",
+                             "holdTo", "course", "step", "maxDose", "changeMiss", "nextLevel")
+TDM_API_TARGET_FIELDS <- c("metric", "value", "lower", "upper", "after", "from")
+# What a target is read as: the API's names, and tdmSchedule()'s
+# (TDM_SCHEDULE_METRICS, where the concentration at every time is "curve")
+TDM_API_METRICS <- c(concentration = "curve", trough = "trough", after = "after",
+                     average = "average", auc24 = "auc24", auc = "auc")
+# Fewer changes or closer to the target: the steady miss, per cent of the
+# target, that a change of dose must be worth.  The dialog's range
+# (TDM_SCHEDULE_CHANGE_MISSES), and no 0, at which a schedule changes dose by
+# turns for a fraction of a per cent.
+TDM_API_CHANGE_MISS <- c(1, 20)
+# Seconds kept back from the service's time limit for what follows the search
+TDM_API_SCHEDULE_MARGIN <- 5
+
+# What a caller acting on the schedule needs to know, said in every response
+apiScheduleCaveats <- function() c(
+  paste("For the most likely patient: the schedule is computed for the single most probable",
+        "clearance and volume the measured levels give (with no level used, the model's typical",
+        "patient) and carries no uncertainty. The next level is what corrects it."),
+  paste("Doses are rounded to a step (`schedule.step`), not to the strengths the product is",
+        "supplied in."),
+  paste("Advisory: a suggested schedule for a clinician to judge, not a prescription. stanpumpR",
+        "does not control drug delivery and has not been reviewed or cleared by any regulatory",
+        "agency."))
+
+# A field of an object the service does not read is refused where it would
+# change what is prescribed (a `roundTo` for `step` would be ignored and the
+# schedule rounded to the default), as a dose-row field is
+apiRefuseUnknownFields <- function(x, known, where)
+{
+  unknown <- apiUnknownFields(x, known, where)
+  if (!is.null(unknown))
+    apiError(sub(" ignored: ", " refused: ", unknown, fixed = TRUE), " It takes: ",
+             paste0("`", known, "`", collapse = ", "), ".")
+  invisible(NULL)
+}
+
+#' Suggest a dose schedule for an API request
+#'
+#' The work behind `POST /tdm/v1/schedule`: the Bayesian update of
+#' [apiTdmFit()], then a dose schedule from a start time on that holds a
+#' target, for the patient the measured levels found.  It is the fit and the
+#' schedule engine of TDMEngineR's page and of stanpumpR's Suggest a schedule
+#' dialog, with the dialog's defaults for every entry the request leaves out.
+#'
+#' @param request the request as a list (a parsed JSON object): `patient`,
+#'   `doses` (of one drug), `levels`, `duration`, `timeUnit` and `variability`
+#'   as [apiTdmFit()] takes them, and optionally `schedule`, an object of
+#'   `start`, `units`, `levelEvery`, `maintenance`, `reachBy`, `holdTo` (times
+#'   in `timeUnit`), `target` (`metric`, `value`, `lower`, `upper`, `after`,
+#'   `from`), `course`, `step`, `maxDose`, `changeMiss` and `nextLevel`.
+#' @returns a list: `meta`, `patient`, `drug`, `estimate` (the fit's),
+#'   `schedule` (every entry as used), `rows` (the dose rows the schedule
+#'   writes), `doses` (the request's doses with the schedule in them),
+#'   `segments`, `summary`, `metric`, `timeseries` (the concentration the
+#'   schedule predicts), `nextLevel`, `notes`, `caveats` and `warnings`.
+#' @export
+apiTdmSchedule <- function(request)
+{
+  if (!is.list(request) || is.data.frame(request))
+    apiError("The request must be a JSON object with `patient`, `doses` and `duration`.")
+  apiRequestShape(attr(request, "sent"), objects = c("patient", "variability", "schedule"),
+                  tables = c("doses", "levels"))
+  began <- proc.time()[["elapsed"]]
+  span <- apiTdmDuration(request)
+  unit <- span$unit
+  maximum <- span$maximum
+  rawPatient <- apiField(request, "patient")
+  patient <- apiPatient(rawPatient)
+  DT <- apiTdmDoses(request, unit, maximum, "a schedule")
+  drug <- unique(DT$Drug)
+  levels <- apiTdmLevels(request, drug, unit)
+  variability <- apiObject(apiField(request, "variability"), "variability")
+  cv <- apiTdmVariability(variability)
+
+  given <- apiObject(apiField(request, "schedule"), "schedule")
+  apiRefuseUnknownFields(given, TDM_API_SCHEDULE_FIELDS, "`schedule`")
+  target <- apiObject(apiField(given, "target"), "schedule.target")
+  apiRefuseUnknownFields(target, TDM_API_TARGET_FIELDS, "`schedule.target`")
+  # a time, or a length of time, in the request's unit; NULL where not given
+  minutes <- function(x, name, what) {
+    v <- apiField(x, name)
+    if (is.null(v)) NULL else minutesInUnit(apiNumber(v, what, 0, BAYES_MAX_TIME / TIME_UNITS[[unit]]), unit)
+  }
+  number <- function(x, name, what, max = MAX_DOSE_VALUE) {
+    v <- apiField(x, name)
+    if (is.null(v)) NULL else apiNumber(v, what, 0, max)
+  }
+  flag <- function(name, default) {
+    v <- apiField(given, name)
+    if (is.null(v)) default else apiFlag(v, paste0("schedule.", name))
+  }
+  units <- apiField(given, "units")
+  if (!is.null(units)) units <- trimws(as.character(apiScalar(units, "schedule.units")))
+  start <- minutes(given, "start", "schedule.start")
+  every <- minutes(given, "levelEvery", "schedule.levelEvery")
+  if (!is.null(every) && every <= 0) apiError("`schedule.levelEvery` must be above 0.")
+  metric <- apiField(target, "metric")
+  if (!is.null(metric))
+    metric <- apiChoice(metric, "schedule.target.metric", names(TDM_API_METRICS))
+  miss <- apiField(given, "changeMiss")
+  miss <- if (is.null(miss)) 100 * sqrt(TDM_SCHEDULE_CHANGE_COST)
+          else apiNumber(miss, "schedule.changeMiss", TDM_API_CHANGE_MISS[1], TDM_API_CHANGE_MISS[2])
+
+  warnings <- as.character(c(
+    apiUnknownFields(request, TDM_API_SCHEDULE_REQUEST_FIELDS, "the request"),
+    apiUnknownFields(rawPatient, API_PATIENT_FIELDS, "`patient`"),
+    apiUnknownFields(variability, TDM_API_VARIABILITY_FIELDS, "`variability`"),
+    apiUnknownFields(apiTableFields(apiField(request, "levels")), TDM_API_LEVEL_FIELDS, "`levels`"),
+    if (any(DT$Time > maximum))
+      paste0("Doses after the end of the simulation are ignored (", drug, ").")))
+  collect <- function(w) {
+    warnings <<- c(warnings, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  }
+  failed <- function(what) function(e) {
+    if (inherits(e, "stanpumpr_api_error") || isTimeLimitError(e)) stop(e)
+    apiError(what, conditionMessage(e), status = 422L)
+  }
+
+  # The patient the levels found, as /tdm/v1/fit finds it
+  fit <- withCallingHandlers(
+    tryCatch(tdmEngineFit(drug, apiTdmPatient(patient), DT, ET = NULL, observations = levels,
+                          pkVariability = cv$clearance, volumeVariability = cv$volume,
+                          residualVariability = cv$residual, maximum = maximum),
+             error = failed("The fit failed: ")),
+    warning = collect)
+  warnings <- c(warnings, as.character(unlist(fit$problems)))
+  why <- tdmEngineScheduleEligibility(fit, drug)
+  if (!is.null(why)) apiError("A schedule cannot be suggested for ", drug, ". ", why)
+  entry <- fit$drugs[[drug]]
+  concentrationUnits <- apiConcentrationUnits(entry$Concentration.Units)
+  offered <- tdmScheduleEntryUnits(entry)
+  if (!is.null(units) && !units %in% offered)
+    apiError("`schedule.units` must be a unit ", drug, " is infused or repeated in: ",
+             paste(offered, collapse = ", "), "; got '", units, "'.")
+
+  # The dialog's defaults, from what the request gave
+  seed <- tdmEngineScheduleDefaults(
+    fit, drug, DT, levels, maximum,
+    given = Filter(Negate(is.null), list(units = units, start = start, levels = every)))
+  or <- function(value, default) if (is.null(value)) default else value
+  units <- or(units, seed$units)
+  start <- or(start, seed$start)
+  every <- or(every, seed$levels)
+  course <- flag("course", isTRUE(seed$course))
+  metricCode <- if (is.null(metric)) seed$target$metric else TDM_API_METRICS[[metric]]
+  if (metricCode == "auc" && !course)
+    apiError("`schedule.target.metric` \"auc\" is the area under the curve of a course: set ",
+             "`schedule.course` to true, so that the drug stops at `schedule.holdTo`. For a ",
+             "maintenance regimen's area over 24 hours the metric is \"auc24\".")
+  value <- or(number(target, "value", "schedule.target.value"), seed$target$value)
+  if (length(value) != 1 || !is.finite(value) || value <= 0)
+    apiError("`schedule.target.value` is required and must be above 0: ", drug,
+             " has no therapeutic range drawn to take a target from.")
+  plan <- list(
+    start = start, units = units, levelEvery = every,
+    maintenance = or(minutes(given, "maintenance", "schedule.maintenance"), seed$maintenance),
+    reachBy = or(minutes(given, "reachBy", "schedule.reachBy"), seed$reachBy),
+    holdTo = or(minutes(given, "holdTo", "schedule.holdTo"), seed$holdTo),
+    course = course,
+    step = or(number(given, "step", "schedule.step"), seed$step),
+    maxDose = or(number(given, "maxDose", "schedule.maxDose"), NA_real_),
+    changeMiss = miss,
+    target = list(
+      metric = names(TDM_API_METRICS)[match(metricCode, TDM_API_METRICS)],
+      value = value,
+      lower = or(number(target, "lower", "schedule.target.lower"), seed$target$lower),
+      upper = or(number(target, "upper", "schedule.target.upper"), seed$target$upper),
+      after = or(minutes(target, "after", "schedule.target.after"), seed$target$after),
+      from = or(minutes(target, "from", "schedule.target.from"), seed$aucFrom)))
+  if (isTRUE(plan$maxDose <= 0)) apiError("`schedule.maxDose` must be above 0.")
+  wantNext <- flag("nextLevel", FALSE)
+
+  # The search, in what the service's time limit leaves after the fit
+  limit <- apiMaxSeconds()
+  left <- if (is.na(limit)) TDM_SCHEDULE_MAX_SECONDS
+          else min(TDM_SCHEDULE_MAX_SECONDS,
+                   limit - (proc.time()[["elapsed"]] - began) - TDM_API_SCHEDULE_MARGIN)
+  if (left < 1)
+    apiError("The fit took too long to leave time for the schedule. Ask for less: fewer levels ",
+             "or a shorter duration.", status = 422L)
+  result <- withCallingHandlers(
+    tryCatch(
+      tdmSchedule(drug, fit$drugs, DT, data.frame(Time = numeric(0), Event = character(0)),
+                  start = plan$start, units = plan$units, change = plan$levelEvery,
+                  maintenance = plan$maintenance,
+                  target = list(metric = metricCode, value = plan$target$value,
+                                lower = plan$target$lower, upper = plan$target$upper,
+                                after = plan$target$after, from = plan$target$from),
+                  reachBy = plan$reachBy, holdTo = plan$holdTo, step = plan$step,
+                  maxDose = plan$maxDose,
+                  notBefore = if (nrow(levels)) max(levels$Time) else NA_real_,
+                  antiseizureInteractions = TRUE, timeLimit = left, course = plan$course,
+                  changeCost = (plan$changeMiss / 100)^2),
+      tdmScheduleRefused = function(e)
+        apiError("The schedule was refused: ", conditionMessage(e), status = 422L),
+      error = failed("Suggest a schedule failed: ")),
+    warning = collect)
+  # the time between levels as used: a repeated unit's is a whole number of doses
+  plan$levelEvery <- result$every
+  # only the fields the metric reads
+  if (metricCode != "after") plan$target$after <- NULL
+  if (metricCode != "auc") plan$target$from <- NULL
+  plan$target$units <- if (metricCode %in% c("auc", "auc24")) paste(concentrationUnits, "x h")
+                       else concentrationUnits
+
+  nextLevel <- if (wantNext)
+    tdmScheduleNextLevel(result, plan$units, plan$start, metricCode, TIME_UNITS[[unit]])
+  # The request's doses with the schedule in them: the drug's rows at or
+  # after the start are the plan it replaces (tdmScheduleReplaced())
+  kept <- DT[DT$Time < plan$start - 1e-6, c("Drug", "Time", "Dose", "Units"), drop = FALSE]
+  doses <- rbind(kept, result$rows)
+  rownames(doses) <- NULL
+
+  b <- entry$bayesian
+  updated <- !is.null(b) && !is.null(b$clearance) && !is.null(b$volume)
+  list(
+    meta = apiMeta(TDM_API_VERSION, duration = maximum,
+                   variability = cv, reference = "https://stanpumpr.io"),
+    patient = patient[c("weight", "height", "age", "sex")],
+    drug = list(Drug = drug, ConcentrationUnits = concentrationUnits),
+    estimate = if (updated)
+      list(updated = TRUE, clearance = b$clearance, volume = b$volume, levelsUsed = b$n)
+    else list(updated = FALSE, clearance = 1, volume = 1, levelsUsed = 0L),
+    schedule = plan,
+    rows = result$rows,
+    doses = doses,
+    segments = data.frame(Time = result$segments$Time, Dose = result$segments$Dose,
+                          Unrounded = result$segments$Continuous),
+    summary = list(inBand = result$inBand, highest = result$highest, steady = result$steady,
+                   steadyTime = result$steadyTime, halfLife = result$halfLife,
+                   courseEnds = result$course, replaced = result$removed),
+    metric = result$metric,
+    timeseries = result$curve,
+    nextLevel = if (!is.null(nextLevel))
+      list(time = nextLevel$time, value = nextLevel$value, rule = nextLevel$rule,
+           change = nextLevel$change, dose = nextLevel$dose),
+    notes = I(as.character(result$notes)),
+    caveats = I(apiScheduleCaveats()),
+    warnings = unique(warnings))
+}
+
 # ---- HTTP ----------------------------------------------------------------
 
 apiEngineJson <- function(x)
@@ -1171,7 +1450,8 @@ tdmApiRouter <- function()
         catalog$Units <- lapply(strsplit(catalog$Units, ",", fixed = TRUE), I)
         catalog
       }),
-    posts = list("/fit" = apiTdmFit, "/attainment" = apiTdmAttainment))
+    posts = list("/fit" = apiTdmFit, "/attainment" = apiTdmAttainment,
+                 "/schedule" = apiTdmSchedule))
 }
 
 # The largest response the host can deliver, in bytes, or NA for no limit.
