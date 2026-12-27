@@ -21,6 +21,7 @@ Exits non-zero on the first failure, and prints what it checked, so a run that c
 cannot pass for one that checked everything.
 """
 import ast
+import json
 import os
 import sys
 import tempfile
@@ -149,6 +150,14 @@ check("a recopied paper is NOT stale on the run that detects it", state_of(recop
 # in pdf_hashes.json can carry this, which is what content_mtime is for.
 check("...nor on every later run, with the replacement's file time", state_of(recopied_known), "done")
 check("...and content_mtime is what persists it", "content_mtime" in recopied_known, True)
+
+# A later run is a NEW process that loads pdf_hashes.json from disk, so the check above -- which reuses
+# the record in memory -- does not reach the part that has to survive.  digest_prep.py writes and reads
+# the whole record (json.dump(hashes) / json.load), so nothing filters the key out, but that is the
+# claim this PR makes and it should be held rather than reasoned about (CodeRabbit on PR #1466).
+reloaded = json.loads(json.dumps({"PMID_1": recopied_known}))["PMID_1"]
+check("a recopy survives the round trip through pdf_hashes.json", state_of(reloaded), "done")
+check("...with the date intact", reloaded.get("content_mtime"), WAS)
 
 check("a genuinely changed paper IS stale", state_of(changed_known), "stale")
 check("a paper whose card predates a real change stays stale",
