@@ -79,12 +79,13 @@ tdmScheduleNonlinear <- function(drug, entry, concentrationUnits = NULL)
   # drug: asked to hold mannitol's band, phase 1 wrote a continuous 29 g/hr,
   # about 700 g a day (2026-12-25), several times the doses of the published
   # cases of mannitol-induced renal failure.  Its monitored quantity is its
-  # osmolar gap (R/osmolarGap.R), and it is given as separate doses, which
-  # its units cannot yet write.
+  # osmolar gap (R/osmolarGap.R), which has no validated target.  (Until
+  # 2026-12-27 the message also said that its units could not write separate
+  # doses; they can since 2026-12-26, and the refusal does not rest on that.)
   if (isTRUE(units %in% "mOsm") || isOsmolarGapDrug(entry))
     return(paste0("A schedule for ", drug, " is not yet offered: its plot is the serum ",
-                  "osmolality, most of which is not ", drug, ", and it is given as separate ",
-                  "doses, which a schedule cannot write yet."))
+                  "osmolality, most of which is not ", drug, ", and its measured level, ",
+                  "the osmolar gap, has no validated target."))
   if (drugOnSaturableEngine(drug) || !is.null(entry$michaelisMenten))
     return(paste0("A schedule for ", drug, " is not yet offered: its elimination saturates, ",
                   "so its concentration is not in proportion to its dose."))

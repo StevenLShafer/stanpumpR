@@ -21,6 +21,7 @@ gap = measured osmolality − (2 × sodium + glucose/18 + BUN/2.8)
 - **Clear the first row** of the measurements (the gap of 17 at time 0). The fit loses its direct measurement of the patient's own gap and has to find it from the troughs alone. The estimates move a little: the clearance to 0.40 times the model's and the patient's own gap to 15.
 - Change a level to an osmolality, say **310**. It is not used, and a note under the table says a level of mannitol is its osmolar gap.
 - Move **Within-patient variability** from 23% to 10%. Each gap now counts for more, and the estimated clearance falls further, to 0.36 times the model's.
+- **Load the other patient**: [Mannitol: the osmolality rises and the gap does not](scenario:mannitol-osmolality-not-mannitol). The doses are the same and his trough gaps stay between 10 and 15, which the fit reads as a clearance about the model's own.
 - Enter a **Serum creatinine** of 2.0 mg/dL in the Patient Profile. The model's own line rises toward the points (its 48-hour trough from 23 to 36), and the fitted clearance moves to 0.77 times the model's: much of what the gaps showed is now in the model. The updated line moves much less (41 to 44).
 
 ## Background
@@ -30,3 +31,7 @@ gap = measured osmolality − (2 × sodium + glucose/18 + BUN/2.8)
 - The method, the numbers behind it (García-Morales 2004, Gondim 2005, Dorman 1990) and the solutes other than mannitol that raise the gap are on [Mannitol: monitoring by the osmolar gap](help:models/osmolar-gap). No threshold is drawn, because none has been validated.
 - [Suggest a schedule](help:models/tdm-schedule) is not offered for mannitol.
 - This is a research and teaching model, and so is its update: a predicted gap is **not** a dose recommendation. Mannitol is titrated to the intracranial pressure, which is measured.
+
+## The mannitol scenarios
+
+<!-- generated: mannitol-scenarios -->

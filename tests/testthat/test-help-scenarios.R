@@ -292,7 +292,14 @@ test_that("a scenario names every patient field, with creatinine blank by defaul
     expect_true(is.logical(s$patient$pregnant) && length(s$patient$pregnant) == 1, info = s$id)
     expect_true(is.logical(s$patient$pulmonaryHypertension) &&
                   length(s$patient$pulmonaryHypertension) == 1, info = s$id)
-    expect_equal(s$patient$osmolality, OSMOLALITY_DEFAULT, info = s$id)
+    # The baseline osmolality is the default unless the scenario gives an
+    # osmotic agent, whose plot starts from it (the mannitol scenarios of
+    # 2026-12-27 enter a normal 290, or the first measured value); then it
+    # must be a valid number in range, as creatinine is above
+    osmotic <- any(isOsmolarGapLibraryDrug(s$doses$Drug))
+    expect_true(isTRUE(all.equal(s$patient$osmolality, OSMOLALITY_DEFAULT)) ||
+                  (osmotic && is_valid_number(s$patient$osmolality, MIN_OSMOLALITY, MAX_OSMOLALITY)),
+                info = s$id)
   }
   s <- helpScenario("x-y", "T", HELP_SCENARIO_GROUPS[1], "S",
                     doses = helpDoses(c("propofol", 0, 100, "mg")),
