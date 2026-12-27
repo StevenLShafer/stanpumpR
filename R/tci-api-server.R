@@ -205,6 +205,14 @@ tciApiRequestBody <- function(req)
   bytes <- req$bodyRaw
   if (is.null(bytes) || length(bytes) == 0L)
     tciApiStop(400L, "INVALID_JSON", "the request body is empty", "")
+  # An escaped NUL ends a string where the parser meets it, so
+  # "mg/min\u0000mcg/min" was read as mg/min and "male\u0000female" as male,
+  # and a rate was returned with 200 for a token that is not in the closed
+  # list (ChatGPT's second security audit, 2026-12-27, F3).  No field takes a
+  # NUL; the body is refused as it arrived, before any parsed value is read.
+  if (apiEscapedNul(tryCatch(rawToChar(bytes[bytes != as.raw(0)]), error = function(e) "")))
+    tciApiStop(400L, "INVALID_JSON",
+               "the request body contains an escaped NUL character (\\u0000), which no field takes", "")
   body <- req$body
   if (is.list(body) && length(body) == 0L && is.null(names(body))) {
     txt <- tryCatch(rawToChar(bytes), error = function(e) NA_character_)

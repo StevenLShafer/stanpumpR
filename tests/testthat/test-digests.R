@@ -383,3 +383,20 @@ test_that("a name or a query string that cannot be decoded is a 400 with the not
   # a percent sign that is itself encoded is an ordinary word
   expect_equal(pr$call(rookRequest("GET", "/digests/v1/search", query = "?q=100%25"))$status, 200L)
 })
+
+# ---- ChatGPT's second security audit, 2026-12-27 (build e5e23ac), F7 ---------
+
+test_that("a query that is not UTF-8 is a 400 with the notice, not a 500", {
+  skip_if_not_installed("plumber")
+  rds <- withr::local_tempfile(fileext = ".rds")
+  digestIndexWrite(digestFixture(), rds)
+  withr::local_envvar(STANPUMPR_DIGEST_INDEX = rds)
+  pr <- apiRouter()
+  for (query in c("?q=%FF", "?drug=%FF", "?q=propofol%C3")) {
+    res <- suppressMessages(pr$call(rookRequest("GET", "/digests/v1/search", query = query)))
+    body <- jsonlite::fromJSON(res$body)
+    expect_equal(res$status, 400L, info = query)
+    expect_equal(body$notice, DIGEST_NOTICE)
+    expect_false(grepl("Internal", body$error))
+  }
+})

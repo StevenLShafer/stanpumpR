@@ -53,6 +53,14 @@ GAS_API_MAX_MINUTES <- 720         # GasEngineR's own 12 hours
 GAS_API_MAX_RUNS <- 500L
 GAS_API_MAX_STEPS <- 15000
 GAS_API_MAX_TIMES <- 2000L
+# Runs x times read, the rows of the answer.  Each bound above was kept by a
+# request of 500 runs read at 2,000 times over a hundredth of a minute, a
+# million rows: about 275 bytes a row as JSON, so 275 MB built in a 1 GiB
+# instance before the response's own limit could refuse it, and the host
+# answered a bare 503 after 33 and 40 seconds (ChatGPT's second security
+# audit, 2026-12-27, F1; measured here at 27 MB for 100,000 rows).  50,000
+# rows is about 14 MB with one agent.
+GAS_API_MAX_ROWS <- 50000L
 # A body over this is refused: a dose table of at most MAX_DOSE_ROWS rows is
 # far smaller.  The TCI API's own bound is its 20,000 history events
 # (TCI_API_MAX_HISTORY), which at about 150 bytes each need more room.
@@ -348,6 +356,11 @@ apiGasSimulate <- function(request)
              "and grow to `step` (the duration / 601 where none is given), so a run costs more ",
              "with more rows at different times. Send fewer runs, fewer changes of setting, or ",
              "a larger `settings.step`.")
+  if (length(rows) * length(times) > GAS_API_MAX_ROWS)
+    apiError("The request asks for ", format(length(rows) * length(times), big.mark = ","),
+             " rows (", length(rows), " runs read at ", length(times), " times); ",
+             format(GAS_API_MAX_ROWS, big.mark = ","), " at most in one request. Read fewer ",
+             "times (`output.times`, or a larger `output.interval`) or send fewer runs.")
   fixed <- list(weight = patient$weight, age = patient$age, height = patient$height,
                 sex = patient$sex, adjustToFFM = patient$adjustToFFM)
 

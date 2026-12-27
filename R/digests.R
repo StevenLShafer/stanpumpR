@@ -511,7 +511,10 @@ digestApiArg <- function(req, name, pattern = NULL, maxChars = DIGEST_SEARCH_MAX
   v <- req$argsQuery[[name]]
   if (is.null(v)) return("")
   if (length(v) != 1) apiError("'", name, "' is given more than once.")
-  v <- trimws(as.character(v))
+  v <- as.character(v)
+  # bytes that are not UTF-8 (`?q=%FF`) failed further on as a 500
+  if (is.na(v) || !validUTF8(v)) apiError("'", name, "' is not readable text (UTF-8).")
+  v <- trimws(v)
   if (nchar(v) > maxChars) apiError("'", name, "' is longer than ", maxChars, " characters.")
   if (!is.null(pattern) && nzchar(v) && !grepl(pattern, v))
     apiError("'", name, "' cannot be read: ", v)

@@ -806,3 +806,100 @@ test_that("the time limit answers through the router, and a repeated query param
   expect_equal(res$status, 400L)
   expect_equal(pr$call(rookRequest("POST", "/simulate", quick, query = "?format=json"))$status, 200L)
 })
+
+# ---- ChatGPT's second security audit, 2026-12-27 (build e5e23ac) -------------
+
+secondAuditPatient <- '"patient":{"weight":70,"height":170,"age":50,"sex":"male"}'
+
+test_that("a cell that is an array or an object is refused beside ordinary rows (F2)", {
+  # `[true]` beside a number in another row came out as 1: a dose of 1 mg, a
+  # dose at 1 minute, a level of 1 mcg/mL that entered the fit, each with 200
+  sim <- function(doses) apiSimulate(apiParseRequest(paste0(
+    '{', secondAuditPatient, ',"duration":1,"doses":', doses, ',"output":{"times":[0,1]}}')))
+  expect_error(sim('[{"Drug":"propofol","Time":0,"Dose":[true],"Units":"mg"},{"Drug":"propofol","Time":1,"Dose":100,"Units":"mg"}]'),
+               "row 1: `Dose` must be a single value", class = "stanpumpr_api_error")
+  expect_error(sim('[{"Drug":"propofol","Time":0,"Dose":100,"Units":"mg"},{"Drug":"propofol","Time":[true],"Dose":100,"Units":"mg"}]'),
+               "row 2: `Time` must be a single value", class = "stanpumpr_api_error")
+  expect_error(sim('[{"Drug":"propofol","Time":0,"Dose":[5],"Units":"mg"},{"Drug":"propofol","Time":1,"Dose":100,"Units":"mg"}]'),
+               "row 1: `Dose` must be a single value", class = "stanpumpr_api_error")
+  expect_error(sim('[{"Drug":["propofol"],"Time":0,"Dose":5,"Units":"mg"},{"Drug":"propofol","Time":1,"Dose":100,"Units":"mg"}]'),
+               "row 1: `Drug` must be a single value", class = "stanpumpr_api_error")
+  # a table written as columns
+  expect_error(sim('{"Drug":["propofol","propofol"],"Time":[0,1],"Dose":[[true],100],"Units":["mg","mg"]}'),
+               "row 1: `Dose` must be a single value", class = "stanpumpr_api_error")
+  expect_equal(sim('{"Drug":["propofol","propofol"],"Time":[0,1],"Dose":[50,100],"Units":["mg","mg"]}')$doses$Dose,
+               c(50, 100))
+  # the gas engine's table and the fit's levels
+  expect_error(apiGasSimulate(apiParseRequest(paste0(
+    '{', secondAuditPatient, ',"duration":10,"doses":[{"Drug":"ventilation","Time":0,"Dose":6.2,"Units":"L/min (FGC)"},',
+    '{"Drug":"oxygen","Time":0,"Dose":[true],"Units":"L/min"},{"Drug":"sevoflurane","Time":0,"Dose":2,"Units":"%"}],',
+    '"output":{"times":[0,10]},"settings":{"step":1}}'))),
+    "row 2: `Dose` must be a single value", class = "stanpumpr_api_error")
+  expect_error(apiTdmFit(apiParseRequest(paste0(
+    '{', secondAuditPatient, ',"timeUnit":"hours","duration":48,"doses":[{"Drug":"vancomycin","Time":0,"Dose":1000,"Units":"mg"}],',
+    '"levels":[{"Time":11.5,"Concentration":[true]},{"Time":23,"Concentration":22}],"output":{"times":[0,12]}}'))),
+    "`levels` row 1: `Concentration` must be a single value", class = "stanpumpr_api_error")
+})
+
+test_that("an output time is a number or a string, one to an element (F4)", {
+  sim <- function(times) apiSimulate(apiParseRequest(paste0(
+    '{', secondAuditPatient, ',"duration":1,"doses":[{"Drug":"propofol","Time":0,"Dose":100,"Units":"mg"}],',
+    '"output":{"times":', times, '}}')))$timeseries$Time
+  # [true, 0] was read as 0 and 1 minute
+  expect_error(sim("[true,0]"), "not true or false", class = "stanpumpr_api_error")
+  expect_error(sim("[0,false]"), "not true or false", class = "stanpumpr_api_error")
+  expect_error(sim("[[0],[1]]"), "single times", class = "stanpumpr_api_error")
+  expect_error(sim('{"a":0}'), "not an object", class = "stanpumpr_api_error")
+  expect_equal(sim("[0,1]"), c(0, 1))
+  expect_equal(sim('[0,"1"]'), c(0, 1))
+  expect_equal(sim("1"), 1)
+  expect_error(apiGasSimulate(geminiGas(output = '{"times":[true,0]}')), "not true or false",
+               class = "stanpumpr_api_error")
+  expect_error(apiTdmFit(apiParseRequest(paste0(
+    '{', secondAuditPatient, ',"timeUnit":"hours","duration":48,"doses":[{"Drug":"vancomycin","Time":0,"Dose":1000,"Units":"mg"}],',
+    '"levels":[],"output":{"times":[true,0]}}'))), "not true or false", class = "stanpumpr_api_error")
+})
+
+test_that("a body with an escaped NUL is refused, never read as the text before it (F3)", {
+  # "propofol\u0000system" was read as propofol and simulated with 200
+  expect_true(apiEscapedNul('{"a":"x\\u0000y"}'))
+  expect_true(apiEscapedNul('{"a":"x\\\\\\u0000y"}'))     # an escaped backslash, then the NUL
+  expect_false(apiEscapedNul('{"a":"x\\\\u0000y"}'))      # a backslash, then the text u0000
+  expect_false(apiEscapedNul('{"a":"x\\u0001y","b":"u0000"}'))
+  body <- function(drug) paste0('{', secondAuditPatient, ',"duration":1,"doses":[{"Drug":"', drug,
+                                '","Time":0,"Dose":100,"Units":"mg"}],"output":{"times":[0,1]}}')
+  expect_error(apiParseRequest(body("propofol\\u0000system")), "NUL", class = "stanpumpr_api_error")
+  expect_equal(apiSimulate(apiParseRequest(body("propofol")))$doses$Drug, "propofol")
+  expect_error(apiParseRequest('{"doses":[{"Drug":"oxygen\\u0000system"}]}'), "NUL",
+               class = "stanpumpr_api_error")
+})
+
+test_that("the rows of a gas answer are bounded before anything is run (F1)", {
+  # 500 runs read at 2,000 times over a hundredth of a minute kept every
+  # other bound and asked for a million rows; the host answered a bare 503
+  many <- paste0("[", paste(sprintf("%.10f", 0.01 * (0:1999) / 1999), collapse = ","), "]")
+  request <- function(runs) apiParseRequest(paste0(
+    '{', secondAuditPatient, ',"duration":0.01,"doses":[{"Drug":"ventilation","Time":0,"Dose":6.2,"Units":"L/min (FGC)"},',
+    '{"Drug":"oxygen","Time":0,"Dose":6,"Units":"L/min"},{"Drug":"sevoflurane","Time":0,"Dose":2,"Units":"%"}],',
+    '"output":{"times":', many, '},"settings":{"step":720},"runs":[', paste(rep("{}", runs), collapse = ","), ']}'))
+  started <- Sys.time()
+  expect_error(apiGasSimulate(request(500)), "1,000,000 rows", class = "stanpumpr_api_error")
+  expect_lt(as.numeric(difftime(Sys.time(), started, units = "secs")), 10)
+  expect_error(apiGasSimulate(request(26)), "52,000 rows", class = "stanpumpr_api_error")
+  expect_equal(GAS_API_MAX_ROWS, 50000L)
+  # at the bound it runs
+  expect_equal(nrow(apiGasSimulate(request(25))$timeseries), 50000L)
+})
+
+test_that("the arterial oxygen's reading passes the request's time limit on", {
+  # caught there, R having cleared the limit, the batch ran on unbounded
+  local_mocked_bindings(gasArterialOxygen = function(sim) stop("reached elapsed time limit"))
+  gases <- data.frame(Drug = c("ventilation", "oxygen", "sevoflurane"), Time = 0,
+                      Dose = c(6.2, 6, 2), Units = c("L/min (FGC)", "L/min", "%"))
+  expect_error(simulateGasesBatch(gases, data.frame(weight = 70), times = c(0, 5), step = 1),
+               "elapsed time limit")
+  # any other failure is the run's own, recorded and not thrown
+  local_mocked_bindings(gasArterialOxygen = function(sim) stop("something else"))
+  out <- simulateGasesBatch(gases, data.frame(weight = 70), times = c(0, 5), step = 1)
+  expect_equal(attr(out, "errors")[[1]], "something else")
+})
