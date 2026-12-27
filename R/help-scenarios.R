@@ -216,6 +216,29 @@ helpMeasurements <- function(...) {
   )
 }
 
+# The mannitol scenarios, in the order they are meant to be read.  One list,
+# drawn at the foot of every one of their pages and on the osmolar gap's (the
+# generated block "mannitol-scenarios"), so the set cannot drift apart as
+# scenarios are added.  (Steven L. Shafer, 2026-12-27: scenarios "for the use
+# of stanpumpR in titrating mannitol", to be shared as a set for an expert's
+# feedback.)
+MANNITOL_SCENARIOS <- c(
+  "mannitol-craniotomy-dose",
+  "mannitol-obesity",
+  "mannitol-reduced-renal-function",
+  "mannitol-kidney-injury",
+  "mannitol-osmolar-gap",
+  "mannitol-osmolality-not-mannitol"
+)
+
+#' The mannitol scenarios as a numbered Markdown list of links
+#' @noRd
+helpMannitolScenariosMarkdown <- function() {
+  titles <- vapply(MANNITOL_SCENARIOS, function(id) helpScenarioById(id)$title, character(1))
+  paste(sprintf("%d. [%s](help:scenarios/%s)", seq_along(titles), titles, MANNITOL_SCENARIOS),
+        collapse = "\n")
+}
+
 # Events, compactly: rows of c(time in minutes, event).  A physiology event
 # (R/physiologyEvents.R) is list(time, "Physiology", settings), the settings
 # a named vector of what is off normal from that time, c(cardiac = 0.5), or
@@ -1596,6 +1619,97 @@ helpScenarioDefinitions <- function() {
         c("mannitol", 2155, 45),
         c("mannitol", 2515, 40),
         c("mannitol", 2875, 49)
+      ),
+      timeUnits = "days", maximum = 3 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    # Five more on titrating mannitol, to be read as a set with
+    # mannitol-osmolar-gap above (Steven L. Shafer, 2026-12-27: "Please create
+    # several teaching scenarios for the use of stanpumpR in titrating
+    # mannitol. I want to share these with Mike Todd and ask for his feedback
+    # on what we've built").  One thing each: the dose and how fast it is
+    # given; which weight a dose per kilogram means; a reduced renal function
+    # known beforehand; the kidneys failing during the course; and a rising
+    # osmolality that is not mannitol.  Their baselines are entered (290 and
+    # 295 mOsm/kg) because a patient's own is, and the default 280 would put a
+    # single dose below the band.  tests/testthat/test-mannitol-scenarios.R
+    # holds every number their pages quote.
+    # (Claude Code, 2026-12-27, at the request of Steven L. Shafer.)
+    helpScenario(
+      "mannitol-craniotomy-dose",
+      "Mannitol at craniotomy: the dose and the osmotic gradient",
+      "Perioperative",
+      "A 50-year-old, 70 kg man having a craniotomy is given mannitol 1 g/kg over 30 minutes. The predicted osmolality rises 14 mOsm/kg by the end of the infusion, and half of that rise is gone 50 minutes later, as mannitol leaves the plasma for the rest of the extracellular fluid: the gradient is set by the dose and by how fast it is given, and it is brief.",
+      age = 50, weight = 70, height = 170, sex = SEX_MALE, osmolality = 290,
+      doses = helpDoses(
+        c("mannitol", 0, 1, "g/kg over 30 min")
+      ),
+      timeUnits = "hours", maximum = 8 * MINS_PER_HOUR,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    helpScenario(
+      "mannitol-obesity",
+      "Mannitol in obesity: a gram per kilogram of which weight?",
+      "Special populations",
+      "A 50-year-old, 120 kg, 165 cm woman is given mannitol 1 g/kg of her actual weight, 120 g. The predicted osmolality rises 23 mOsm/kg, where the same gram per kilogram raises a 60 kg woman's by 16: mannitol stays in the extracellular fluid, which follows lean tissue and not fat, so a dose by total weight is a relative overdose in obesity.",
+      age = 50, weight = 120, height = 165, sex = SEX_FEMALE, osmolality = 290,
+      doses = helpDoses(
+        c("mannitol", 0, 1, "g/kg over 30 min")
+      ),
+      timeUnits = "hours", maximum = 8 * MINS_PER_HOUR,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    helpScenario(
+      "mannitol-reduced-renal-function",
+      "Mannitol with reduced renal function: the dose and the interval",
+      "Special populations",
+      "A 72-year-old, 60 kg woman with a serum creatinine of 2.0 mg/dL is given mannitol 0.5 g/kg every 6 hours. With her creatinine entered the model clears mannitol at 15 mL/min, and the osmolality it leaves at each trough climbs for three days to 14 mOsm/kg above her baseline, where with a normal creatinine it would level off at 4: the same regimen accumulates, and a smaller dose or a longer interval is tried before it is given.",
+      age = 72, weight = 60, height = 160, sex = SEX_FEMALE, creatinine = 2.0, osmolality = 290,
+      doses = helpDoses(
+        c("mannitol", 0, 0.5, "g/kg over 30 min qid")
+      ),
+      timeUnits = "days", maximum = 3 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    # A physiology event on an intravenous drug: the kidneys at a quarter of
+    # normal from 24 hours, the regimen unchanged
+    helpScenario(
+      "mannitol-kidney-injury",
+      "Mannitol when the kidneys fail during the course",
+      "Special populations",
+      "A 45-year-old, 80 kg man is on mannitol 1 g/kg every 6 hours, and at 24 hours his renal function falls to a quarter of normal. Nothing in the dose table changes, and the troughs that had settled 4 mOsm/kg above his baseline climb to 19 above it by 48 hours: the Physiology panel's event shows what an unchanged regimen does once mannitol is no longer cleared.",
+      age = 45, weight = 80, height = 178, sex = SEX_MALE, osmolality = 290,
+      doses = helpDoses(
+        c("mannitol", 0, 1, "g/kg over 30 min qid")
+      ),
+      events = helpEvents(
+        list(24 * MINS_PER_HOUR, PHYSIOLOGY_EVENT_NAME, c(renal = 0.25))
+      ),
+      timeUnits = "days", maximum = 3 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank", addedPlots = PLOT_ID_EVENTS
+    ),
+    # The mirror of mannitol-osmolar-gap: the same patient and regimen, and a
+    # patient who clears mannitol as the model does.  The gaps were generated
+    # from the model at 1.1 times its clearance with a patient's own gap of 8
+    # mOsm/kg and an error of 4, and rounded (seed 3); the chemistry on the
+    # page was then written so that each measured osmolality less its
+    # calculated one is the gap.
+    helpScenario(
+      "mannitol-osmolality-not-mannitol",
+      "Mannitol: the osmolality rises and the gap does not",
+      "Therapeutic drug monitoring",
+      "A 45-year-old, 80 kg man is given mannitol 1 g/kg every 6 hours for two days. His measured osmolality climbs from 295 to 322 mOsm/kg, past the conventional ceiling of 320, while his osmolar gap at the troughs stays between 10 and 15. The fit reads the gaps as a clearance about the model's own: mannitol is being cleared between doses, and the rise in osmolality is his sodium.",
+      age = 45, weight = 80, height = 178, sex = SEX_MALE, osmolality = 295,
+      doses = helpDoses(
+        c("mannitol", 0, 1, "g/kg over 30 min qid"),
+        c("mannitol", 48 * MINS_PER_HOUR, 0, "g/kg over 30 min qid")
+      ),
+      measurements = helpMeasurements(
+        c("mannitol", 0, 4),
+        c("mannitol", 715, 12),
+        c("mannitol", 1435, 15),
+        c("mannitol", 2155, 10),
+        c("mannitol", 2875, 15)
       ),
       timeUnits = "days", maximum = 3 * MINS_PER_DAY,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"

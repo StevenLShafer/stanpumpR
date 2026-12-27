@@ -953,5 +953,9 @@ HELP_GENERATED_BLOCKS <- list(
   "physiology-gas-table" = function(...) helpPhysiologyGasTable(),
   "physiology-temperature-table" = function(...) helpPhysiologyTemperatureTable(),
   "physiology-altitude-table" = function(...) helpPhysiologyAltitudeTable(),
-  "gas-greenhouse-table" = helpGasGreenhouseTableMarkdown
+  "gas-greenhouse-table" = helpGasGreenhouseTableMarkdown,
+  # The mannitol teaching scenarios in reading order (R/help-scenarios.R,
+  # which loads after this file, so the name is looked up when the block is
+  # built)
+  "mannitol-scenarios" = function(...) helpMannitolScenariosMarkdown()
 )

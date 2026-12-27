@@ -389,6 +389,62 @@ The default unit is still g/hr. Suggest a schedule is still refused for
 mannitol: the unit is for entering what was given, and the teaching scenario
 `mannitol-osmolar-gap` now holds its eight doses as two rows.
 
+### Teaching scenarios — added 2026-12-27
+
+Dr Shafer, 2026-12-27: "Please create several teaching scenarios for the use
+of stanpumpR in titrating mannitol. I want to share these with Mike Todd and
+ask for his feedback on what we've built." There are six, meant to be read
+in this order (`MANNITOL_SCENARIOS` in `R/help-scenarios.R`; each page ends
+with the same generated list of all six, and so does the osmolar gap's help
+page):
+
+| # | Scenario | What it shows | What of stanpumpR it uses |
+|---|---|---|---|
+| 1 | `mannitol-craniotomy-dose` | One dose of 1 g/kg over 30 minutes: a rise of 14 mOsm/kg, half gone 49 minutes after the infusion ends | The osmolality panel, the Baseline serum osmolality field, a dose over 30 minutes and a dose as a rate |
+| 2 | `mannitol-obesity` | 1 g/kg of actual weight in a 120 kg woman peaks 40% higher than in a 60 kg woman of the same height | Fat-free-mass scaling; a dose in grams |
+| 3 | `mannitol-reduced-renal-function` | A creatinine of 2.0 mg/dL: 0.5 g/kg every 6 hours accumulates to a trough 14 above baseline; four regimens compared | The Serum creatinine field; repeated doses (`qid`, `tid`); a change of regimen |
+| 4 | `mannitol-kidney-injury` | Renal function falls to a quarter at 24 hours with the doses unchanged | A physiology event on an intravenous drug; the comparison ribbon |
+| 5 | `mannitol-osmolar-gap` | Trough gaps that climb: clearance 0.41 of the model's | Therapeutic Drug Monitoring with the osmolar gap |
+| 6 | `mannitol-osmolality-not-mannitol` | The osmolality passes 320 while the gap stays level: the rise is sodium | The same, with the chemistry behind each gap written out |
+
+`tests/testthat/test-mannitol-scenarios.R` recomputes every number the five
+new pages quote; `test-osmolar-gap.R` holds the fifth's. The patients and
+their measured values are made up for teaching, and each page says so where
+it has measurements.
+
+**What the scenarios put to an expert reader.** This list is Claude's, for
+Dr Shafer to edit before he sends it. Each item is an assumption a scenario
+makes visible, and each is one a neuroanesthesiologist is better placed to
+judge than the papers read so far:
+
+1. **The size of the peak.** For 1 g/kg over 30 minutes the model gives a
+   rise of 14 mOsm/kg in a 70 kg man. Rudehill measured 18 in fifteen
+   patients whose weights are not reported. Is 14 too low?
+2. **How long the gradient lasts.** The model has half of the rise gone 49
+   minutes after the infusion ends. Does that match what is seen at the
+   dura?
+3. **The 0.555 factor.** The osmolality is taken as 0.555 times the plasma
+   mannitol at every time, from Rudehill's values at the end of the infusion.
+   Is one factor reasonable for hours and for repeated doses?
+4. **Which weight.** The volumes are scaled to fat-free mass, so a dose by
+   actual weight overshoots in obesity (Kaneda's own simulation said the
+   same). Is that how mannitol is dosed in obese patients in practice?
+5. **Renal function.** Clearance is taken in proportion to the
+   Cockcroft-Gault creatinine clearance, which is stanpumpR's assumption and
+   not a finding of Kaneda's. Is that a fair first approximation?
+6. **No effect is modelled.** There is no intracranial pressure, no brain
+   water and no effect site, only the osmolality of plasma. Is a plasma
+   osmolality by itself useful for teaching, or misleading without the rest?
+7. **The osmolar gap.** A patient's own gap is taken as 10 ± 5 mOsm/kg and
+   one measurement's error as 6 (the open decision below). Do those match
+   experience, and is the gap measured often enough to be worth fitting?
+8. **No threshold.** Neither 320 mOsm/kg nor a gap of 20 or 55 is drawn as a
+   limit, because none is validated. Should one be shown anyway, as a
+   convention?
+9. **The doses.** Only a 30-minute dose has a unit of its own; other lengths
+   are entered as a rate. Are 15 and 20 minutes common enough to want their
+   own?
+
 ### Decided on 2026-12-26
 
 Four questions were put to Dr Shafer on 2026-12-25 and 2026-12-26. He asked
@@ -400,7 +456,7 @@ be built ("Build both"):
    clearance it is*, above.
 2. **The renal slider moved only 80% of mannitol's clearance.** It moves all
    of it: *The renal share of the Physiology panel*, above.
-3. **Intermittent dose units.** Built: *Dose units*, below.
+3. **Intermittent dose units.** Built: *Dose units*, above.
 
 ### Open decisions
 

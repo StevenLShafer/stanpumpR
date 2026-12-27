@@ -63,6 +63,12 @@ A patient who clears as the model does is fitted as 1.00 (0.75 to 1.22). At 0.5 
 
 It tells you nothing about intracranial pressure, which is measured directly and is what mannitol is titrated to.
 
+## Teaching scenarios
+
+Six scenarios use mannitol. The last two are about the gap: one patient whose gaps show accumulation, and one whose osmolality rises while the gap does not.
+
+<!-- generated: mannitol-scenarios -->
+
 ## What else raises the gap
 
 Any solute the formula leaves out. García-Morales excluded, and so should a level entered here:
@@ -80,7 +86,7 @@ García-Morales' own conclusion is the practical one: a trough gap back at the p
 
 ## Suggest a schedule
 
-[Suggest a schedule](help:models/tdm-schedule) is not offered for mannitol. Its target would be the plotted osmolality, most of which is not mannitol: asked to hold 310 mOsm/kg it wrote a continuous infusion of 29 g an hour, about 700 g a day, several times the doses of the published cases of mannitol-induced renal failure. And mannitol is given as separate doses, which the library's units for it cannot yet write.
+[Suggest a schedule](help:models/tdm-schedule) is not offered for mannitol. Its target would be the plotted osmolality, most of which is not mannitol: asked to hold 310 mOsm/kg it wrote a continuous infusion of 29 g an hour, about 700 g a day, several times the doses of the published cases of mannitol-induced renal failure. Mannitol's doses over 30 minutes, alone or repeated every 8, 6 or 4 hours, are for entering what was given (see [mannitol](help:drugs/mannitol)); a schedule is not written in them either, for the same reason.
 
 ## Cautions
 
