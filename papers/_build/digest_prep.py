@@ -100,6 +100,20 @@ def sha256(path):
     return pdf_cache.sha256(path)
 
 
+def digest_state(written, pdf, known):
+    """"stale" when the card predates the paper, else "done".
+
+    Two tests, because either can be the only evidence: the card older than the FILE, and the card older than
+    the recorded content change.  A PDF verified as another copy of the same article (same extracted text)
+    carries `content_mtime`, the date its content really dates from, and is judged on that instead of on the
+    replacement's modification time -- otherwise the file test alone would keep it stale for ever, since a
+    replacement always bumps the modification time and later runs never re-extract (Devin and CodeRabbit on
+    PR #1466, both right: the first version of this fix changed only `content_changed` and so did nothing).
+    """
+    content_at = known.get("content_mtime", os.path.getmtime(pdf))
+    return "stale" if written < content_at or written < known["content_changed"] else "done"
+
+
 def pdf_pages(pdf):
     """The PDF's own page reader, or None when pypdf is missing or cannot read it."""
     if pypdf is None:
@@ -146,7 +160,7 @@ hashes = json.load(open(HASHES, encoding="utf-8")) if os.path.exists(HASHES) els
 OCR_LOG = os.path.join(HERE, "ocr_log.json")
 ocr_rewrites = {(e.get("sha_before"), e.get("sha_after"))
                 for e in (json.load(open(OCR_LOG, encoding="utf-8")) if os.path.exists(OCR_LOG) else [])}
-reextracted, changed = [], []
+reextracted, changed, recopied = [], [], []
 
 
 # card_truncated() and TRUNCATION_HEADINGS live in cards.py, so that digest_run.py can test a card the
@@ -193,6 +207,7 @@ for fn in sorted(os.listdir(ARCH)):
     elif known["sha256"] != digest_sha:
         now = time.time()
         known["previous"] = {"sha256": known["sha256"], "content_changed": known["content_changed"]}
+        known.pop("content_mtime", None)     # a change dates the content from the new file until proved a copy
         if (known["sha256"], digest_sha) not in ocr_rewrites:
             known["content_changed"] = now
             changed.append(stem)
@@ -207,11 +222,32 @@ for fn in sorted(os.listdir(ARCH)):
     if (unrecorded or not os.path.exists(txt) or os.path.getmtime(txt) < os.path.getmtime(pdf)
             or os.path.getmtime(txt) < known["changed"]):
         before = open(txt, "rb").read() if os.path.exists(txt) else None
+        # The text says something about the PREVIOUS file only if it was extracted before this PDF arrived: a
+        # run that wrote text and then died before saving pdf_hashes.json leaves text from the NEW PDF, which
+        # would compare equal with itself and prove nothing (CodeRabbit on PR #1466).
+        from_previous = before is not None and os.path.getmtime(txt) < os.path.getmtime(pdf)
         # pdftotext gets ANSI-code-page args; archive names are ASCII, so direct paths are safe here
-        subprocess.run([PDFTOTEXT, "-layout", "-enc", "UTF-8", pdf, txt], capture_output=True)
+        extraction = subprocess.run([PDFTOTEXT, "-layout", "-enc", "UTF-8", pdf, txt], capture_output=True)
         after = open(txt, "rb").read() if os.path.exists(txt) else None
         if before is not None and before != after:
             reextracted.append(stem)
+        elif from_previous and stem in changed and extraction.returncode == 0:
+            # The bytes moved and the words did not: another copy of the same article -- a re-save, a proxy
+            # stamp, a publisher's re-compression. A card is written from the TEXT, so it has NOT gone stale,
+            # and flagging it only sends a person to re-read a paper that has not changed (2026-12-27, after
+            # two teicoplanin cards were flagged by a replaced copy). Roll the stamp back, as the OCR branch
+            # above does; "stem in changed" is what guarantees known["previous"] was just written. Only on a
+            # successful extraction: a pdftotext that failed leaves the old text in place, which would read
+            # as "unchanged" when in truth nothing was read at all.  The LIMIT of this test: it compares
+            # words, so a replacement that changes only a figure, a plot line or an image-only table reads as
+            # the same paper and the card is left alone, although a card may cite a number read off a rendered
+            # page (Devin on PR #1466).  Accepted: in this archive a replacement is a re-download, an erratum
+            # is filed as its own _erratum file, and copy_equivalent() recycles a differently stamped copy
+            # rather than filing it over the original.  A figure-level check would mean rendering every page.
+            known["content_changed"] = known["previous"]["content_changed"]
+            known["content_mtime"] = known["content_changed"]   # judged on this, not on the replacement's time
+            changed.remove(stem)
+            recopied.append(stem)
     text = open(txt, encoding="utf-8", errors="replace").read() if os.path.exists(txt) else ""
     chunks = text.count("\f") + (1 if text and not text.endswith("\f") else 0)
     page_count = pdf_page_count(pdf)
@@ -261,7 +297,7 @@ for fn in sorted(os.listdir(ARCH)):
     elif os.path.exists(dig):
         # git's record of when the card was written, not the checkout's file time (card_write_times())
         written = card_times.get(stem) if stem in card_times and stem not in cards_dirty else os.path.getmtime(dig)
-        state = "stale" if written < os.path.getmtime(pdf) or written < known["content_changed"] else "done"
+        state = digest_state(written, pdf, known)
     manifest.append({"stem": stem, "drugs": drugs, "pages": pages, "text_chunks": ctx["text_chunks"],
                      "scan": ctx["scan"], "edition": "accepted_manuscript" if AAM.match(stem) else "published",
                      "cited": bool(recs), "digest": state,
@@ -438,5 +474,7 @@ if changed:
     print(f"PDFs whose content changed since last run: {', '.join(changed)}")
 if reextracted:
     print(f"text files whose content changed on re-extraction: {', '.join(reextracted)}")
+if recopied:
+    print(f"replaced by another copy of the same article, text identical, previous change date kept: {', '.join(recopied)}")
 if problems:
     print(f"card format problems: {len(problems)} (see digests\\STATUS.md)")
