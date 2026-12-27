@@ -46,6 +46,33 @@ test_that("a per cent CV becomes a log-scale SD, and the residual is left out", 
   expect_true(all(omega > 0 & is.finite(omega)))
 })
 
+test_that("cefepime carries Barreto's Table 3, as per cent CV", {
+  # Barreto 2023 (BLOOM, PMID 37882514), read on the PDF 2026-12-26.  Table 3's
+  # "Standard deviation of the random effects" block, column "CV%".  Q and V2
+  # were fixed with no interindividual variability (Results, p5), so only
+  # clearance and central volume carry a row.
+  x <- pkVariabilityTable()
+  cfp <- x[x$drug == "cefepime", ]
+  expect_equal(cfp$value[cfp$parameter == "cl1"], 23.9)  # omega CL1 (CV%)
+  expect_equal(cfp$value[cfp$parameter == "v1"], 43.2)   # omega V1  (CV%)
+  expect_equal(cfp$value[cfp$parameter == "residual_proportional"], 27)
+  expect_true(all(cfp$scale == "cv_percent"))
+  expect_true(all(cfp$verification == "read_full_text"))
+  expect_true(all(cfp$pmid == 37882514))
+  # the recorded CV% reproduces the paper's own printed log-SD (0.24, 0.41) to
+  # its two decimals, which is the scale cross-check the registry rules demand
+  expect_equal(round(bayesianSD(23.9), 2), 0.24)
+  expect_equal(round(bayesianSD(43.2), 2), 0.41)
+})
+
+test_that("cefepime's omega reaches clearance and central volume only", {
+  omega <- pkVariabilityOmega("cefepime")
+  expect_setequal(names(omega), c("cl1", "v1"))
+  expect_equal(unname(omega[["cl1"]]), bayesianSD(23.9))
+  expect_equal(unname(omega[["v1"]]), bayesianSD(43.2))
+  expect_true(all(omega > 0 & is.finite(omega)))
+})
+
 test_that("only a row read in its source is used", {
   # a drug with no row at all
   expect_null(pkVariabilityOmega("propofol"))

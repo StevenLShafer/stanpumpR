@@ -127,7 +127,7 @@ takes a few seconds and is off by default.
   source, which is why it is available for so few drugs. Adding a drug means reading its
   paper, not copying a number from a summary.
 
-**Cefazolin.** The only drug with the panel today. Its between-patient variability is
+**Cefazolin.** Its between-patient variability is
 Komatsu and colleagues' (2024) Table 3, in the version corrected on 30 May 2024 -- and
 the correction was to that very table's column headings, which is how a variability value
 comes to be attached to the wrong parameter: clearance 25.6%, central volume 44.2%,
@@ -161,6 +161,20 @@ sources that quantify it have been read but have no digest card, so nothing from
 in the model: Asada and colleagues (2021, adults), Lanckohr and colleagues (2016, cardiac
 surgery, total drug only) and O'Hanlon and colleagues (2026, neonates to children).
 Whether stanpumpR should model bypass has not been decided.
+
+**Cefepime.** The second drug with the panel, and the first chosen for the intensive care
+unit rather than the operating room: cefepime's dosing question is the free time above the
+MIC in a critically ill patient whose clearance swings with renal function. Its
+between-patient variability is Barreto and colleagues' (2023) Table 3, from 120 critically
+ill adults -- clearance 23.9% and central volume 43.2% (the printed log-scale standard
+deviations, 0.24 and 0.41, are the same two numbers read the other way, which is the check
+that the scale was read right). The intercompartmental clearance and the peripheral volume
+were fixed with no interindividual variability, so only clearance and central volume are
+sampled. One caveat belongs on the number: stanpumpR drives cefepime's clearance from a
+creatinine-only eGFR where the published model used a creatinine-cystatin C equation (see
+the drug's own page), and the creatinine-only equation explains a little less of the
+between-patient spread, so the true share is, if anything, slightly below what the panel
+draws -- the same direction as the between-occasion variability left out of every drug.
 
 ### Sources that would firm up the bands
 
