@@ -36,3 +36,4 @@
 ^plumber\.R$
 ^deploy$
 ^\.dockerignore$
+^www$
