@@ -89,6 +89,13 @@ plumber does not stream, so the image sets
 says how to ask for less (`apiResponseTooLarge()`; Devin's review of PR
 1428).  A service run elsewhere has no such limit unless it sets the variable.
 
+R answers one request at a time, so the image also sets
+`STANPUMPR_API_MAX_SECONDS=55`: a request whose work runs longer is stopped
+and answered 422 (`apiTimeLimited()`; ChatGPT's security audit of 2026-12-26,
+whose 341-byte gas request ran 65 seconds).  It is the bound behind the
+bounds each API checks before it starts work, and the TCI API is not under
+it.  A service run elsewhere has no such limit unless it sets the variable.
+
 With no minimum instances the service costs nothing while idle, and the
 first request after an idle stretch waits a few seconds for an instance.
 

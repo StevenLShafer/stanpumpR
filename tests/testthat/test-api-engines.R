@@ -715,3 +715,94 @@ test_that("mannitol's Population beside a level is the model's mannitol on the p
   expect_equal(low$levels$Population - low$drug$BaselineGap,
                high$levels$Population - high$drug$BaselineGap, tolerance = 1e-9)
 })
+
+# ---- ChatGPT's security audit of 2026-12-26 (build 19989e4) ------------------
+
+test_that("a model parameter far from the model's own value is refused (F1)", {
+  # V_alveolar of 1e-100 L passed every check and cost 330 squarings a step:
+  # 341 bytes held a worker of the public service 65 seconds
+  expect_error(simulateGases(data.frame(Drug = c("ventilation", "oxygen", "sevoflurane"), Time = 0,
+                                        Dose = c(6.2, 6, 2), Units = c("L/min (FGC)", "L/min", "%")),
+                             weight = 70, maximum = 5, parameters = c(V_alveolar = 1e-100)),
+               "V_alveolar.*outside")
+  body <- getGasBody(70)
+  inside <- function(p) expect_silent(gasParameterRange(body, checkGasParameters(p)))
+  outside <- function(p, what) expect_error(gasParameterRange(body, checkGasParameters(p)), what)
+  inside(c(V_alveolar = body$V_alveolar / GAS_PARAMETER_FACTOR_MAX))
+  inside(c(V_alveolar = body$V_alveolar * GAS_PARAMETER_FACTOR_MAX))
+  outside(c(V_alveolar = body$V_alveolar / GAS_PARAMETER_FACTOR_MAX * 0.99), "V_alveolar")
+  outside(c(Q_cardiac = body$Q_cardiac * GAS_PARAMETER_FACTOR_MAX * 1.01), "Q_cardiac")
+  outside(c(VO2 = 1e6), "VO2")
+  outside(c(V_fat = 1e-9), "V_fat")
+  sevoflurane <- getGasProperties()
+  blood <- sevoflurane$lambda_blood[sevoflurane$gas == "sevoflurane"]
+  inside(c(lambda_blood.sevoflurane = blood * 2))
+  outside(c(lambda_blood.sevoflurane = blood * 1000), "lambda_blood.sevoflurane")
+  outside(c(tg_brain.desflurane = 1e-50), "tg_brain.desflurane")
+  expect_error(apiGasSimulate(geminiGas(',"runs":[{"cardiacOutput":1e200}]')), "cardiacOutput",
+               class = "stanpumpr_api_error")
+  expect_error(apiGasSimulate(geminiGas(',"runs":[{"cardiacOutput":0.001}]')), "cardiacOutput",
+               class = "stanpumpr_api_error")
+  # through the API the run is refused, and the request with it
+  expect_error(apiGasSimulate(geminiGas(',"parameters":{"V_alveolar":1e-100}')),
+               "V_alveolar", class = "stanpumpr_api_error")
+})
+
+test_that("a request's work is stopped at the service's time limit, where it has one", {
+  expect_true(is.na(apiMaxSeconds("")))
+  expect_true(is.na(apiMaxSeconds("abc")))
+  expect_true(is.na(apiMaxSeconds("0")))
+  expect_equal(apiMaxSeconds("55"), 55)
+  # no limit: the work is run as it is
+  expect_equal(apiTimeLimited(function() 3, limit = NA_real_), 3)
+  spin <- function() { A <- diag(4); repeat A <- A %*% A }
+  started <- Sys.time()
+  e <- tryCatch(apiTimeLimited(spin, limit = 0.5), error = function(e) e)
+  expect_lt(as.numeric(difftime(Sys.time(), started, units = "secs")), 5)
+  expect_match(conditionMessage(e), API_TIME_LIMIT_TEXT, fixed = TRUE)
+  # R clears the limit as it raises it, so work that catches the error and
+  # returns late is refused all the same, and code that catches a run's error
+  # passes this one on
+  late <- function() { tryCatch(spin(), error = function(e) NULL); "finished" }
+  e <- tryCatch(apiTimeLimited(late, limit = 0.5), error = function(e) e)
+  expect_s3_class(e, "error")
+  expect_true(isTimeLimitError(e))
+  expect_false(isTimeLimitError(simpleError("the gas engine could not run")))
+  # and the limit is gone afterwards
+  expect_equal({ Sys.sleep(0.7); sum(1:10) }, 55)
+  # sent as a 422 that says how to ask for less; any other error is itself
+  sent <- apiTimeLimitError(e, limit = 55)
+  expect_s3_class(sent, "stanpumpr_api_error")
+  expect_equal(sent$status, 422L)
+  expect_match(conditionMessage(sent), "(55 s)", fixed = TRUE)
+  other <- simpleError("something else")
+  expect_identical(apiTimeLimitError(other), other)
+})
+
+test_that("the time limit answers through the router, and a repeated query parameter is refused", {
+  skip_if_not_installed("plumber")
+  withr::local_envvar(STANPUMPR_API_MAX_SECONDS = "1")
+  pr <- apiRouter()
+  slow <- paste0('{"patient":{"weight":70,"height":170,"age":50,"sex":"male"},"doses":[',
+                 '{"Drug":"ventilation","Time":0,"Dose":6.2,"Units":"L/min (FGC)"},',
+                 '{"Drug":"oxygen","Time":0,"Dose":6,"Units":"L/min"},',
+                 '{"Drug":"sevoflurane","Time":0,"Dose":2,"Units":"%"}],"duration":600,',
+                 '"settings":{"step":0.05}}')
+  started <- Sys.time()
+  res <- suppressMessages(pr$call(rookRequest("POST", "/gas/v1/simulate", slow)))
+  expect_lt(as.numeric(difftime(Sys.time(), started, units = "secs")), 20)
+  expect_equal(res$status, 422L)
+  expect_match(jsonlite::fromJSON(res$body)$error, "took longer than this service gives one request (1 s)", fixed = TRUE)
+  # the next request is answered: the limit was the last request's
+  expect_equal(pr$call(rookRequest("GET", "/gas/v1/health"))$status, 200L)
+  withr::local_envvar(STANPUMPR_API_MAX_SECONDS = "")
+  quick <- '{"patient":{"weight":70,"height":170,"age":50,"sex":"male"},"doses":[{"Drug":"propofol","Time":0,"Dose":100,"Units":"mg"}],"duration":10}'
+  for (query in c("?format=csv&format=json", "?layout=wide&layout=long")) {
+    res <- pr$call(rookRequest("POST", "/simulate", quick, query = query))
+    expect_equal(res$status, 400L, info = query)
+    expect_match(jsonlite::fromJSON(res$body)$error, "more than once", info = query)
+  }
+  res <- pr$call(rookRequest("POST", "/gas/v1/simulate", slow, query = "?format=csv&format=json"))
+  expect_equal(res$status, 400L)
+  expect_equal(pr$call(rookRequest("POST", "/simulate", quick, query = "?format=json"))$status, 200L)
+})

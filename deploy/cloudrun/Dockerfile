@@ -41,7 +41,10 @@ USER api
 WORKDIR /home/api
 # Cloud Run delivers at most 32 MiB of a response that is not streamed; a
 # larger one is refused by the API with a message (apiLimitResponse()).
+# One request may hold the process 55 seconds (apiTimeLimited()): R answers
+# one request at a time, and Cloud Run ends a request at 120.
 ENV PORT=8080 \
-    STANPUMPR_API_MAX_RESPONSE_BYTES=30000000
+    STANPUMPR_API_MAX_RESPONSE_BYTES=30000000 \
+    STANPUMPR_API_MAX_SECONDS=55
 EXPOSE 8080
 CMD ["Rscript", "-e", "stanpumpR::run_apis(host = '0.0.0.0', port = as.integer(Sys.getenv('PORT', '8080')))"]
