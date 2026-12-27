@@ -136,14 +136,16 @@ Three caveats, all stated on the help page:
 
 ### Cost, and the rule that follows from it
 
-One sample is a PK rebuild plus a simulation: 0.067 s for cefazolin over an
-8-hour plot at 200 output times, of which the `getDrugPK()` rebuild is 0.028 s.
-`TARGET_ATTAINMENT_SAMPLES` is 400, so about 27 s.
+One sample is a PK rebuild plus a simulation: 0.012 to 0.022 s since 2026-12-27,
+so `TARGET_ATTAINMENT_SAMPLES` (400) is about 5 s. Until that day it was 0.067 s
+and 27 s, five sixths of it `antibioticMbcTable()` rebuilding a constant table
+inside every antibiotic's model; the table is now built once per process
+(`R/antibioticMbc.R`), which also makes every antibiotic's simulation cheaper.
 
 > **No reactive output may call it on every redraw.** A caller that puts it on
 > the plot must cache it on a key, as `processdoseTable()` caches a simulation.
 > `targetAttainmentRuns()` does this in `targetAttainmentCache`. Without that
-> cache a change of line type would pay 27 s again.
+> cache a change of line type would pay the five seconds again.
 
 The seed is fixed (`TARGET_ATTAINMENT_SEED`) so two identical redraws cannot
 give two different probabilities. **The crossing time is much noisier than the

@@ -6,6 +6,22 @@
 #
 # (Claude Code, 2026-10-19, at the request of Steven L. Shafer; run on R 4.3.3.)
 
+test_that("the table kept for the process is the table as built", {
+  # antibioticMbcTable() is built once and kept (it was rebuilt inside every
+  # antibiotic's model, five sixths of the cost of a sampled patient in
+  # R/targetAttainment.R): what is kept must be what a fresh build gives
+  expect_identical(antibioticMbcTable(), antibioticMbcTableBuild())
+  expect_identical(antibioticMbcTable(), antibioticMbcTable())
+  # a caller that changes its copy does not change the kept table
+  mine <- antibioticMbcTable()
+  mine$MBC90 <- -1
+  expect_identical(antibioticMbcTable(), antibioticMbcTableBuild())
+  # and it is the kept table the models read: asking for a band builds nothing
+  testthat::local_mocked_bindings(antibioticMbcTableBuild = function() stop("built again"))
+  expect_equal(antibioticMbcBand("cefazolin")$principal,
+               "Staphylococcus aureus, methicillin-susceptible (MSSA)")
+})
+
 test_that("every antibiotic has an MBC band, and only the antibiotics", {
   x <- antibioticMbcTable()
   # A bacteriostatic drug's band is a trough range instead (antibioticTroughBands())

@@ -687,7 +687,8 @@ fail.
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/tdm/v1/fit` | The patient's own clearance and volume of one drug, from measured concentrations |
-| `GET` | `/tdm/v1/drugs` | The drugs, their dose units and concentration units; `TDMEngineR` marks those TDMEngineR's page offers |
+| `POST` | `/tdm/v1/attainment` | [The probability of target attainment](#the-probability-of-target-attainment): the share of patients like this one above a target at each time, and when that share falls below 95% |
+| `GET` | `/tdm/v1/drugs` | The drugs, their dose units and concentration units; `TDMEngineR` marks those TDMEngineR's page offers, and `Attainment` those `/tdm/v1/attainment` can compute |
 | `GET` | `/tdm/v1/health` | Liveness, with the build |
 
 It is the Bayesian update of stanpumpR's Therapeutic Drug Monitoring panel
@@ -779,6 +780,162 @@ dose recommendation.
 - `patient` echoes the weight, height, age and sex the fit used, in kg, cm
   and years; the optional covariates are applied but not echoed.
   `meta.variability` holds the three CVs used.
+
+### The probability of target attainment
+
+`POST /tdm/v1/attainment` answers the question a redose interval is chosen
+by: for a patient, a regimen and a target concentration, **what share of
+patients like this one are at or above the target at each time, and when does
+that share fall below 95%?** It is the calculation behind the app's
+*Probability of target attainment* panel and its redose prompt
+(`targetAttainment()` in R), and the same sampled patients.
+
+```json
+{
+  "patient": {"weight": 70, "height": 170, "age": 40, "sex": "male", "creatinine": 0.9},
+  "timeUnit": "hours",
+  "duration": 8,
+  "doses": [
+    {"Drug": "cefazolin", "Time": 0, "Dose": 2000, "Units": "mg"},
+    {"Drug": "cefazolin", "Time": 4, "Dose": 2000, "Units": "mg"}
+  ],
+  "output": {"interval": 1}
+}
+```
+
+**What the number is, and is not.** Every response says these three things,
+in `attainment`, `crossing` and `caveats`, because a caller acting on the
+number needs them:
+
+1. **It is a priori.** The patient's covariates and the drug's published
+   between-patient variability go in, and no measured concentration does.
+   It does not combine with an individualized fit: a patient whose
+   parameters were found from levels is no longer a draw from the
+   population, and sampling the published variability about the fitted
+   patient would overstate the spread. A request with `levels` or
+   `pkMultipliers` is therefore **refused** (400, with that reason), not
+   computed without them; `/tdm/v1/fit` gives the individualized curve.
+2. **Every probability is a little optimistic.** Between-occasion
+   variability is not included, because almost no source publishes it, and
+   each parameter is sampled on its own, the sources printing no covariance.
+   For the request above a 20% between-occasion CV on clearance would lower
+   the share before the second dose by about five points. The residual error
+   of a measurement is deliberately not included: it does not change the
+   patient's true concentration.
+3. **The crossing time is far noisier than the probability**, the share
+   being nearly flat where it crosses. It is rounded down to 5 minutes and
+   must not be reported to the minute. `crossing.earliest` and
+   `crossing.latest` say how well the samples place it.
+
+The request:
+
+- `patient`, `doses`, `duration` and `timeUnit` are as for the fit: one
+  drug, at most 365 days, a `doses` field other than Drug, Time, Dose and
+  Units refused. There are no `events`.
+- **The drug** must be one whose published between-patient variability has
+  been read in its source: `GET /tdm/v1/drugs` marks them (`Attainment`;
+  cefazolin, cefepime, tobramycin and amikacin on 2026-12-27). Any other
+  drug is refused (400) and the message says why. No generic variability is
+  ever put in a drug's place, which is the difference from the fit, whose
+  prior is generic.
+- **The target**, one of:
+  - `target`, a concentration on the drug's plotted curve, in
+    `drug.ConcentrationUnits`;
+  - `mic`, for an antibiotic: the MIC as **free** drug in mg/L, which the
+    service puts on the plotted curve as it does the drug's own threshold
+    (unchanged where the curve is unbound drug, divided by the free
+    fraction where it is total drug: 8 mg/L is 10 on cefepime's curve);
+  - neither: the drug's own threshold, for an antibiotic free drug at the
+    MIC of its main organism, which `target` in the response names.
+- `probability` is the share to hold, from 0.5 to 0.99; 0.95 if omitted.
+- `samples` is the number of patients sampled, a whole number from 100 to
+  1,000; **400 if omitted, the app's own number**. See *Time and error*
+  below. `samples` x the doses given (the rows, and what scheduled rows
+  repeat to over `duration`) is 100,000 at most.
+- `seed` is the random seed, a whole number; omitted, it is the app's, so
+  the same request always returns the same answer and the answer is the
+  app's panel's.
+- `output` takes `interval` or `times`, as the fit's does, 2,000 times at
+  most.
+
+The response:
+
+```json
+{
+  "drug": {"Drug": "cefazolin", "ConcentrationUnits": "mcg/mL"},
+  "target": {"value": 2, "units": "mcg/mL", "basis": "threshold", "mic": 2,
+             "organism": "Staphylococcus aureus, methicillin-susceptible (MSSA)", "plotted": "unbound"},
+  "variability": [
+    {"Parameter": "CL1", "CV": 25.6, "LogSD": 0.252, "Source": "Komatsu 2024 Table 3 (version corrected 30 May 2024)", "PMID": 38771029},
+    {"Parameter": "V1", "CV": 44.2, "LogSD": 0.422, "Source": "...", "PMID": 38771029}
+  ],
+  "attainment": {"basis": "a priori", "measuredConcentrations": "not used",
+                 "betweenOccasionVariability": "not included", "residualError": "not included",
+                 "bias": "optimistic", "probability": 0.95, "samples": 400, "seed": 20261217,
+                 "standardError": 0.0109, "intervalLevel": 0.95},
+  "crossing": {"status": "falls", "time": 195, "earliest": 170, "latest": 205,
+               "roundedDownTo": 5, "step": 5},
+  "caveats": ["A priori: ...", "A little optimistic: ...", "The crossing time is far noisier ..."],
+  "timeseries": [
+    {"Time": 180, "Probability": 0.9625, "ProbabilityLow": 0.9391, "ProbabilityHigh": 0.9771,
+     "P05": 2.18, "P50": 5.05, "P95": 8.11},
+    {"Time": 240, "Probability": 1, "ProbabilityLow": 0.9905, "ProbabilityHigh": 1,
+     "P05": 30.1, "P50": 55.9, "P95": 106}
+  ],
+  "warnings": []
+}
+```
+
+- Times are minutes, whatever `timeUnit` was.
+- `timeseries`: `Probability` is the share of the sampled patients at or
+  above the target (0 to 1); `ProbabilityLow` and `ProbabilityHigh` are its
+  95% Monte-Carlo interval (Wilson's score interval for that many samples);
+  `P05`, `P50` and `P95` are the 5th, 50th and 95th percentiles of the
+  sampled concentrations. `?format=csv` returns this table alone.
+- `crossing.status` is `"falls"` (the share reaches `probability` and then
+  falls below it), `"held"` (it reaches it and holds it to the end of the
+  run) or `"never reached"`. Only `"falls"` has times; the others have
+  `null`.
+- `crossing.time` is the first time the share is below `probability` after
+  first reaching it, which is where a redose belongs, **rounded down to 5
+  minutes**. It is looked for every `crossing.step` minutes (5; more for a
+  run longer than about a week, which `step` then says) whatever times
+  `output` asks for.
+- `crossing.earliest` and `crossing.latest` are the ends of the stretch of
+  time about the crossing in which the Monte-Carlo interval of the share
+  includes `probability`: there the samples cannot say on which side of it
+  the true share lies, so they cannot place the crossing more closely.
+- `target.basis` is `"target"`, `"mic"` or `"threshold"`; `target.value` is
+  always on the plotted curve.
+- `variability` is what was sampled: each parameter's published
+  between-patient variability as a coefficient of variation in per cent and
+  as the standard deviation of its logarithm, with its source.
+- `attainment.standardError` is the standard error of a share equal to
+  `probability` at this number of samples, as a fraction (0.0109 is 1.1
+  points of a per cent).
+
+**Time and error.** A sampled patient is one simulation, about 0.015 s, so
+the request is answered in line: there is no job to poll and nothing is
+kept between requests. The number of samples sets both the time and the
+Monte-Carlo error, and the error is in the response beside every number it
+qualifies. For the request above:
+
+| `samples` | Time, about | Standard error at 95% | `crossing.time` (`earliest` to `latest`), minutes |
+|---|---|---|---|
+| 100 | 1.5 s | 2.2 points | 215 (110 to 225) |
+| 200 | 3 s | 1.5 points | 190 (155 to 210) |
+| 400 (default) | 5 s | 1.1 points | 195 (170 to 205) |
+| 1,000 | 15 s | 0.7 points | 205 (195 to 205) |
+
+Fewer than 100 samples are not taken: with every one of *n* sampled patients
+above the target, the lower bound of the share is *n* / (*n* + 3.84), which
+passes 95% only from 73 patients. A request that would take longer than the
+service gives one request is stopped (422).
+
+The probability is a statement about patients like this one under a
+published model. It is advisory, like everything stanpumpR computes; it is
+not a dosing instruction, and how it applies to a patient is a matter of
+clinical judgement.
 
 ---
 

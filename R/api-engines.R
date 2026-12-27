@@ -20,6 +20,9 @@
 #   * apiTdmFit(): POST /tdm/v1/fit, the Bayesian update of one drug in one
 #     patient from measured levels, through tdmEngineFit(), the function
 #     TDMEngineR's page calls, so the page and the API give the same numbers;
+#   * apiTdmAttainment(): POST /tdm/v1/attainment, the probability of target
+#     attainment, through targetAttainment(), the calculation of the app's
+#     panel: a priori, with no measured level (added 2026-12-27);
 #   * apiRouter() / run_apis(): the Simulation API at /, the TCI API at
 #     /tci/v1, and these two, in ONE plumber router, which the repository's
 #     root plumber.R hands a host that publishes from git.
@@ -423,6 +426,41 @@ apiTdmPatient <- function(patient)
   out[intersect(names(out), names(formals(recalculatePK)))]
 }
 
+# The time unit and the length of a TDM request, minutes
+apiTdmDuration <- function(request)
+{
+  unit <- apiChoice(apiField(request, "timeUnit", TIME_UNIT_DEFAULT), "timeUnit", names(TIME_UNITS))
+  duration <- apiField(request, "duration")
+  if (is.null(duration)) apiError("`duration` is required: the length of the simulation in ", unit, ".")
+  maximum <- minutesInUnit(apiNumber(duration, "duration", 0, Inf), unit)
+  if (maximum <= 0 || maximum > BAYES_MAX_TIME)
+    apiError("`duration` must be greater than 0 and at most ", BAYES_MAX_TIME / MINS_PER_DAY, " days.")
+  list(unit = unit, maximum = maximum)
+}
+
+# The doses of a TDM request: one drug's, times in minutes.  `what` is what
+# the endpoint computes ("a fit"), for the messages.
+apiTdmDoses <- function(request, unit, maximum, what)
+{
+  apiRefuseUnknownDoseFields(apiField(request, "doses"))
+  DT <- apiDoses(apiField(request, "doses"), unit, maximum, allowIllicit = FALSE,
+                 illicitOption = FALSE)
+  drug <- unique(DT$Drug)
+  if (length(drug) != 1)
+    apiError("`doses` names ", length(drug), " drugs (", paste(drug, collapse = ", "),
+             "); ", what, " is of one drug.")
+  named <- apiField(request, "drug")
+  if (!is.null(named) && !identical(as.character(apiScalar(named, "drug")), drug))
+    apiError("`drug` is '", named, "' and `doses` gives ", drug, ".")
+  if (!is.na(combinationProductFor(drug)) || drug %in% names(COMBINATION_PRODUCTS))
+    apiError(drug, " is a combination product; ", what, " is of one drug.")
+  repeats <- scheduledDoseCount(DT, maximum)
+  if (repeats > MAX_SCHEDULED_DOSES)
+    apiError("The scheduled doses repeat ", repeats, " times over `duration`, more than the ",
+             MAX_SCHEDULED_DOSES, " the service simulates.")
+  DT
+}
+
 #' The Bayesian update of one drug for an API request
 #'
 #' The work behind `POST /tdm/v1/fit`: the patient's own clearance and volume
@@ -449,31 +487,14 @@ apiTdmFit <- function(request)
   apiRequestShape(attr(request, "sent"), objects = c("patient", "output", "variability"),
                   tables = c("doses", "levels"))
   output <- apiObject(apiField(request, "output"), "output")
-  unit <- apiChoice(apiField(request, "timeUnit", TIME_UNIT_DEFAULT), "timeUnit", names(TIME_UNITS))
-  duration <- apiField(request, "duration")
-  if (is.null(duration)) apiError("`duration` is required: the length of the simulation in ", unit, ".")
-  maximum <- minutesInUnit(apiNumber(duration, "duration", 0, Inf), unit)
-  if (maximum <= 0 || maximum > BAYES_MAX_TIME)
-    apiError("`duration` must be greater than 0 and at most ", BAYES_MAX_TIME / MINS_PER_DAY, " days.")
+  span <- apiTdmDuration(request)
+  unit <- span$unit
+  maximum <- span$maximum
 
   rawPatient <- apiField(request, "patient")
   patient <- apiPatient(rawPatient)
-  apiRefuseUnknownDoseFields(apiField(request, "doses"))
-  DT <- apiDoses(apiField(request, "doses"), unit, maximum, allowIllicit = FALSE,
-                 illicitOption = FALSE)
+  DT <- apiTdmDoses(request, unit, maximum, "a fit")
   drug <- unique(DT$Drug)
-  if (length(drug) != 1)
-    apiError("`doses` names ", length(drug), " drugs (", paste(drug, collapse = ", "),
-             "); a fit is of one drug.")
-  named <- apiField(request, "drug")
-  if (!is.null(named) && !identical(as.character(apiScalar(named, "drug")), drug))
-    apiError("`drug` is '", named, "' and `doses` gives ", drug, ".")
-  if (!is.na(combinationProductFor(drug)) || drug %in% names(COMBINATION_PRODUCTS))
-    apiError(drug, " is a combination product; a fit is of one drug.")
-  repeats <- scheduledDoseCount(DT, maximum)
-  if (repeats > MAX_SCHEDULED_DOSES)
-    apiError("The scheduled doses repeat ", repeats, " times over `duration`, more than the ",
-             MAX_SCHEDULED_DOSES, " the service simulates.")
 
   levels <- apiTable(apiField(request, "levels"), "`levels`", TDM_API_LEVEL_FIELDS)
   if (nrow(levels) > MAX_DOSE_ROWS) apiError("`levels` has more than ", MAX_DOSE_ROWS, " rows.")
@@ -589,6 +610,323 @@ apiTdmFit <- function(request)
                         Individual = if (updated) predicted(done$individual) else rep(NA_real_, nrow(levels)),
                         Population = predicted(done$population)),
     timeseries = timeseries,
+    warnings = unique(warnings))
+}
+
+# ---- The probability of target attainment --------------------------------
+#
+# POST /tdm/v1/attainment: targetAttainment() (R/targetAttainment.R) with the
+# request checked first, as the gas API is simulateGasesBatch() and the fit
+# is tdmEngineFit().  It is what the Simulation API has no endpoint for: a
+# caller of /simulate can scale a patient's parameters (`pkMultipliers`) but
+# would have to find each drug's published variability, sample it, run every
+# sampled patient and count for itself.
+#
+# THE BLOCKING TIME, AND WHAT WAS DONE ABOUT IT (2026-12-27).  The request
+# this was written from gave one sample as 0.067 s and so 400 samples, the
+# app's own number, as 27 s, and asked for a deliberate choice between fewer
+# samples, a cache and an asynchronous job.  Measured before choosing: 83% of
+# one sample was antibioticMbcTable() rebuilding a constant table inside the
+# drug's model (R/antibioticMbc.R), not simulating.  With the table built
+# once a sample is 0.012 to 0.022 s here (cefazolin, cefepime, tobramycin,
+# amikacin; an 8-hour run with two doses to a 30-day run with ninety), so
+# the app's 400 samples are about 5 s and the request answers in line, with
+# no job and no cache:
+#   * an asynchronous job needs somewhere to keep it, and this service keeps
+#     nothing: Cloud Run starts an instance per caller (--concurrency 1), a
+#     poll may reach another instance, and an instance gets no CPU between
+#     requests (docs/api-hosting.md);
+#   * a cache answers only a request already made to the same instance, and
+#     a study sweeps patients and regimens, each a request not made before.
+# So the default is the app's TARGET_ATTAINMENT_SAMPLES, the same patients
+# (the same seed) the app's panel and targetAttainment() sample, and the
+# Monte-Carlo error that goes with the number of samples is in the response
+# beside every share it qualifies: a 95% interval at each time
+# (apiAttainmentInterval()), the standard error at the probability asked for
+# (1.1 points of a per cent at 400 samples and 95%, 2.2 at 100, 0.7 at 1,000),
+# and the times between which the samples cannot place the crossing
+# (apiAttainmentCrossing()).
+TDM_ATTAINMENT_REQUEST_FIELDS <- c("drug", "patient", "doses", "duration", "timeUnit",
+                                   "target", "mic", "probability", "samples", "seed", "output")
+TDM_ATTAINMENT_OUTPUT_FIELDS <- c("times", "interval")
+# What makes the patient an individual, which this calculation cannot take
+# (targetAttainmentProblem(): the posterior is narrower than the published
+# variability, so sampling that variability about a fitted patient overstates
+# the spread).  Refused with the reason, never ignored with a warning.
+TDM_ATTAINMENT_INDIVIDUAL_FIELDS <- c("levels", "pkMultipliers")
+# The patients sampled.  Fewer than 100 cannot show a share of 95% at all:
+# with every one of n samples above the target the 95% lower bound of the
+# share is n / (n + 3.84), which passes 0.95 only from n = 73.  1,000 is
+# about 13 to 22 s here.
+TDM_ATTAINMENT_MIN_SAMPLES <- 100L
+TDM_ATTAINMENT_MAX_SAMPLES <- 1000L
+# The work, bounded before a patient is sampled: samples x the doses given
+# (the rows, and what the scheduled rows repeat to), each sample costing
+# about 0.012 s and 0.0001 s more per dose.  400 samples of a regimen of 250
+# doses, or 1,000 of one of 100, are about 15 to 25 s.
+TDM_ATTAINMENT_MAX_WORK <- 100000
+# the share of patients to hold: the app's 95% unless the request says
+TDM_ATTAINMENT_PROBABILITY <- c(0.5, 0.99)
+# The crossing is looked for on a grid of its own, every
+# TARGET_ATTAINMENT_ROUNDING minutes (more for a run too long for this many
+# points), so that it does not move with the times a request asks to read
+TDM_ATTAINMENT_MAX_GRID <- 2000L
+TDM_ATTAINMENT_MAX_TIMES <- 2000L
+# the level of the Monte-Carlo interval
+TDM_ATTAINMENT_LEVEL <- 0.95
+
+# What a caller acting on the number needs to know, said in every response
+# (a function, this file being read before R/constants.R)
+apiAttainmentCaveats <- function() c(
+  paste("A priori: the probability is computed from the patient's covariates and the drug's",
+        "published between-patient variability. No measured concentration is used, and it",
+        "cannot be combined with an individualized fit (POST /tdm/v1/fit)."),
+  paste("A little optimistic: between-occasion variability is not included, because almost no",
+        "source publishes it, and each parameter is sampled on its own, the sources printing",
+        "no covariance."),
+  paste("The crossing time is far noisier than the probability. It is rounded down to",
+        TARGET_ATTAINMENT_ROUNDING, "minutes and must not be reported to the minute;",
+        "`earliest` and `latest` are the times between which the samples cannot place it."))
+
+# The drugs whose target attainment can be computed: a published variability
+# read in its source (the registry read once, where
+# targetAttainmentCandidates() reads it once per drug)
+apiAttainmentDrugs <- function()
+{
+  x <- pkVariabilityTable()
+  unique(x$drug[x$parameter %in% PK_MULTIPLIER_PARAMETERS & x$verification %in% PK_VARIABILITY_READ])
+}
+
+# The Monte-Carlo interval of a share estimated from n sampled patients:
+# Wilson's score interval, which stays inside 0 to 1 and has a width at a
+# share of 0 or 1, where the usual p +/- z sqrt(p (1 - p) / n) has none.
+apiAttainmentInterval <- function(p, n, level = TDM_ATTAINMENT_LEVEL)
+{
+  z <- stats::qnorm(1 - (1 - level) / 2)
+  centre <- (p + z^2 / (2 * n)) / (1 + z^2 / n)
+  half <- z * sqrt(p * (1 - p) / n + z^2 / (4 * n^2)) / (1 + z^2 / n)
+  list(lower = pmax(0, centre - half), upper = pmin(1, centre + half))
+}
+
+# The crossing a redose belongs at, and how well the samples place it.
+# `time` is the app's own (targetAttainmentShortfall(), rounded down by
+# targetAttainmentRoundedTime()): the first time the share is below
+# `probability` after first reaching it.  `earliest` and `latest` are the ends
+# of the run of times about it at which the share's Monte-Carlo interval
+# holds `probability`, so that the samples cannot say on which side of it the
+# true share lies; the run starts no earlier than the share first reached
+# `probability`.  A regimen that never reaches it, or holds it to the end,
+# has no time.
+apiAttainmentCrossing <- function(pta, probability, n)
+{
+  none <- list(time = NULL, earliest = NULL, latest = NULL)
+  reached <- which(pta$probability >= probability)
+  if (length(reached) == 0) return(c(list(status = "never reached"), none))
+  when <- targetAttainmentShortfall(pta, probability)
+  if (is.na(when)) return(c(list(status = "held"), none))
+  interval <- apiAttainmentInterval(pta$probability, n)
+  unresolved <- interval$lower < probability & interval$upper >= probability
+  i <- match(when, pta$Time)
+  first <- i
+  while (first > reached[1] && unresolved[first - 1]) first <- first - 1
+  last <- i
+  while (unresolved[last] && last < nrow(pta) && unresolved[last + 1]) last <- last + 1
+  up <- function(t) ceiling(t / TARGET_ATTAINMENT_ROUNDING - 1e-9) * TARGET_ATTAINMENT_ROUNDING
+  list(status = "falls",
+       time = targetAttainmentRoundedTime(when),
+       earliest = targetAttainmentRoundedTime(pta$Time[first]),
+       latest = min(up(pta$Time[last]), up(max(pta$Time))))
+}
+
+#' The probability of target attainment for an API request
+#'
+#' The work behind `POST /tdm/v1/attainment`: the share of patients like this
+#' one whose concentration of one drug is at or above a target at each time,
+#' and the time that share falls below the probability asked for.  It is
+#' [targetAttainment()], the calculation of the app's panel, with the request
+#' checked first: an a priori calculation from the patient's covariates and
+#' the drug's published between-patient variability, with no measured
+#' concentration.
+#'
+#' @param request the request as a list (a parsed JSON object): `patient`,
+#'   `doses` (of one drug) and `duration` as [apiSimulate()] takes them, and
+#'   optionally `timeUnit`, `target` (a concentration in the units the drug
+#'   is plotted in) or `mic` (free drug, mg/L, for an antibiotic; with
+#'   neither, the drug's own threshold), `probability` (the share to hold,
+#'   0.95), `samples` (the patients sampled, 400), `seed` and `output`
+#'   (`times` or `interval`).  A request with `levels` or `pkMultipliers` is
+#'   refused: the calculation cannot be combined with an individualized
+#'   patient.
+#' @returns a list: `meta`, `patient`, `drug`, `target`, `variability` (the
+#'   published between-patient variability sampled), `attainment` (what was
+#'   computed and the Monte-Carlo error that goes with the number of
+#'   samples), `crossing` (when the share falls below the probability, rounded
+#'   down to 5 minutes, and the times between which the samples cannot place
+#'   it), `caveats`, `timeseries` (the share with its Monte-Carlo interval
+#'   and the 5th, 50th and 95th percentiles of the concentration) and
+#'   `warnings`.
+#' @export
+apiTdmAttainment <- function(request)
+{
+  if (!is.list(request) || is.data.frame(request))
+    apiError("The request must be a JSON object with `patient`, `doses` and `duration`.")
+  apiRequestShape(attr(request, "sent"), objects = c("patient", "output"), tables = "doses")
+  for (field in TDM_ATTAINMENT_INDIVIDUAL_FIELDS) {
+    given <- apiField(request, field)
+    if (length(given) > 0 && !(is.data.frame(given) && nrow(given) == 0))
+      apiError("`", field, "` cannot be used here. The probability of target attainment is an a ",
+               "priori calculation: the patient's covariates and the drug's published ",
+               "between-patient variability go in, and no measured concentration does. A patient ",
+               "whose parameters have been individualized is no longer a draw from that ",
+               "population, and sampling the published variability about the fitted patient ",
+               "would overstate the spread. Send the request without `", field, "` for the a ",
+               "priori probability; POST /tdm/v1/fit gives the individualized curve.")
+  }
+  output <- apiObject(apiField(request, "output"), "output")
+  span <- apiTdmDuration(request)
+  unit <- span$unit
+  maximum <- span$maximum
+  rawPatient <- apiField(request, "patient")
+  patient <- apiPatient(rawPatient)
+  DT <- apiTdmDoses(request, unit, maximum, "a probability of target attainment")
+  drug <- unique(DT$Drug)
+
+  whole <- function(name, default, min, max) {
+    v <- apiField(request, name)
+    if (is.null(v)) return(default)
+    v <- apiNumber(v, name, min, max)
+    if (v != round(v)) apiError("`", name, "` must be a whole number.")
+    as.integer(v)
+  }
+  samples <- whole("samples", TARGET_ATTAINMENT_SAMPLES, TDM_ATTAINMENT_MIN_SAMPLES,
+                   TDM_ATTAINMENT_MAX_SAMPLES)
+  seed <- whole("seed", TARGET_ATTAINMENT_SEED, 0, .Machine$integer.max)
+  probability <- apiField(request, "probability")
+  probability <- if (is.null(probability)) TARGET_ATTAINMENT_PROBABILITY
+                 else apiNumber(probability, "probability", TDM_ATTAINMENT_PROBABILITY[1],
+                                TDM_ATTAINMENT_PROBABILITY[2])
+
+  # The drug: one whose published variability has been read in its source.
+  # Never a generic prior in its place.
+  refuse <- function(why)
+    apiError("The probability of target attainment cannot be computed for ", drug, " because ",
+             why, ". GET /tdm/v1/drugs marks the drugs it can be computed for (`Attainment`).")
+  why <- targetAttainmentProblem(drug)
+  if (!is.null(why)) refuse(why)
+  if (!drug %in% positiveDoseDrugs(DT[DT$Time <= maximum, , drop = FALSE]))
+    apiError("`doses` gives no dose of ", drug, " above 0 within `duration`.")
+  entry <- do.call(recalculatePK, c(list(NULL, getDrugDefaultsGlobal(), DT),
+                                    apiTdmPatient(patient)))[[drug]]
+  why <- targetAttainmentProblem(drug, entry)
+  if (!is.null(why)) refuse(why)
+  units <- apiConcentrationUnits(entry$Concentration.Units)
+
+  # The target: the request's, on the plotted curve; or its MIC, free drug,
+  # put on the plotted curve as the drug's own threshold is; or that
+  # threshold (for an antibiotic, free drug at the MIC of its main organism)
+  given <- apiField(request, "target")
+  mic <- apiField(request, "mic")
+  if (!is.null(given) && !is.null(mic))
+    apiError("Give `target` (a concentration on the plotted curve) or `mic` (free drug), not both.")
+  row <- antibioticMic(drug)
+  target <- list(units = units)
+  if (!is.null(mic)) {
+    if (is.null(row) || !identical(entry$Concentration.Units, "mcg"))
+      apiError("`mic` is for an antibiotic whose curve is in mg/L (mcg/mL); for ", drug,
+               " give `target`, a concentration in ", units, ".")
+    mic <- apiNumber(mic, "mic", 0, MAX_DOSE_VALUE)
+    if (mic <= 0) apiError("`mic` must be above 0.")
+    target <- c(list(value = antibioticPlottedConcentration(drug, mic)), target,
+                list(basis = "mic", mic = mic, plotted = row$Plotted))
+  } else if (!is.null(given)) {
+    given <- apiNumber(given, "target", 0, MAX_DOSE_VALUE)
+    if (given <= 0) apiError("`target` must be above 0.")
+    target <- c(list(value = given), target, list(basis = "target"))
+  } else {
+    target <- c(list(value = targetAttainmentTarget(entry)), target, list(basis = "threshold"),
+                if (!is.null(row)) list(mic = row$MIC, organism = row$Organism, plotted = row$Plotted))
+  }
+
+  times <- apiOutputTimes(output, unit, maximum, maxPoints = TDM_ATTAINMENT_MAX_TIMES,
+                          pointsName = "times at most", native = FALSE)
+  step <- TARGET_ATTAINMENT_ROUNDING *
+    max(1, ceiling(maximum / (TARGET_ATTAINMENT_ROUNDING * (TDM_ATTAINMENT_MAX_GRID - 1))))
+  grid <- unique(c(seq(0, maximum, by = step), maximum))
+
+  doses <- nrow(DT) + scheduledDoseCount(DT, maximum)
+  if (samples * doses > TDM_ATTAINMENT_MAX_WORK)
+    apiError("The request asks for ", format(samples, big.mark = ","), " samples of a regimen of ",
+             format(doses, big.mark = ","), " doses; samples x doses is ",
+             format(TDM_ATTAINMENT_MAX_WORK, big.mark = ","), " at most in one request. Ask for ",
+             "fewer `samples` (", TDM_ATTAINMENT_MIN_SAMPLES, " at least) or a shorter regimen.")
+
+  warnings <- as.character(c(
+    apiUnknownFields(request, c(TDM_ATTAINMENT_REQUEST_FIELDS, TDM_ATTAINMENT_INDIVIDUAL_FIELDS),
+                     "the request"),
+    apiUnknownFields(rawPatient, API_PATIENT_FIELDS, "`patient`"),
+    apiUnknownFields(output, TDM_ATTAINMENT_OUTPUT_FIELDS, "`output`"),
+    if (any(DT$Time > maximum))
+      paste0("Doses after the end of the simulation are ignored (", drug, ").")))
+
+  covariates <- patient[setdiff(intersect(names(patient), names(formals(simulateDrugsWithCovariates))),
+                                c("weight", "height", "age", "sex"))]
+  covariates <- covariates[!vapply(covariates, is.null, logical(1))]
+  at <- sort(unique(c(grid, times)))
+  pta <- withCallingHandlers(
+    tryCatch(
+      do.call(targetAttainment, c(
+        list(dose = DT, events = data.frame(Time = numeric(0), Event = character(0)),
+             weight = patient$weight, height = patient$height, age = patient$age,
+             sex = patient$sex, maximum = maximum, drug = drug, target = target$value,
+             times = at, n = samples, seed = seed),
+        covariates)),
+      error = function(e) {
+        if (inherits(e, "stanpumpr_api_error") || isTimeLimitError(e)) stop(e)
+        apiError("The probability of target attainment failed: ", conditionMessage(e), status = 422L)
+      }),
+    warning = function(w) {
+      warnings <<- c(warnings, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+  if (is.null(pta))
+    apiError("The probability of target attainment could not be computed for ", drug, ".",
+             status = 422L)
+
+  interval <- apiAttainmentInterval(pta$probability, samples)
+  series <- data.frame(Time = pta$Time, Probability = pta$probability,
+                       ProbabilityLow = interval$lower, ProbabilityHigh = interval$upper,
+                       P05 = pta$p05, P50 = pta$p50, P95 = pta$p95)
+  series <- series[match(times, pta$Time), , drop = FALSE]
+  rownames(series) <- NULL
+  crossing <- apiAttainmentCrossing(pta[pta$Time %in% grid, , drop = FALSE], probability, samples)
+
+  omega <- attr(pta, "omega")
+  registry <- pkVariabilityTable()
+  registry <- registry[match(paste(drug, names(omega)), paste(registry$drug, registry$parameter)), ]
+  list(
+    meta = apiMeta(TDM_API_VERSION, duration = maximum, reference = "https://stanpumpr.io"),
+    patient = patient[c("weight", "height", "age", "sex")],
+    drug = list(Drug = drug, ConcentrationUnits = units),
+    target = target,
+    variability = data.frame(Parameter = toupper(names(omega)),
+                             CV = 100 * sqrt(exp(as.numeric(omega)^2) - 1),
+                             LogSD = as.numeric(omega),
+                             Source = registry$source, PMID = registry$pmid,
+                             stringsAsFactors = FALSE),
+    attainment = list(
+      basis = "a priori",
+      measuredConcentrations = "not used",
+      betweenOccasionVariability = "not included",
+      residualError = "not included",
+      bias = "optimistic",
+      probability = probability,
+      samples = samples,
+      seed = seed,
+      standardError = sqrt(probability * (1 - probability) / samples),
+      intervalLevel = TDM_ATTAINMENT_LEVEL),
+    crossing = c(crossing, list(roundedDownTo = TARGET_ATTAINMENT_ROUNDING, step = step)),
+    caveats = I(apiAttainmentCaveats()),
+    timeseries = series,
     warnings = unique(warnings))
 }
 
@@ -801,10 +1139,13 @@ tdmApiRouter <- function()
         catalog <- catalog[!catalog$Drug %in% names(COMBINATION_PRODUCTS), , drop = FALSE]
         # the drugs TDMEngineR's page offers: those with a drawn therapeutic range
         catalog$TDMEngineR <- catalog$Drug %in% tdmEngineDrugChoices()
+        # those POST /tdm/v1/attainment can compute: a published
+        # between-patient variability read in its source
+        catalog$Attainment <- catalog$Drug %in% apiAttainmentDrugs()
         catalog$Units <- lapply(strsplit(catalog$Units, ",", fixed = TRUE), I)
         catalog
       }),
-    posts = list("/fit" = apiTdmFit))
+    posts = list("/fit" = apiTdmFit, "/attainment" = apiTdmAttainment))
 }
 
 # The largest response the host can deliver, in bytes, or NA for no limit.

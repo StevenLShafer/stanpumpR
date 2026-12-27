@@ -6,7 +6,7 @@ stanpumpR has five web APIs, so that another program can ask for what the apps c
 |---|---|---|
 | Simulation | `/simulate` | The plasma and effect-site concentrations of every drug in a dose table, as stanpumpR plots them |
 | Gas engine | `/gas/v1/simulate` | The inhaled agents, oxygen, carbon dioxide, MAC and saturation, as stanpumpR and GasEngineR compute them, for one run or many |
-| Therapeutic drug monitoring | `/tdm/v1/fit` | The patient's own clearance and volume of one drug from measured concentrations, as TDMEngineR and the Therapeutic Drug Monitoring panel compute them |
+| Therapeutic drug monitoring | `/tdm/v1/fit`, `/tdm/v1/attainment` | The patient's own clearance and volume of one drug from measured concentrations, as TDMEngineR and the Therapeutic Drug Monitoring panel compute them; and, before any level is measured, the probability that a regimen keeps patients like this one above a target, as the app's *Probability of target attainment* panel computes it |
 | TCI | `/tci/v1/drugs/{drug}/rate` | The next infusion rate for a target-controlled infusion pump |
 | Digests | `/digests/v1/search` | The evidence cards for the papers stanpumpR's models were built from or checked against, searched by word, drug or kind |
 
@@ -20,7 +20,7 @@ The service has three addresses, one beside each app. Every one of them serves a
 |---|---|---|
 | `https://api.stanpumpR.io` | stanpumpR | `https://api.stanpumpR.io/simulate` and `https://api.stanpumpR.io/tci/v1` |
 | `https://api.GasEngineR.io` | GasEngineR | `https://api.GasEngineR.io/gas/v1/simulate` |
-| `https://api.TDMEngineR.io` | TDMEngineR | `https://api.TDMEngineR.io/tdm/v1/fit` |
+| `https://api.TDMEngineR.io` | TDMEngineR | `https://api.TDMEngineR.io/tdm/v1/fit` and `https://api.TDMEngineR.io/tdm/v1/attainment` |
 
 The three addresses are in service (since 2026-12-25). `https://api.stanpumpR.io/health` answers with the version and the commit of the code that is running. You can also run the service yourself (see *Running the service* below), which on your own computer is at `http://127.0.0.1:8000`.
 
@@ -37,7 +37,8 @@ In the table below `{BASE_URL}` is any of the three addresses, or your own serve
 | `GET` | `{BASE_URL}/gas/v1/parameters` | The model parameters and settings a request may change |
 | `GET` | `{BASE_URL}/gas/v1/health` | Is the gas API running |
 | `POST` | `{BASE_URL}/tdm/v1/fit` | Fit one drug to measured concentrations |
-| `GET` | `{BASE_URL}/tdm/v1/drugs` | The drugs, their dose units and concentration units |
+| `POST` | `{BASE_URL}/tdm/v1/attainment` | The probability of target attainment: the share of patients like this one above a target at each time, and when it falls below 95% |
+| `GET` | `{BASE_URL}/tdm/v1/drugs` | The drugs, their dose units and concentration units, and which of them each endpoint takes |
 | `GET` | `{BASE_URL}/tdm/v1/health` | Is the TDM API running |
 | `GET` | `{BASE_URL}/digests/v1/search?q=...` | Search the digest cards |
 | `GET` | `{BASE_URL}/digests/v1/cards/{id}` | One card, by its name or its paper's PubMed identifier |
@@ -94,6 +95,22 @@ curl -X POST http://127.0.0.1:8000/tdm/v1/fit -H "Content-Type: application/json
 ```
 
 The answer's `estimate` gives the patient's clearance and volume as multiples of the published model's. It describes the patient the measured concentrations found. It is not a dose recommendation.
+
+And this asks how long 2 g of cefazolin, given again at four hours, keeps patients like this one above the drug's threshold:
+
+```
+curl -X POST http://127.0.0.1:8000/tdm/v1/attainment -H "Content-Type: application/json" -d '{
+  "patient": {"weight": 70, "height": 170, "age": 40, "sex": "male", "creatinine": 0.9},
+  "timeUnit": "hours",
+  "duration": 8,
+  "doses": [
+    {"Drug": "cefazolin", "Time": 0, "Dose": 2000, "Units": "mg"},
+    {"Drug": "cefazolin", "Time": 4, "Dose": 2000, "Units": "mg"}
+  ]
+}'
+```
+
+The answer's `timeseries` gives, at each time, the share of 400 sampled patients at or above the target, and `crossing` the time that share falls below 95%: 195 minutes here, so by the second dose at four hours about one patient in seven is below it. Three things about that number are in every answer. It is computed before any level is measured, from the drug's published between-patient variability, and cannot be combined with a fit to levels. It is a little optimistic, because variability from one day to the next in the same patient is not in it. And the crossing time is much less certain than the share, so it is rounded down to five minutes and comes with the earliest and latest times the samples allow (170 and 205 minutes here). It takes only the drugs whose variability has been read in its source, which `GET /tdm/v1/drugs` marks.
 
 ## Running the service
 

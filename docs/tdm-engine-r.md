@@ -86,6 +86,14 @@ Every link is untrusted input on both sides.
 
 Shafer will then ask for an audit of both user interfaces (2026-12-15).
 
+## The API
+
+*Added 2026-12-27.* TDMEngineR's calculations are also served over HTTP, under `/tdm/v1` of the one router every API of the package shares (`apiRouter()`, `R/api-engines.R`; guide `inst/apidocs/api.md`), at `https://api.TDMEngineR.io`. The page is a Shiny app on Posit Connect Cloud, which publishes no R content but Shiny apps, so the API is not there: it is the container on Google Cloud Run that `docs/api-hosting.md` describes, and a new endpoint is live only once that service is deployed again.
+
+- `POST /tdm/v1/fit` is `tdmEngineFit()`, the page's own update (2026-12-25).
+- `POST /tdm/v1/attainment` is `targetAttainment()`, the probability of target attainment (2026-12-27). It is not on TDMEngineR's page: it is an a priori calculation, made before any level exists, and it refuses a request that carries levels.
+- **Suggest a schedule has no endpoint, and that is a decision for Shafer** `[decision]`. `tdmSchedule()` is free of Shiny and would take the fit's request with one more object (the dialog's entries, each defaulting as `tdmScheduleDefaults()` seeds the dialog) and return the dose rows. Three things argue for waiting: a path under `/tdm/v1` may only add and never change a meaning, while the schedule's own rules are the provisional ones of `docs/tdm-dose-schedule.md` (*Phase 1 as built*) and its rounding is about to change from a step to tablet strengths (decision 2 above); it is a fit and a lattice search in one request, each allowed 30 seconds, against the service's 55; and warfarin and phenytoin are refused until step 2 of the Bayesian review.
+
 ## Decisions for Shafer
 
 All eight were settled on 2026-12-15; this section is the record. Implementation (phases 1-5) can begin.

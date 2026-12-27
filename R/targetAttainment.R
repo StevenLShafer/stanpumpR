@@ -71,14 +71,23 @@
 #
 # WHAT IT COSTS
 # =============
-# One sample is a PK rebuild and a simulation: measured here on 2026-12-17,
-# 0.067 s for cefazolin over an 8-hour plot at 200 output times, of which the
-# getDrugPK() rebuild is 0.028 s and the rest is the simulation and the dose
-# table.  TARGET_ATTAINMENT_SAMPLES (400) is therefore about 27 s, which is why
-# no reactive output calls this on every redraw.  A caller that wants it on the
-# plot must cache it on a key, as processdoseTable() caches a simulation; the
-# app does (targetAttainmentRuns() in app_server.R), and the page's Working
-# cover carries the wait.
+# One sample is a PK rebuild and a simulation: 0.012 to 0.022 s here since
+# 2026-12-27 (cefazolin, cefepime, tobramycin and amikacin, from an 8-hour run
+# with two doses to a 30-day run with ninety; the number of output times
+# hardly moves it), so TARGET_ATTAINMENT_SAMPLES (400) is about 5 s.  That is
+# still why no reactive output calls this on every redraw.  A caller that wants
+# it on the plot must cache it on a key, as processdoseTable() caches a
+# simulation; the app does (targetAttainmentRuns() in app_server.R), and the
+# page's Working cover carries the wait.
+#
+# Until that day it was 0.067 s a sample and 27 s for the 400, as measured on
+# 2026-12-17, and five sixths of it was not this calculation at all: every
+# antibiotic's model reads its band from antibioticMbcTable(), which rebuilt
+# its constant table of some ninety rows on every call (R/antibioticMbc.R,
+# where it is now built once per process).  Found by profiling a sample while
+# the HTTP endpoint was designed (apiTdmAttainment() in R/api-engines.R), whose
+# first question was how to live with 27 s.  MEASURE WHERE A COST LIES BEFORE
+# DESIGNING AROUND IT.
 #
 # The crossing time is much noisier than the probability, because near the
 # crossing the probability curve is nearly flat: at n = 50, 100, 200 and 400 the
