@@ -295,7 +295,7 @@
           },
           "rateResolution": {
             "type": "number",
-            "description": "In `[maxRate/1e6, maxRate/10]`. The rate is rounded down to a multiple of it.",
+            "description": "In `[maxRate/1e9, maxRate/10]`. The rate is rounded down to a multiple of it.",
             "minimum": 0, "exclusiveMinimum": true
           },
           "currentRate": {
@@ -666,7 +666,7 @@
               "serverClockSkew": { "type": "number", "description": "s between the controller's clock and the server's before CLOCK_SKEW", "example": 30 },
               "maxRate": { "type": "number", "description": "the largest of `maxRateByUnits`; the ceiling on `pump.maxRate` is the entry for its `rateUnits`", "example": 600000000 },
               "maxRateByUnits": { "type": "object", "description": "the ceiling on `pump.maxRate`, by `pump.rateUnits`", "additionalProperties": { "type": "number" }, "example": { "mL/hr": 10000, "mg/min": 10000 } },
-              "minResolutionShare": { "type": "number", "description": "`pump.rateResolution` is at least this share of `pump.maxRate`", "example": 0.000001 },
+              "minResolutionShare": { "type": "number", "description": "`pump.rateResolution` is at least this share of `pump.maxRate`", "example": 0.000000001 },
               "minInfusate": { "type": "number", "description": "the least `infusate.concentration`, in its own units (mg/mL or mcg/mL)", "example": 0.001 },
               "targetCeiling": { "type": "number", "description": "x the drug's typical upper value", "example": 5 },
               "onTarget": { "type": "number", "description": "the fraction of the target that counts as on target", "example": 0.01 },

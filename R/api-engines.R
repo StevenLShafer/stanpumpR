@@ -892,7 +892,8 @@ apiRouter <- function(router = NULL, docs = FALSE)
         toupper(as.character(req$REQUEST_METHOD)) %in% c("GET", "HEAD")) {
       res$status <- 200L
       res$setHeader("Content-Type", "text/plain; charset=utf-8")
-      res$body <- API_ROBOTS_TXT
+      # A HEAD answer has the headers and no body.
+      if (toupper(as.character(req$REQUEST_METHOD)) == "GET") res$body <- API_ROBOTS_TXT
       return(res)
     }
     plumber::forward()

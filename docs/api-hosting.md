@@ -203,7 +203,10 @@ switch above is the answer to the first. It was run on 2026-12-27, the
 script's first run against Google Cloud: the service has run as
 `stanpumpr-api-run` since revision `stanpumpr-api-00008-rxw`, with all
 traffic on it and every check answering 200, and `cloudbuild.yaml` now
-names that account (`_RUNTIME_ACCOUNT`), so a deploy keeps it. Left for
+names that account (`_RUNTIME_ACCOUNT`), so a deploy keeps it. That also
+means the script's command for going back lasts only until the next deploy:
+to go back for good, take the `--service-account` line out of
+`cloudbuild.yaml` as well. Left for
 afterwards, none urgent: a build account of its own with only what a build
 needs, the two `run.app` addresses that answer beside the three `api.`
 hosts, about fifteen default APIs nothing here uses, the build bucket's

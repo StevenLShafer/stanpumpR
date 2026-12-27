@@ -1267,7 +1267,9 @@ TCI_API_MAX_RATE_BY_UNITS <- c(
 TCI_API_MAX_RATE <- max(TCI_API_MAX_RATE_BY_UNITS)   # the largest of them, for /limits' older field
 # pump.rateResolution is at least this share of pump.maxRate: 1e-320 was a
 # finite number the rounding could not carry, answered 500 (the same audit).
-TCI_API_MIN_RESOLUTION_SHARE <- 1e-6
+# A billionth, not a millionth: a pump of 1200 mL/hr that steps by 0.001 is a
+# plausible one, and a millionth refused it (CodeRabbit on PR 1472).
+TCI_API_MIN_RESOLUTION_SHARE <- 1e-9
 # A JSON number at or past 2^53 is no longer read exactly (9007199254740993
 # arrives as ...992), so none is taken: no field here has a use for one.
 TCI_API_MAX_EXACT <- 2^53

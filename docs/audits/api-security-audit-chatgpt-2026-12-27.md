@@ -99,7 +99,7 @@ Steven L. Shafer's decisions on what was left for him:
 - **F5 and F6, and the bounds in general** ("OK, but pretty extreme. Should
   we narrow them so they don't look ridiculous?", then "I accept your
   recommendations"): a number at or past 2^53 is 422 `INVALID_VALUE`;
-  `pump.rateResolution` is at least a millionth of `pump.maxRate`; and
+  `pump.rateResolution` is at least a billionth of `pump.maxRate`; and
   `pump.maxRate` has a ceiling for each rate unit in place of one 1e5 for
   all. Tests in `test-tci-api.R`. The 1e308 mg/kg bolus in the history and
   the second of `60` were not part of this and are as they were.

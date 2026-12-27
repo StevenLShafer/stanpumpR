@@ -915,6 +915,9 @@ test_that("/robots.txt lets every crawler read everything", {
   expect_match(body, "User-agent: *", fixed = TRUE)
   expect_match(body, "Allow: /", fixed = TRUE)
   expect_false(grepl("Disallow", body, fixed = TRUE))
+  head <- apiRouter()$call(rookRequest("HEAD", "/robots.txt"))
+  expect_equal(head$status, 200L)
+  expect_true(!nzchar(paste(as.character(head$body), collapse = "")))
   # Nothing else at that depth is taken for it.
   expect_equal(apiRouter()$call(rookRequest("GET", "/robots.txt.bak"))$status, 404L)
 })

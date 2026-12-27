@@ -1285,12 +1285,13 @@ tciApiValidate <- function(request, drug, w)
   rateResolution <- tciApiNumber(pump$rateResolution, "/pump/rateResolution", required = FALSE,
                                  min = 0, openMin = TRUE, max = maxRate / 10,
                                  maxName = "maxRate / 10")
-  # The floor is inclusive, and the two numbers are parsed apart: 4.9e-6 is
-  # less than 4.9 * 1e-6 in binary, so the comparison allows for rounding.
+  # The floor is inclusive, and the two numbers are parsed apart: a decimal
+  # exactly at the floor can be less than maxRate times the share in binary
+  # (0.0000049 < 4.9 * 1e-6), so the comparison allows for rounding.
   if (!is.null(rateResolution) &&
       rateResolution < maxRate * TCI_API_MIN_RESOLUTION_SHARE * (1 - 1e-9))
     tciApiStop(422L, "INVALID_VALUE",
-               sprintf("/pump/rateResolution must be at least a millionth of maxRate (%g)",
+               sprintf("/pump/rateResolution must be at least a billionth of maxRate (%g)",
                        maxRate * TCI_API_MIN_RESOLUTION_SHARE), "/pump/rateResolution")
   currentRate <- tciApiNumber(pump$currentRate, "/pump/currentRate", required = FALSE, min = 0)
   state <- tciApiString(pump$state, "/pump/state", required = FALSE, allowed = TCI_API_PUMP_STATES)

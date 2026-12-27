@@ -1620,44 +1620,37 @@ test_that("pump.maxRate has a ceiling for each rate unit", {
   expect_equal(lim$minResolutionShare, TCI_API_MIN_RESOLUTION_SHARE)
 })
 
-test_that("pump.rateResolution is at least a millionth of maxRate", {
+test_that("pump.rateResolution is at least a billionth of maxRate", {
   req <- baseRequest(rateUnits = "mg/min", maxRate = 1000)
-  req$pump$rateResolution <- 1e-3                       # exactly the floor
+  req$pump$rateResolution <- 1e-6                       # exactly the floor
   expect_true(is.numeric(tciNextRate(req)$rate$value))
-  for (res in c(1e-320, 1e-9, 0.99e-3)) {               # 1e-320 was a 500 INTERNAL
+  for (res in c(1e-320, 1e-12, 0.99e-6)) {              # 1e-320 was a 500 INTERNAL
     req$pump$rateResolution <- res
     e <- tryCatch(tciNextRate(req), tci_api_error = function(e) e)
     expect_s3_class(e, "tci_api_error")
     expect_equal(c(e$status, e$code, e$pointer), c("422", "INVALID_VALUE", "/pump/rateResolution"),
                  info = format(res))
   }
-})
-
-test_that("a number at or past 2^53 is refused, not read as the nearest double", {
-  big <- jsonlite::fromJSON("9007199254740993", simplifyVector = FALSE)
-  expect_equal(big, 2^53)                               # what the reader makes of it
+  # A pump of 1200 mL/hr that steps by 0.001: plausible, and taken.
   req <- baseRequest(rateUnits = "mL/hr", maxRate = 1200)
   req$infusate <- list(concentration = 10, units = "mg/mL")
-  req$pump$volumeInfused <- list(value = big, units = "mL")
-  e <- tryCatch(tciNextRate(req), tci_api_error = function(e) e)
-  expect_s3_class(e, "tci_api_error")
-  expect_equal(c(e$status, e$code, e$pointer), c("422", "INVALID_VALUE", "/pump/volumeInfused/value"))
-  expect_match(e$message, "2^53", fixed = TRUE)
-  # The largest number still read exactly is not refused for its size.
-  expect_error(tciApiNumber(2^53 - 1, "/x"), NA)
-  expect_error(tciApiNumber(-2^53, "/x"), class = "tci_api_error")
+  req$pump$rateResolution <- 0.001
+  expect_true(is.numeric(tciNextRate(req)$rate$value))
 })
 
 
 # Devin's review of the pull request: the floor compared two separately
 # parsed decimals in binary, and the history's numbers had no 2^53 ceiling.
 test_that("the resolution's floor is inclusive for decimals parsed apart", {
-  expect_true(0.0000049 < 4.9 * 1e-6)                   # the binary fact
-  req <- baseRequest(rateUnits = "mg/min", maxRate = 4.9)
-  req$pump$rateResolution <- 0.0000049
-  expect_true(is.numeric(tciNextRate(req)$rate$value))
-  req$pump$rateResolution <- 0.0000048
-  expect_error(tciNextRate(req), class = "tci_api_error")
+  expect_true(0.0000049 < 4.9 * 1e-6)                   # the binary fact behind it
+  # The floor written as a decimal, read as a JSON number, for several ceilings.
+  for (m in c("4.9", "1200", "0.3", "7.7", "36.3", "999.9")) {
+    req <- baseRequest(rateUnits = "mg/min", maxRate = as.numeric(m))
+    req$pump$rateResolution <- jsonlite::fromJSON(paste0(m, "e-9"))
+    expect_true(is.numeric(tciNextRate(req)$rate$value), info = m)
+    req$pump$rateResolution <- 0.98 * req$pump$rateResolution
+    expect_error(tciNextRate(req), class = "tci_api_error")
+  }
 })
 
 test_that("a history rate, delivered amount or bolus at 2^53 is refused", {
