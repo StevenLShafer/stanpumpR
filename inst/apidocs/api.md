@@ -853,8 +853,8 @@ The request:
   below. `samples` x the doses given (the rows, and what scheduled rows
   repeat to over `duration`) is 100,000 at most.
 - `seed` is the random seed, a whole number; omitted, it is the app's, so
-  the same request always returns the same answer and the answer is the
-  app's panel's.
+  the same request always returns the same answer and the patients sampled
+  are those of the app's panel.
 - `output` takes `interval` or `times`, as the fit's does, 2,000 times at
   most.
 
@@ -899,7 +899,7 @@ The response:
 - `crossing.time` is the first time the share is below `probability` after
   first reaching it, which is where a redose belongs, **rounded down to 5
   minutes**. It is looked for every `crossing.step` minutes (5; more for a
-  run longer than about a week, which `step` then says) whatever times
+  run longer than 6.9 days, which `step` then says) whatever times
   `output` asks for.
 - `crossing.earliest` and `crossing.latest` are the ends of the stretch of
   time about the crossing in which the Monte-Carlo interval of the share

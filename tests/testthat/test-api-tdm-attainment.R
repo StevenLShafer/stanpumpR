@@ -253,12 +253,21 @@ test_that("a drug without a read variability is refused, never given a generic p
   attainmentRefused(attainmentRequest(doses = list(list(Drug = "vancomycin", Time = 0, Dose = 1000, Units = "mg"))),
                     "cannot be computed for vancomycin")
   # recorded but not yet read in its source: refused too, and said
-  pending <- pkVariabilityTable()
+  pkVariabilityTableShipped <- pkVariabilityTable()
+  pending <- pkVariabilityTableShipped
   pending$verification[pending$drug == "cefazolin"] <- "pending_verification"
   testthat::local_mocked_bindings(pkVariabilityTable = function() pending)
   attainmentRefused(attainmentRequest(), "has not yet been read in its source")
   expect_false("cefazolin" %in% apiAttainmentDrugs())
   expect_true("cefepime" %in% apiAttainmentDrugs())
+  # each is refused before the drug's model is built, and a model that
+  # cannot be built for the patient is a 422 that says so
+  testthat::local_mocked_bindings(recalculatePK = function(...) stop("no model for this patient"))
+  attainmentRefused(attainmentRequest(doses = propofol),
+                    "no between-patient variability has been recorded")
+  attainmentRefused(attainmentRequest(), "has not yet been read in its source")
+  testthat::local_mocked_bindings(pkVariabilityTable = function() pkVariabilityTableShipped)
+  attainmentRefused(attainmentRequest(), "could not be built for this patient: no model", 422L)
 })
 
 test_that("the attainment API refuses what it cannot run, before a patient is sampled", {

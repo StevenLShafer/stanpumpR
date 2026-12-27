@@ -815,8 +815,14 @@ apiTdmAttainment <- function(request)
   if (!is.null(why)) refuse(why)
   if (!drug %in% positiveDoseDrugs(DT[DT$Time <= maximum, , drop = FALSE]))
     apiError("`doses` gives no dose of ", drug, " above 0 within `duration`.")
-  entry <- do.call(recalculatePK, c(list(NULL, getDrugDefaultsGlobal(), DT),
-                                    apiTdmPatient(patient)))[[drug]]
+  # the drug as built for this patient: its structure, its threshold, its units
+  entry <- tryCatch(
+    do.call(recalculatePK, c(list(NULL, getDrugDefaultsGlobal(), DT), apiTdmPatient(patient)))[[drug]],
+    error = function(e) {
+      if (isTimeLimitError(e)) stop(e)
+      apiError("The model of ", drug, " could not be built for this patient: ", conditionMessage(e),
+               status = 422L)
+    })
   why <- targetAttainmentProblem(drug, entry)
   if (!is.null(why)) refuse(why)
   units <- apiConcentrationUnits(entry$Concentration.Units)
