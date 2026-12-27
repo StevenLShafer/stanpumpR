@@ -47,8 +47,24 @@ def stub_git(*a):
     return types.SimpleNamespace(stdout="", returncode=0)
 
 
+# Text the screen will read for each stem: "PEERREVIEW" marks one it must refuse, "" is a paper
+# whose text is gone -- which is what a RENAMED paper looks like, and must NOT be refused.
+TEXT_OF = {}
 ns = {"json": json, "os": os, "git": stub_git, "BRANCH": "digests/working",
-      "UNPUSHED": os.path.join(tmp, "unpushed.json")}
+      "UNPUSHED": os.path.join(tmp, "unpushed.json"),
+      "TREE": tmp, "ARCH": tmp, "HERE": tmp,
+      "stem_of": lambda path: os.path.basename(path)[:-3],
+      "extracted_text": lambda path: TEXT_OF.get(os.path.basename(path)[:-4], "body text"),
+      "in_review_reason": lambda pdf, text=None: ("page 1 says for peer review"
+                                                  if "PEERREVIEW" in (text or "") else None)}
+
+
+def on_disk(*paths):
+    """The card files themselves: a card a person removed from the worktree is not published."""
+    for q in paths:
+        full = os.path.join(tmp, q)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        io.open(full, "w", encoding="utf-8").write("# a card\n")
 exec(compile(ast.Module(keep, []), "cards.py", "exec"), ns)
 remember, stranded, read = ns["_remember_unpushed"], ns["stranded_cards"], ns["_read_unpushed"]
 
@@ -72,6 +88,7 @@ check(stranded("RUN-2", say=say) == [], "nothing owed means nothing to publish")
 A, B, C = "papers/digests/PMID_1.md", "papers/digests/PMID_2.md", "papers/digests/PMID_3.md"
 remember("RUN-1", [A, B])
 IN_HEAD.update({A, B})
+on_disk(A, B)
 check(sorted(stranded("RUN-2", say=say)) == [A, B], "an earlier run's committed cards are published")
 
 # The stamp has minute resolution, so a run that restarts within the same minute shares it with the
@@ -79,6 +96,7 @@ check(sorted(stranded("RUN-2", say=say)) == [A, B], "an earlier run's committed 
 # uninterrupted run sees no duplicate, while skipping lost the predecessor's cards (CodeRabbit, #1459).
 remember("RUN-2", [C])
 IN_HEAD.add(C)
+on_disk(C)
 check(sorted(stranded("RUN-2", say=say)) == [A, B, C],
       "a run sharing a stamp with a dead predecessor still recovers its cards")
 
@@ -107,6 +125,29 @@ try:
 finally:
     ns["json"] = _real_json
 check(read() == {"RUN-1": [A]}, "a failed write leaves the previous record intact")
+
+# A card a person removed from the worktree is withdrawn, not published.
+io.open(ns["UNPUSHED"], "w", encoding="utf-8").write(json.dumps({"RUN-1": [A, B]}))
+IN_HEAD.clear(); IN_HEAD.update({A, B})
+os.remove(os.path.join(tmp, B))
+said[:] = []
+check(stranded("RUN-9", say=say) == [A], "a card withdrawn from the worktree is not published")
+check(any("withdrawn" in s for s in said), "and the withdrawal is said out loud")
+on_disk(B)
+
+# A paper the peer-review screen now refuses is never published: the card is the public artefact,
+# and recovery would otherwise push it without the digest queue ever screening it again.
+TEXT_OF[os.path.basename(B)[:-3]] = "PEERREVIEW manuscript for review"
+said[:] = []
+check(stranded("RUN-9", say=say) == [A], "a card whose paper now reads as under review is held back")
+check(any("peer review" in s for s in said), "and the reason is said out loud")
+del TEXT_OF[os.path.basename(B)[:-3]]
+
+# ...but MISSING text is not a changed decision -- it is what a renamed paper looks like, and the
+# six renamed on 2026-12-26 would every one have been held back by card_refusal()'s no-text rule.
+TEXT_OF[os.path.basename(B)[:-3]] = ""
+check(sorted(stranded("RUN-9", say=say)) == [A, B], "a paper whose text is gone is still published")
+del TEXT_OF[os.path.basename(B)[:-3]]
 
 # push_cards() is CALLED, not read: a source-text assertion passes even when the behaviour is wrong
 # (CodeRabbit, PR #1459).  Everything it reaches outside the recovery is stubbed, and the paths it

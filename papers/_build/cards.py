@@ -42,6 +42,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # would sweep in a session's own commits (CodeRabbit and Devin, PR #1456).
 UNPUSHED = os.path.join(HERE, "digest_runs", "unpushed.json")
 ARCH = os.path.dirname(HERE)
+from inreview import extracted_text, in_review_reason   # recovery screens again (PR #1459)
 DIG = os.path.join(ARCH, "digests")     # STATUS.md and REVIEW.md only
 
 
@@ -495,8 +496,29 @@ def stranded_cards(stamp, say=print):
         # cat-file -e, not rev-parse: `git rev-parse HEAD:<missing>` ECHOES the expression to
         # stdout and exits 128, so a stdout test keeps the very paths it means to drop and then
         # _commit_on_master() fails the whole push for them (Devin, PR #1459; measured).
-        here = [p for p in paths if git("cat-file", "-e", "HEAD:" + p).returncode == 0]
-        gone = [p for p in paths if p not in here]
+        in_head = [p for p in paths if git("cat-file", "-e", "HEAD:" + p).returncode == 0]
+        gone = [p for p in paths if p not in in_head]
+        # A card already in HEAD is published by recovery without passing the digest queue again,
+        # so the two ways it may since have become unpublishable are checked here.  A paper under
+        # peer review must never reach the repository, and the card is the public artefact.
+        here, held = [], []
+        for p in in_head:
+            if not os.path.exists(os.path.join(TREE, p)):
+                held.append((p, "withdrawn from the worktree"))   # a person removed it; respect that
+                continue
+            # in_review_reason(), not card_refusal(): the latter refuses a paper with no readable
+            # text, which is what a RENAMED paper looks like -- the six renamed on 2026-12-26 would
+            # every one have been held back.  Missing text is not a changed decision, and the card
+            # was screened by the run that wrote it; a positive peer-review reading IS one.
+            stem = stem_of(p)
+            txt = extracted_text(os.path.join(HERE, "text", stem + ".txt"))
+            why = in_review_reason(os.path.join(ARCH, stem + ".pdf"), text=txt) if txt.strip() else None
+            if why:
+                held.append((p, "looks like a manuscript under peer review: %s" % why))
+                continue
+            here.append(p)
+        for p, reason in held:
+            say("cards: NOT publishing %s from run %s -- %s" % (os.path.basename(p), old, reason))
         if gone:
             say("cards: %d card(s) from run %s are no longer in %s and are left out: %s"
                 % (len(gone), old, BRANCH, ", ".join(os.path.basename(g) for g in gone[:6])))
