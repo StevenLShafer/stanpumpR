@@ -782,6 +782,9 @@ apiEngineNotFound <- function(router, notice = NULL)
 }
 
 # The public prefixes of the mounted APIs
+# What every API host answers at /robots.txt: nothing is disallowed.
+API_ROBOTS_TXT <- "User-agent: *\nAllow: /\n"
+
 API_MOUNTS <- c("/tci/v1", "/gas/v1", "/tdm/v1", "/digests/v1")
 
 apiHealth <- function(version)
@@ -877,6 +880,21 @@ apiRouter <- function(router = NULL, docs = FALSE)
   # shape (ChatGPT's API audit, 2026-12-26, R3)
   router <- plumber::pr_filter(router, "barePrefix", function(req, res) {
     if (as.character(req$PATH_INFO) %in% API_MOUNTS) req$PATH_INFO <- paste0(req$PATH_INFO, "/")
+    plumber::forward()
+  })
+  # /robots.txt: every crawler may read everything.  Steven L. Shafer,
+  # 2026-12-27: "I want stanpumpR, GasEngineR, TDMEngineR, and FauxTCI to all
+  # be available to web crawlers so that they show up in search engines."
+  # Without it the answer was the JSON 404, which a crawler also reads as no
+  # restriction; this states the policy instead of leaving it to that reading.
+  router <- plumber::pr_filter(router, "robots", function(req, res) {
+    if (identical(as.character(req$PATH_INFO), "/robots.txt") &&
+        toupper(as.character(req$REQUEST_METHOD)) %in% c("GET", "HEAD")) {
+      res$status <- 200L
+      res$setHeader("Content-Type", "text/plain; charset=utf-8")
+      res$body <- API_ROBOTS_TXT
+      return(res)
+    }
     plumber::forward()
   })
   router <- plumber::pr_filter(router, "bodySize", function(req, res) {

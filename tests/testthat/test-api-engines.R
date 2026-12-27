@@ -903,3 +903,18 @@ test_that("the arterial oxygen's reading passes the request's time limit on", {
   out <- simulateGasesBatch(gases, data.frame(weight = 70), times = c(0, 5), step = 1)
   expect_equal(attr(out, "errors")[[1]], "something else")
 })
+
+
+# Steven L. Shafer, 2026-12-27: the sites are to be found by search engines.
+test_that("/robots.txt lets every crawler read everything", {
+  skip_if_not_installed("plumber")
+  r <- apiRouter()$call(rookRequest("GET", "/robots.txt"))
+  expect_equal(r$status, 200L)
+  expect_match(r$headers[["Content-Type"]], "text/plain", fixed = TRUE)
+  body <- paste(as.character(r$body), collapse = "")
+  expect_match(body, "User-agent: *", fixed = TRUE)
+  expect_match(body, "Allow: /", fixed = TRUE)
+  expect_false(grepl("Disallow", body, fixed = TRUE))
+  # Nothing else at that depth is taken for it.
+  expect_equal(apiRouter()$call(rookRequest("GET", "/robots.txt.bak"))$status, 404L)
+})
