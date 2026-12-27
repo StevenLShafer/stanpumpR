@@ -1,0 +1,23 @@
+# robots.txt for stanpumpr.io, gasenginer.io and tdmenginer.io.
+#
+# All three are served from this repository's root app.R, and Shiny serves
+# the www folder beside it at the root of the site.  Posit Connect Cloud asks
+# the app for /robots.txt when it is published and uses this file in place
+# of its own, which asks nearly every crawler to stay away.
+# tests/testthat/test-robots.R holds the rules below.
+
+# Link previews of a shared case need the whole address, query included.
+User-agent: LinkedInBot
+Allow: /
+
+User-agent: Twitterbot
+Allow: /
+
+# Everyone else: the pages, and the API guide at /api/, but no address with a
+# query string, which is a shared case, scenario or help link.  The program's
+# own scripts, stylesheets and the Visualizer's frame are kept crawlable
+# whatever their address, so that a page can be rendered.
+User-agent: *
+Allow: /
+Allow: /stanpumpr-assets/
+Disallow: /*?
