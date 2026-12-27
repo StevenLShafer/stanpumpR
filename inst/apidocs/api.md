@@ -556,6 +556,8 @@ a client should treat a response that is not JSON as a transport error.
 |---|---|
 | 400 | The request is invalid. The message names the field and, for a table, the row. For example: ``"`doses` row 3: 'mg PO' is not a unit of propofol. Its units are: mg, mg/kg, ..."`` |
 | 400 | `format` or `layout` is given more than once in the query string. |
+| 400 | The body holds an escaped NUL character (`\u0000`). No field takes one, and a string is never read as the text before it. Under `/tci/v1` this is `INVALID_JSON`. |
+| 400 | A cell of a table (`doses`, `events`, `levels`) is an array or an object, as in `"Dose": [100]`; a cell is one value. An element of `output.times` is `true`, `false` or an array. |
 | 400 | The query string cannot be decoded (it holds `%00`). Under `/tci/v1`, whose error codes are a closed list, this is a 500 `INTERNAL`. |
 | 404 | No such path (`{"error": "No such endpoint; ..."}`), or, in the digest API, no card of that name. |
 | 405 | The path exists, with another method. The `Allow` header names the method it takes. |
@@ -653,7 +655,7 @@ shunt, carbon dioxide and the oxygen stores as the app has them.
 - `runs` is an array of objects, each holding the parameters and settings of
   one run, which take the place of the request's own. Without it there is one
   run; `{}` is a run with nothing changed. An empty array, a `null` among the
-  runs, or a `null` value inside one is refused (400). A request may ask for 500 runs, and for 15,000 steps of the engine over
+  runs, or a `null` value inside one is refused (400). A request may ask for 500 runs, for 50,000 rows of answer (runs × times read), and for 15,000 steps of the engine over
   all of them. The engine advances each interval between two changes of
   setting (two rows of `doses` at different times) on its own, in steps that
   start at 0.01 minute and grow by a tenth to `step`; where no `step` is given

@@ -157,6 +157,46 @@ The image also holds the digest cards' full index (`/digests/v1`,
 `R/digests.R`), built from `papers/digests` as the image is built, so a new
 deploy is also what brings the service's cards up to date.
 
+## 4a. The project's own settings
+
+No auditor can see the project from outside, so its settings are reviewed
+from Cloud Shell. Two scripts, each one line to type there:
+
+```
+cd ~/stanpumpR && git pull && bash deploy/cloudrun/review-project.sh
+```
+
+reads who holds which role, what the service runs as, who may call it, the
+service accounts and their keys, the enabled APIs, the image repository and
+buckets, who ran the last builds and where the logs go, and writes it all
+to `~/review.txt`. It changes nothing.
+
+```
+cd ~/stanpumpR && git pull && bash deploy/cloudrun/use-runtime-account.sh
+```
+
+moves the service from the project's default compute account to
+`stanpumpr-api-run`, an account with no roles. It shows what it will do,
+asks before doing it, makes one new revision, checks every `/health` and a
+digest search, and prints the command that goes back. Not while an auditor
+is working on the live service.
+
+The review of 2026-12-27 (build `e5e23ac`) found the service and all five
+builds running as the default compute account, which holds Editor on the
+project: code that ran inside the container would hold it too. Only the
+owner holds a role as a person, neither service account has a downloadable
+key, and the service carries no environment variables of its own. The
+switch above is the answer to the first; it had not been run when this was
+written, and neither script had been run from the repository. Left for
+afterwards, none urgent: a build account of its own with only what a build
+needs, the two `run.app` addresses that answer beside the three `api.`
+hosts, about fifteen default APIs nothing here uses, the build bucket's
+public-access prevention (not yet read: the first review asked for it under
+field names `gcloud` does not use and its two columns came back empty, which
+the script has since corrected), a cleanup rule for old images (one per
+deploy), and `--service-account` in `cloudbuild.yaml` once the switch is
+made.
+
 ## 5. Afterwards, in the repository
 
 - Done 2026-12-25: all three addresses answered `/health` with the commit
