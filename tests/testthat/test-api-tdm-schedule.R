@@ -198,6 +198,18 @@ test_that("each field reaches the engine as the dialog would pass it", {
   got <- scheduleCaptured(scheduleRequest())
   expect_identical(got$changeCost, TDM_SCHEDULE_CHANGE_COST)
   expect_true(is.na(got$maxDose))
+  # the request's variabilities reach the fit, as /tdm/v1/fit's do: a tight
+  # prior and a loose residual leave the estimate nearer the model's
+  got <- scheduleCaptured(scheduleRequest(variability = list(clearance = 10, volume = 10, residual = 50)))
+  s <- scheduleScenario()
+  tight <- suppressMessages(tdmEngineFit(
+    "amiodarone", s$patient[c("age", "weight", "height", "sex", "adjustToFFM")], s$doses,
+    ET = NULL, observations = s$measurements, pkVariability = 10, volumeVariability = 10,
+    residualVariability = 50, maximum = s$options$maximum))$drugs$amiodarone$bayesian
+  expect_equal(got[[2]]$amiodarone$bayesian$clearance, tight$clearance, tolerance = 1e-8)
+  expect_equal(got[[2]]$amiodarone$bayesian$volume, tight$volume, tolerance = 1e-8)
+  expect_gt(got[[2]]$amiodarone$bayesian$clearance,
+            schedulePage()$fit$drugs$amiodarone$bayesian$clearance + 0.05)
   # with no level the schedule is the typical patient's, from the last dose
   got <- scheduleCaptured(scheduleRequest(levels = NULL))
   expect_true(is.na(got$notBefore))
