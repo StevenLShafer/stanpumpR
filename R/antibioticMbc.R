@@ -80,8 +80,9 @@ antibioticMbcTable <- function() antibioticMbcTableOnce()
 
 # The table is a constant, and it is built once per process.  Built on every
 # call it cost about 0.06 s (some ninety one-row data frames bound together),
-# and every antibiotic's model reads its band from it (antibioticMbcBand()),
-# so every getDrugPK() of an antibiotic paid that: measured 2026-12-27, 83% of
+# and a model that reads its band from it (antibioticMbcBand(): twelve models
+# on 2026-12-27, cefazolin, gentamicin, tobramycin and amikacin among them,
+# cefepime not) paid that on every getDrugPK(): measured that day, 83% of
 # one sampled simulation of cefazolin's probability of target attainment
 # (R/targetAttainment.R), whose "27 s for 400 samples" was mostly this table
 # rebuilt 400 times.  test-antibiotic-mbc.R holds the kept table to a fresh

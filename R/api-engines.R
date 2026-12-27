@@ -658,8 +658,9 @@ apiTdmFit <- function(request)
 # drug's model (R/antibioticMbc.R), not simulating.  With the table built
 # once a sample is 0.012 to 0.022 s here (cefazolin, cefepime, tobramycin,
 # amikacin; an 8-hour run with two doses to a 30-day run with ninety), so
-# the app's 400 samples are about 5 s and the request answers in line, with
-# no job and no cache:
+# the app's 400 samples are 5 to 9 s (5.7 s for cefazolin's reference
+# regimen, the same called directly and through the router) and the request
+# answers in line, with no job and no cache:
 #   * an asynchronous job needs somewhere to keep it, and this service keeps
 #     nothing: Cloud Run starts an instance per caller (--concurrency 1), a
 #     poll may reach another instance, and an instance gets no CPU between
