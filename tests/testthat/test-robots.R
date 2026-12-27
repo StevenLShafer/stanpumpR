@@ -8,9 +8,14 @@
 # a source checkout (the "Source-checkout tests" step of check-standard.yaml),
 # never under R CMD check.
 
+# The root app.R, not the file itself, says whether this is a source checkout:
+# with the file as its own marker, deleting it skipped every test here and the
+# source-checkout step stayed green (CodeRabbit on PR 1468).
 robotsFile <- function() {
-  path <- testthat::test_path("..", "..", "www", "robots.txt")
-  if (!file.exists(path)) testthat::skip("no www/robots.txt (not a source checkout)")
+  root <- testthat::test_path("..", "..")
+  if (!file.exists(file.path(root, "app.R"))) testthat::skip("no app.R (not a source checkout)")
+  path <- file.path(root, "www", "robots.txt")
+  if (!file.exists(path)) stop("www/robots.txt is missing from the source checkout")
   path
 }
 
