@@ -18,7 +18,12 @@ R="${REGION:-us-central1}"
 S="${SERVICE:-stanpumpr-api}"
 NAME="${RUNTIME_ACCOUNT:-stanpumpr-api-run}"
 SA="$NAME@$P.iam.gserviceaccount.com"
-HOST="${API_HOST:-https://api.stanpumpr.io}"
+# Where the checks at the end are sent: API_HOST if given, the public address
+# for the service this script is written for, else the service's own URL.
+HOST="${API_HOST:-}"
+if [ -z "$HOST" ] && [ "$S" = "stanpumpr-api" ] && [ "$P" = "stanpumpr-api" ]; then
+  HOST="https://api.stanpumpr.io"
+fi
 
 current="$(gcloud run services describe "$S" --region "$R" --project "$P" \
   --format="value(spec.template.spec.serviceAccountName)")"
@@ -69,20 +74,41 @@ gcloud iam service-accounts add-iam-policy-binding "$SA" --project "$P" \
   --member "serviceAccount:$build" --role roles/iam.serviceAccountUser >/dev/null
 echo "Allowed $build to deploy as $SA."
 
+# Said before the change, so it is on the screen whatever happens next.
+echo
+echo "To go back to the earlier account at any time:"
+echo "  gcloud run services update $S --region $R --project $P --service-account $current"
+echo
+
 gcloud run services update "$S" --region "$R" --project "$P" --service-account "$SA"
+
+if [ -z "$HOST" ]; then
+  HOST="$(gcloud run services describe "$S" --region "$R" --project "$P" \
+    --format="value(status.url)")"
+fi
 
 echo
 echo "== After the switch"
 gcloud run services describe "$S" --region "$R" --project "$P" \
   --format="value(spec.template.spec.serviceAccountName, status.latestReadyRevisionName)"
+echo "Checking $HOST"
+failed=0
 for path in /health /tci/v1/health /gas/v1/health /tdm/v1/health /digests/v1/health; do
-  printf '%s  ' "$path"
-  curl -s -o /dev/null -w '%{http_code}\n' "$HOST$path"
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$HOST$path" || true)"
+  printf '%s  %s\n' "$path" "${code:-no answer}"
+  [ "$code" = "200" ] || failed=1
 done
 printf '/digests/v1/search  '
-curl -s "$HOST/digests/v1/search?q=propofol&limit=1" | head -c 200
+card="$(curl -s --max-time 60 "$HOST/digests/v1/search?q=propofol&limit=1" || true)"
+printf '%s\n' "${card:0:200}"
+[ -n "$card" ] || failed=1
 echo
-echo
-echo "Every line above should read 200, and the search should show a card."
+if [ "$failed" -ne 0 ]; then
+  echo "A check did not answer 200. The service now runs as $SA." >&2
+  echo "To go back to the earlier account:" >&2
+  echo "  gcloud run services update $S --region $R --project $P --service-account $current" >&2
+  exit 1
+fi
+echo "Every check answered 200. The service now runs as $SA."
 echo "To go back to the earlier account:"
 echo "  gcloud run services update $S --region $R --project $P --service-account $current"
