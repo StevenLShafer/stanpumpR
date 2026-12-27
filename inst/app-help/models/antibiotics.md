@@ -107,15 +107,18 @@ takes a few seconds and is off by default.
   does. To put a number on it, adding a 20% between-occasion variation in clearance lowers
   the cefazolin example below from 87% to 82% at the pre-redose trough, about five
   percentage points.
-- **Each parameter is sampled on its own, because only a marginal spread is recorded.**
-  The published variability is one coefficient of variation per parameter, with no
-  correlation between them, so clearance and central volume are drawn independently even
-  though in real patients they move together. That correlation matters: imposing a
-  clearance-and-volume correlation of plus or minus 0.7 moves the cefazolin example's
-  trough from 87% to 93% or to 82%, five or six points either way, in a direction the
-  sources do not report. So part of the width shown here is the independence assumption,
-  not the drug. It is a caveat rather than a correction because inventing a correlation
-  would be as unsound as guessing the variability itself.
+- **Each parameter is sampled on its own, unless a source prints the correlation.**
+  Most published models give one coefficient of variation per parameter and no
+  correlation between them, so for those drugs clearance and central volume are drawn
+  independently even though in real patients they move together. That correlation
+  matters: imposing a clearance-and-volume correlation of plus or minus 0.7 moves the
+  cefazolin example's trough from 87% to 93% or to 82%, five or six points either way. So
+  for a drug drawn independently, part of the width shown is the independence assumption,
+  not the drug. Where a source does print the off-diagonal of its variability matrix, the
+  registry carries it and the parameters are drawn correlated: gentamicin is the first
+  such drug (its clearance and central volume covary, correlation about 0.67). A
+  correlation is never invented to close the gap for the others, because a guessed
+  off-diagonal would be as unsound as guessing the variability itself.
 - **A patient with measured levels is not a draw from the population.** Where a drug's
   levels have been entered and its parameters individualized, the panel is not drawn: the
   posterior is narrower than the published variability, so sampling that variability
@@ -213,19 +216,20 @@ hematologic cancer, and the share the panel draws is that population's.
 between-patient variability is Smit and colleagues' (2020) Table 2, from 542 real-world
 hospital patients, most of them overweight or obese and with renal function ranging from
 near-normal to severe impairment. The table prints the between-subject terms as per-cent
-coefficients of variation -- clearance 36%, central volume 32% -- and, unusually, names the
-formula it used, the log-normal one, so the panel's reading of them is exactly the model's
+coefficients of variation -- clearance 36.3%, central volume 32.4% -- and, unusually, names
+the formula it used, the log-normal one, so the panel's reading of them is exactly the model's
 spread rather than an approximation of it. The distribution clearance and peripheral volume
 were fixed, so only clearance and central volume are sampled, and the central volume's own
 figure is the least trustworthy of the two (its random effect shrank by more than half toward
-the population). What makes gentamicin the awkward one is that Smit's model also fits a
-correlation between clearance and central volume -- about 0.67 -- which the panel does not yet
-carry: it draws the two independently, so part of the spread it shows is that independence
-rather than the drug. The source's own estimate of that correlation is itself imprecise, its
-bootstrap interval running through zero, and a correlation of that size moves the probability
-by only a few points either way, so the independent reading is a defensible approximation
-while a correlation term is still to be built. The population is overweight and obese patients
-with varying renal function, and the share the panel draws is theirs.
+the population). What makes gentamicin the first of its kind is that Smit's model also prints
+a correlation between clearance and central volume -- about 0.67 -- which, because it is
+printed, the panel now carries: it draws the two correlated, where every earlier drug's
+parameters were drawn independently for want of a published off-diagonal. The source's own
+estimate of that correlation is itself imprecise, its bootstrap interval running through zero,
+and a correlation of that size moves the probability by only a few points either way; drawing
+it correlated rather than independently is the better reading because the point estimate is
+Smit's own, not a guess. The population is overweight and obese patients with varying renal
+function, and the share the panel draws is theirs.
 
 ### Sources that would firm up the bands
 

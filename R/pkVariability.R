@@ -24,11 +24,28 @@
 # parameter     a PK set field (PK_MULTIPLIER_PARAMETERS: v1, v2, v3, cl1, cl2,
 #               cl3), so that a value maps straight onto individualizeModel()'s
 #               per-parameter multipliers; or "residual_proportional", which is
-#               recorded but never used (see R/targetAttainment.R)
-# value, scale  the number and the scale it is on.  PK_VARIABILITY_SCALES:
+#               recorded but never used (see R/targetAttainment.R); or a PAIR of
+#               two of those fields, "a:b", on a covariance row (below), the one
+#               row type whose parameter is not a single field.
+# value, scale  the number and the scale it is on.  PK_VARIABILITY_SCALES, the
+#               three DIAGONAL (per-parameter) scales:
 #               "cv_percent" a coefficient of variation in per cent,
 #               "omega_sd" a standard deviation on the log scale,
 #               "omega_variance" a variance on the log scale.
+#               And one OFF-DIAGONAL scale, PK_VARIABILITY_COVARIANCE_SCALE
+#               "omega_covariance": a covariance between the pair of parameters
+#               its row names, on the log scale (the units of omega_variance), as
+#               the source printed it.  pkVariabilityOmega() ignores it (its
+#               filter keeps only the single-field diagonal rows, so that
+#               function and its callers are unchanged); pkVariabilityOmegaMatrix()
+#               reads it into the Omega matrix's off-diagonal, and
+#               targetAttainment() draws correlated etas from that matrix.  It is
+#               read, never assumed, and written ONLY where a source prints the
+#               off-diagonal of its Omega matrix -- most print the diagonal alone,
+#               and a guessed off-diagonal is the same hazard as a guessed scale.
+#               A covariance may be of either sign, so it is not held positive.
+#               Gentamicin (Smit 2020, cl1:v1 = 0.074, correlation about 0.67) is
+#               the first and only drug with one.
 #               THE SCALE MUST BE READ, NOT ASSUMED.  Papers print ω, ω² and
 #               %CV under headings that do not always distinguish them: Komatsu
 #               2024's own Results text writes "the coefficients of variation of
@@ -227,6 +244,75 @@ pkVariabilityOmega <- function(drug, verified = TRUE)
     stop("pkVariability.csv gives ", drug,
          " a variability that is not finite and positive.")
   stats::setNames(as.numeric(sd), x$parameter)
+}
+
+#' One drug's between-patient variability as a log-scale covariance matrix
+#'
+#' The diagonal is \code{pkVariabilityOmega()}'s log-scale SDs squared; the
+#' off-diagonal is filled from any \code{"omega_covariance"} rows (whose
+#' \code{parameter} is a pair "a:b"), read as printed on the same log-variance
+#' scale.  Where a source prints no off-diagonal -- every registry drug but
+#' gentamicin -- the matrix is diagonal, and sampling from it reduces EXACTLY to
+#' the independent per-parameter draw it replaced (see \code{targetAttainment()}),
+#' so no such drug's attainment moves.  Populated only where a source prints the
+#' off-diagonal of its Omega matrix; a guessed correlation is the same hazard as
+#' a guessed scale.
+#'
+#' @param drug a drug name
+#' @param verified passed to \code{pkVariabilityOmega()} and applied to the
+#'   covariance rows alike
+#' @returns a named square matrix on the log scale, ordered as
+#'   \code{pkVariabilityOmega()}'s vector, or NULL where the drug has no usable
+#'   diagonal
+#' @keywords internal
+pkVariabilityOmegaMatrix <- function(drug, verified = TRUE)
+{
+  sd <- pkVariabilityOmega(drug, verified)
+  if (is.null(sd)) return(NULL)
+  p <- names(sd)
+  Omega <- diag(sd^2, nrow = length(sd))
+  dimnames(Omega) <- list(p, p)
+
+  x <- pkVariabilityTable()
+  x <- x[x$drug == drug & x$scale == PK_VARIABILITY_COVARIANCE_SCALE, , drop = FALSE]
+  if (verified) x <- x[x$verification %in% PK_VARIABILITY_READ, , drop = FALSE]
+  if (nrow(x) > 0) {
+    pairs <- strsplit(x$parameter, ":", fixed = TRUE)
+    if (any(lengths(pairs) != 2))
+      stop("pkVariability.csv gives ", drug,
+           " an omega_covariance row whose parameter is not a pair 'a:b'.")
+    seen <- character(0)
+    for (k in seq_len(nrow(x))) {
+      a <- pairs[[k]][1]
+      b <- pairs[[k]][2]
+      if (a == b)
+        stop("pkVariability.csv gives ", drug,
+             " an omega_covariance row between ", a, " and itself.")
+      if (!all(c(a, b) %in% p))
+        stop("pkVariability.csv gives ", drug, " a covariance between ", a,
+             " and ", b, ", but one is not a sampled between-patient parameter.")
+      key <- paste(sort(c(a, b)), collapse = ":")
+      if (key %in% seen)
+        stop("pkVariability.csv names ", drug, "'s ", a, "-", b,
+             " covariance more than once.")
+      seen <- c(seen, key)
+      v <- as.numeric(x$value[k])
+      if (!is.finite(v))
+        stop("pkVariability.csv gives ", drug, " a non-finite ", a, "-", b,
+             " covariance.")
+      Omega[a, b] <- v
+      Omega[b, a] <- v
+    }
+    # A covariance matrix must be positive definite, or the correlated draw has
+    # no Cholesky factor: a published off-diagonal too large for its diagonal
+    # (|correlation| >= 1) is a transcription error, not a model.
+    ev <- tryCatch(min(eigen(Omega, symmetric = TRUE, only.values = TRUE)$values),
+                   error = function(e) NA_real_)
+    if (!is.finite(ev) || ev <= 0)
+      stop("pkVariability.csv gives ", drug,
+           " a between-patient covariance matrix that is not positive definite.")
+  }
+  Omega
 }
 
 #' Whether a drug's variability is recorded but not yet read in its source
