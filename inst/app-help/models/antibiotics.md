@@ -192,6 +192,23 @@ was sampled only as clinical monitoring; its spread is that of ICU patients, and
 two other parameters narrows it a little further -- the same optimistic direction as the
 between-occasion variability left out of every drug.
 
+**Amikacin.** The fourth drug with the panel, and the second aminoglycoside. Its
+between-patient variability is Tod and colleagues' (1998) Table 4, from 57 febrile, severely
+neutropenic adults given amikacin once or twice daily. The table prints the between-subject
+terms as per-cent coefficients of variation -- clearance 21%, central volume 15%,
+distribution clearance 30%, peripheral volume 25% -- so the panel reads them on the per-cent
+CV scale, as cefazolin's and cefepime's are read. The table's footnote names them only "a
+coefficient of variation" and prints no variances, and a log-normal CV is reported in two
+conventions that differ by at most 2.3% of the CV at these sizes, so the exact one is
+unstated; the panel takes the standard reading used for every per-cent CV row. Unlike
+tobramycin, whose distribution clearance and peripheral volume were fixed, amikacin's model
+gives estimable variability on all four disposition parameters, and the authors found that
+letting the random effects correlate did not improve the fit -- a point in favor of the
+panel's independent sampling of each. The clearance term is the spread that remains once
+creatinine clearance has been accounted for, so it is what is left after the patient's own
+renal function is entered. The cohort has the kinetics of febrile neutropenic patients with
+hematologic cancer, and the share the panel draws is that population's.
+
 ### Sources that would firm up the bands
 
 The MICs and MBCs were read from PubMed abstracts, PubMed Central full text and the FDA labels. The documents below could not be opened when the bands were built, or carry tables that were not readable, and are what a revision should read first.

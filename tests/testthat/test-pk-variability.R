@@ -99,6 +99,36 @@ test_that("tobramycin's omega is the square root of the printed variance", {
   expect_true(all(omega > 0 & is.finite(omega)))
 })
 
+test_that("amikacin carries Tod's Table 4 per cent CVs on all four parameters", {
+  # Tod 1998 (febrile neutropenic, PMID 9559795), Table 4, read on the page
+  # image (PDF p4, printed 852) 2026-12-27.  The IIV column is a coefficient of
+  # variation (footnote a) with no omega^2 printed, so it is recorded on the
+  # cv_percent scale; the two CV conventions differ by at most 2.3% of the CV
+  # at these sizes.  Unlike tobramycin, the model has estimable IIV on all four
+  # disposition parameters (CL, V1, CLD, Vt).
+  x <- pkVariabilityTable()
+  am <- x[x$drug == "amikacin", ]
+  expect_equal(am$value[am$parameter == "cl1"], 21)   # CL
+  expect_equal(am$value[am$parameter == "v1"], 15)    # V1
+  expect_equal(am$value[am$parameter == "cl2"], 30)   # CLD
+  expect_equal(am$value[am$parameter == "v2"], 25)    # Vt
+  expect_true(all(am$scale == "cv_percent"))
+  expect_true(all(am$verification == "read_full_text"))
+  expect_true(all(am$pmid == 9559795))
+})
+
+test_that("amikacin's omega reaches all four disposition parameters", {
+  # cv_percent converts by bayesianSD(); the model carries CLD as cl2 and Vt as
+  # v2, so all four are sampled (tobramycin returns cl1 and v1 only).
+  omega <- pkVariabilityOmega("amikacin")
+  expect_setequal(names(omega), c("cl1", "v1", "cl2", "v2"))
+  expect_equal(unname(omega[["cl1"]]), bayesianSD(21))
+  expect_equal(unname(omega[["v1"]]), bayesianSD(15))
+  expect_equal(unname(omega[["cl2"]]), bayesianSD(30))
+  expect_equal(unname(omega[["v2"]]), bayesianSD(25))
+  expect_true(all(omega > 0 & is.finite(omega)))
+})
+
 test_that("only a row read in its source is used", {
   # a drug with no row at all
   expect_null(pkVariabilityOmega("propofol"))
