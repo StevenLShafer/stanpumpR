@@ -99,6 +99,9 @@ test_that("every response says what the number is and is not", {
   # a little optimistic: no between-occasion variability
   expect_equal(out$attainment$betweenOccasionVariability, "not included")
   expect_equal(out$attainment$bias, "optimistic")
+  # each parameter sampled on its own, which is not part of that optimism:
+  # its direction is not known
+  expect_equal(out$attainment$parameterCorrelation, "not included")
   # the residual is a measurement's error, and is not in it either
   expect_equal(out$attainment$residualError, "not included")
   # the crossing is rounded down to 5 minutes, never to the minute
@@ -106,13 +109,19 @@ test_that("every response says what the number is and is not", {
   expect_equal(out$crossing$time %% 5, 0)
   expect_equal(out$crossing$earliest %% 5, 0)
   expect_equal(out$crossing$latest %% 5, 0)
-  expect_length(out$caveats, 3)
+  expect_length(out$caveats, 4)
   expect_match(out$caveats[1], "A priori", fixed = TRUE)
   expect_match(out$caveats[1], "No measured concentration", fixed = TRUE)
   expect_match(out$caveats[2], "optimistic", fixed = TRUE)
   expect_match(out$caveats[2], "between-occasion", fixed = TRUE)
-  expect_match(out$caveats[3], "rounded down to 5 minutes", fixed = TRUE)
-  expect_match(out$caveats[3], "must not be reported to the minute", fixed = TRUE)
+  # the independence is not called optimistic, its direction being unrecorded
+  expect_no_match(out$caveats[2], "sampled on its own", fixed = TRUE)
+  expect_match(out$caveats[3], "sampled on its own", fixed = TRUE)
+  expect_match(out$caveats[3], "no covariance", fixed = TRUE)
+  expect_match(out$caveats[3], "direction the sources do not report", fixed = TRUE)
+  expect_no_match(out$caveats[3], "optimistic", fixed = TRUE)
+  expect_match(out$caveats[4], "rounded down to 5 minutes", fixed = TRUE)
+  expect_match(out$caveats[4], "must not be reported to the minute", fixed = TRUE)
   # and the JSON carries them
   json <- apiEngineJson(out)
   expect_match(json, '"basis":"a priori"', fixed = TRUE)
@@ -335,7 +344,7 @@ test_that("the router serves it, as JSON and as CSV, and the catalog marks its d
                                            "P05", "P50", "P95"))
   expect_equal(out$crossing$status, "falls")
   expect_equal(out$attainment$basis, "a priori")
-  expect_length(out$caveats, 3)
+  expect_length(out$caveats, 4)
   expect_type(out$warnings, "list")   # an array, empty
   r <- suppressMessages(pr$call(rookRequest("POST", "/tdm/v1/attainment", attainmentRequest(),
                                             query = "format=csv")))

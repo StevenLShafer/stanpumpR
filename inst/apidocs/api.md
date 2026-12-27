@@ -803,7 +803,7 @@ that share fall below 95%?** It is the calculation behind the app's
 }
 ```
 
-**What the number is, and is not.** Every response says these three things,
+**What the number is, and is not.** Every response says these four things,
 in `attainment`, `crossing` and `caveats`, because a caller acting on the
 number needs them:
 
@@ -816,13 +816,19 @@ number needs them:
    `pkMultipliers` is therefore **refused** (400, with that reason), not
    computed without them; `/tdm/v1/fit` gives the individualized curve.
 2. **Every probability is a little optimistic.** Between-occasion
-   variability is not included, because almost no source publishes it, and
-   each parameter is sampled on its own, the sources printing no covariance.
-   For the request above a 20% between-occasion CV on clearance would lower
-   the share before the second dose by about five points. The residual error
-   of a measurement is deliberately not included: it does not change the
+   variability is not included, because almost no source publishes it. For
+   the request above a 20% between-occasion CV on clearance would lower the
+   share before the second dose by about five points. The residual error of
+   a measurement is deliberately not included: it does not change the
    patient's true concentration.
-3. **The crossing time is far noisier than the probability**, the share
+3. **Each parameter is sampled on its own.** The sources print the
+   variability of each parameter and no covariance between them, so part of
+   the spread is that assumption and not the drug. This is not an optimism:
+   its direction is not known. For the request above a correlation of 0.7
+   between clearance and central volume would raise the share before the
+   second dose by about six points, and one of -0.7 would lower it by about
+   five.
+4. **The crossing time is far noisier than the probability**, the share
    being nearly flat where it crosses. It is rounded down to 5 minutes and
    must not be reported to the minute. `crossing.earliest` and
    `crossing.latest` say how well the samples place it.
@@ -870,12 +876,14 @@ The response:
     {"Parameter": "V1", "CV": 44.2, "LogSD": 0.422, "Source": "...", "PMID": 38771029}
   ],
   "attainment": {"basis": "a priori", "measuredConcentrations": "not used",
-                 "betweenOccasionVariability": "not included", "residualError": "not included",
-                 "bias": "optimistic", "probability": 0.95, "samples": 400, "seed": 20261217,
+                 "betweenOccasionVariability": "not included", "parameterCorrelation": "not included",
+                 "residualError": "not included", "bias": "optimistic",
+                 "probability": 0.95, "samples": 400, "seed": 20261217,
                  "standardError": 0.0109, "intervalLevel": 0.95},
   "crossing": {"status": "falls", "time": 195, "earliest": 170, "latest": 205,
                "roundedDownTo": 5, "step": 5},
-  "caveats": ["A priori: ...", "A little optimistic: ...", "The crossing time is far noisier ..."],
+  "caveats": ["A priori: ...", "A little optimistic: ...", "Each parameter is sampled on its own: ...",
+              "The crossing time is far noisier ..."],
   "timeseries": [
     {"Time": 180, "Probability": 0.9625, "ProbabilityLow": 0.9391, "ProbabilityHigh": 0.9771,
      "P05": 2.18, "P50": 5.05, "P95": 8.11},
@@ -914,8 +922,10 @@ The response:
   `probability` at this number of samples, as a fraction (0.0109 is 1.1
   points of a per cent).
 
-**Time and error.** A sampled patient is one simulation, about 0.015 s, so
-the request is answered in line: there is no job to poll and nothing is
+**Time and error.** A sampled patient is one simulation, about 0.015 s for
+the request above and a little more for a longer regimen (0.022 s for
+ninety doses over thirty days; the number of output times hardly matters),
+so the request is answered in line: there is no job to poll and nothing is
 kept between requests. The number of samples sets both the time and the
 Monte-Carlo error, and the error is in the response beside every number it
 qualifies. For the request above:

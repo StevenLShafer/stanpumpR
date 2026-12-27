@@ -676,14 +676,20 @@ TDM_ATTAINMENT_MAX_TIMES <- 2000L
 TDM_ATTAINMENT_LEVEL <- 0.95
 
 # What a caller acting on the number needs to know, said in every response
-# (a function, this file being read before R/constants.R)
+# (a function, this file being read before R/constants.R).  The independence
+# of the sampled parameters is said apart from the optimism: leaving out
+# between-occasion variability can only flatter a regimen, while a
+# correlation between clearance and volume moves the share either way
+# (R/targetAttainment.R: 87% to 93% or to 82% at +/-0.7, the sign unrecorded).
 apiAttainmentCaveats <- function() c(
   paste("A priori: the probability is computed from the patient's covariates and the drug's",
         "published between-patient variability. No measured concentration is used, and it",
         "cannot be combined with an individualized fit (POST /tdm/v1/fit)."),
   paste("A little optimistic: between-occasion variability is not included, because almost no",
-        "source publishes it, and each parameter is sampled on its own, the sources printing",
-        "no covariance."),
+        "source publishes it."),
+  paste("Each parameter is sampled on its own: the sources print the variability of each and no",
+        "covariance between them, and a correlation between clearance and volume would move",
+        "the probability by a few points, in a direction the sources do not report."),
   paste("The crossing time is far noisier than the probability. It is rounded down to",
         TARGET_ATTAINMENT_ROUNDING, "minutes and must not be reported to the minute;",
         "`earliest` and `latest` are the times between which the samples cannot place it."))
@@ -923,6 +929,7 @@ apiTdmAttainment <- function(request)
       basis = "a priori",
       measuredConcentrations = "not used",
       betweenOccasionVariability = "not included",
+      parameterCorrelation = "not included",
       residualError = "not included",
       bias = "optimistic",
       probability = probability,
