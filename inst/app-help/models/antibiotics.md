@@ -176,6 +176,22 @@ the drug's own page), and the creatinine-only equation explains a little less of
 between-patient spread, so the true share is, if anything, slightly below what the panel
 draws -- the same direction as the between-occasion variability left out of every drug.
 
+**Tobramycin.** The third drug with the panel, and the first aminoglycoside: its question
+is the once-daily peak-to-MIC ratio and the trough in a critically ill patient. Its
+between-patient variability is Conil and colleagues' (2011) Table 2 final model, from 49
+intensive-care adults on a once-daily regimen. This source prints the between-subject terms
+as variances rather than per-cent CVs -- its footnote defines Omega as "the variance
+representing the inter-individual variability" -- so the panel reads them on the variance
+scale, read as printed: clearance 0.095 and central volume 0.045, which are log-normal CVs
+of about 32% and 22%. Reading a variance as a CV, or the reverse, badly misstates the
+spread, which is why the scale is recorded for each row and never assumed. The
+intercompartmental clearance and the peripheral volume had no estimable between-subject
+variability (fixed in the final model), so only clearance and central volume are sampled.
+The cohort is critically ill and ventilated, with the large volumes of intensive care, and
+was sampled only as clinical monitoring; its spread is that of ICU patients, and fixing the
+two other parameters narrows it a little further -- the same optimistic direction as the
+between-occasion variability left out of every drug.
+
 ### Sources that would firm up the bands
 
 The MICs and MBCs were read from PubMed abstracts, PubMed Central full text and the FDA labels. The documents below could not be opened when the bands were built, or carry tables that were not readable, and are what a revision should read first.

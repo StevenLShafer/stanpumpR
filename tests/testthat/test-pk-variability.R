@@ -73,6 +73,32 @@ test_that("cefepime's omega reaches clearance and central volume only", {
   expect_true(all(omega > 0 & is.finite(omega)))
 })
 
+test_that("tobramycin carries Conil's Table 2 variances, on the variance scale", {
+  # Conil 2011 (ICU, PMID 21143502), Table 2 final model (n=49), read on the
+  # page image (PDF p5) 2026-12-27.  The footnote defines Omega as the VARIANCE
+  # representing the inter-individual variability, so these are recorded on the
+  # omega_variance scale, not as per cent CV -- the first registry drug to need
+  # it.  Q and V2 had no estimable between-subject variability (Omega fixed).
+  x <- pkVariabilityTable()
+  tob <- x[x$drug == "tobramycin", ]
+  expect_equal(tob$value[tob$parameter == "cl1"], 0.095)  # Omega 1 (variance)
+  expect_equal(tob$value[tob$parameter == "v1"], 0.045)   # Omega 2 (variance)
+  expect_equal(tob$value[tob$parameter == "residual_proportional"], 23.5)
+  expect_true(all(tob$scale[tob$parameter %in% c("cl1", "v1")] == "omega_variance"))
+  expect_true(all(tob$verification == "read_full_text"))
+  expect_true(all(tob$pmid == 21143502))
+})
+
+test_that("tobramycin's omega is the square root of the printed variance", {
+  # omega_variance converts by sqrt(), so the printed variance 0.095 / 0.045
+  # becomes the log-scale SD; the residual row is filtered out, as for cefepime.
+  omega <- pkVariabilityOmega("tobramycin")
+  expect_setequal(names(omega), c("cl1", "v1"))
+  expect_equal(unname(omega[["cl1"]]), sqrt(0.095))
+  expect_equal(unname(omega[["v1"]]), sqrt(0.045))
+  expect_true(all(omega > 0 & is.finite(omega)))
+})
+
 test_that("only a row read in its source is used", {
   # a drug with no row at all
   expect_null(pkVariabilityOmega("propofol"))
