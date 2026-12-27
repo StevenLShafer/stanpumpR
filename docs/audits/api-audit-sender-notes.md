@@ -36,16 +36,16 @@ The report goes back to the Claude session that maintains the API. Every finding
 
 ## The security audit
 
-`api-security-audit-prompt.md` is the second audit: an authorized attack on the live service, written after the three functional audits' fixes were merged (build `19989e44eb05a87ff2a2276e76c21bcbbedaae4a`). The rules above hold for it too (check `/health` first, files at that commit, one auditor at a time, the retention check), with these differences:
+`api-security-audit-prompt.md` is the second audit: an authorized attack on the live service, written after the three functional audits' fixes were merged. It was first run on build `e5e23ac4411ac30a59ed295e583bbf5080f913e0` (ChatGPT, 2026-12-26, one finding, fixed in #1447) and is pinned now to the build with that fix, `e5e23ac4411ac30a59ed295e583bbf5080f913e0`, for a second run. The rules above hold for it too (check `/health` first, files at that commit, one auditor at a time, the retention check), with these differences:
 
-- **Its build is its own.** For this audit `/health` must report `19989e44eb05a87ff2a2276e76c21bcbbedaae4a`, which takes the place of the commit in step 1 above; that step's commit was the third functional auditor's.
+- **Its build is its own.** For this audit `/health` must report `e5e23ac4411ac30a59ed295e583bbf5080f913e0`, which takes the place of the commit in step 1 above; that step's commit was the third functional auditor's.
 
 - It sends hostile requests. Section 1 of the prompt holds the auditor to the three `api.` hosts, to about 3,000 requests one at a time, and to the least harmful proof of anything critical. Watch the Cloud Run request count and the billing alert while it runs.
 - Do not redeploy while it runs.
-- Its bundle is larger: it adds `R/constants.R`, the files where a drug's name becomes a model and a request becomes work (`R/getDrugPK.R`, `R/simulateDrugsWithCovariates.R`, `R/drug-pipeline.R`, `R/simCpCe.R`, `R/bayesian.R`), the security and TCI HTTP tests, and the three functional audits' records. The several hundred drug model files are left out; the prompt sends the auditor to the repository at the commit for those.
+- Its bundle is larger: it adds `R/constants.R`, the files where a drug's name becomes a model and a request becomes work (`R/getDrugPK.R`, `R/simulateDrugsWithCovariates.R`, `R/drug-pipeline.R`, `R/simCpCe.R`, `R/bayesian.R`), the security and TCI HTTP tests, the three functional audits' records and the first security audit's. The several hundred drug model files are left out; the prompt sends the auditor to the repository at the commit for those.
 
 ```
-COMMIT=19989e44eb05a87ff2a2276e76c21bcbbedaae4a
+COMMIT=e5e23ac4411ac30a59ed295e583bbf5080f913e0
 git archive --format=zip -o "api-security-audit-${COMMIT:0:7}.zip" "$COMMIT" \
   R/api-engines.R R/digests.R plumber.R R/tci-api-server.R R/tci-api.R inst/plumber/plumber.R \
   R/api.R R/api-docs.R R/gasEngineApi.R R/tdmEngineApp.R R/constants.R \
@@ -55,5 +55,5 @@ git archive --format=zip -o "api-security-audit-${COMMIT:0:7}.zip" "$COMMIT" \
   tests/testthat/test-security-hardening.R tests/testthat/test-api-engines.R tests/testthat/test-digests.R \
   tests/testthat/test-api.R tests/testthat/test-tci-api-http.R \
   docs/audits/api-audit-chatgpt-2026-12-26.md docs/audits/api-audit-gemini-2026-12-26.md \
-  docs/audits/api-audit-devin-2026-12-26.md
+  docs/audits/api-audit-devin-2026-12-26.md docs/audits/api-security-audit-chatgpt-2026-12-26.md
 ```
