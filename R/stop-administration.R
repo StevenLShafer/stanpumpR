@@ -19,7 +19,10 @@
 #   - A repeating dose: a scheduled dose of 0 for its route, at any frequency,
 #     stops the sequence (R/scheduled.R).  The 0 is written in the schedule's
 #     own unit, which stops it on every route; on the oral route any oral
-#     dose would.
+#     dose would.  A repeating dose given over a fixed time ("g/kg over 30 min
+#     qid", R/finite-infusion.R) that is being given at the time clicked ends
+#     there as well: its 0 row is a rate of 0 from that time, so only the
+#     part given by then is delivered.  The label says so.
 #   - An inhaled agent: the vaporizer (%) or flowmeter (L/min) setting holds
 #     until the next row, and a 0 turns it off.
 
@@ -94,7 +97,15 @@ ongoingAdministration <- function(dt, drug, time, maximum, format,
     ahead <- sequenceRepeats(s$start, s$stop, s$interval, maximum)
     if (!any(ahead >= time)) next
     units <- d$Units[s$row]
-    add("schedule", units, paste0("the repeated doses (", units, ")"))
+    # A dose given over a fixed time that is running at the time clicked is
+    # cut short by the same 0 row (expandFiniteInfusions() makes it a rate of
+    # 0 from its own time), which the button and the notice have to say:
+    # "Stop" during a dose stops the dose (Devin's review of PR 1448).
+    minutes <- finiteInfusionMinutes(scheduleBaseUnit(units))
+    since <- (time - s$start) %% s$interval
+    given <- !is.na(minutes) && since > SCHEDULE_TIME_TOLERANCE && since < minutes
+    add("schedule", units, paste0(if (given) "the dose being given and ",
+                                  "the repeated doses (", units, ")"))
   }
   out
 }

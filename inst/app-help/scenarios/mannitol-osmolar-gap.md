@@ -1,6 +1,6 @@
 ## What to look for
 
-A 45-year-old, 80 kg man with a severe head injury is given **mannitol 1 g/kg over 20 minutes every 6 hours** for raised intracranial pressure: eight doses over two days. Before the first dose his **osmolar gap** is 17 mOsm/kg. It is then drawn before each dose, and once more six hours after the last: 20, 30, 35, 38, 37, 45, 40 and 49. The scenario puts those nine values into the **Therapeutic Drug Monitoring** panel in the left sidebar. Open the panel to see them.
+A 45-year-old, 80 kg man with a severe head injury is given **mannitol 1 g/kg over 30 minutes every 6 hours** for raised intracranial pressure: eight doses over two days. The dose table holds them as two rows: 1 in **g/kg over 30 min qid** at time 0, which repeats every six hours, and 0 in the same unit at 48 hours, which stops it. Before the first dose his **osmolar gap** is 17 mOsm/kg. It is then drawn before each dose, and once more six hours after the last: 20, 30, 35, 38, 37, 45, 40 and 49. The scenario puts those nine values into the **Therapeutic Drug Monitoring** panel in the left sidebar. Open the panel to see them.
 
 The gap is the measured osmolality less what the chemistry panel accounts for:
 
@@ -21,7 +21,7 @@ gap = measured osmolality − (2 × sodium + glucose/18 + BUN/2.8)
 - **Clear the first row** of the measurements (the gap of 17 at time 0). The fit loses its direct measurement of the patient's own gap and has to find it from the troughs alone. The estimates move a little: the clearance to 0.40 times the model's and the patient's own gap to 15.
 - Change a level to an osmolality, say **310**. It is not used, and a note under the table says a level of mannitol is its osmolar gap.
 - Move **Within-patient variability** from 23% to 10%. Each gap now counts for more, and the estimated clearance falls further, to 0.36 times the model's.
-- Enter a **Serum creatinine** of 2.0 mg/dL in the Patient Profile. The model's own line rises toward the points (its 48-hour trough from 23 to 36), and the fitted clearance moves to 0.76 times the model's: much of what the gaps showed is now in the model. The updated line moves much less (41 to 44).
+- Enter a **Serum creatinine** of 2.0 mg/dL in the Patient Profile. The model's own line rises toward the points (its 48-hour trough from 23 to 36), and the fitted clearance moves to 0.77 times the model's: much of what the gaps showed is now in the model. The updated line moves much less (41 to 44).
 
 ## Background
 

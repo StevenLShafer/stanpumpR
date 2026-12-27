@@ -82,3 +82,146 @@ test_that("Suggest a schedule can target an aminoglycoside peak after the infusi
   # in the 15-40 band
   expect_true(all(s$metric$Value >= 15 - 1e-6 & s$metric$Value <= 40 + 1e-6))
 })
+
+# Mannitol's finite infusions, in grams (Steven L. Shafer, 2026-12-26: "Build
+# both"): "g over 30 min" and "g/kg over 30 min", alone or every 8, 6 or 4
+# hours.  The label gives 0.25 g/kg "as an intravenous infusion over 30
+# minutes which may be repeated every six to eight hours".
+
+mannitolAt <- function(DT, at, weight = 80, maximum = 1440) {
+  w <- suppressMessages(withOutputTimes(at, simulateDrugsWithCovariates(
+    DT, noEvents, weight, 178, 45, "male", maximum, FALSE)))$mannitol$wide
+  w$Plasma[match(at, w$Time)]
+}
+
+test_that("the gram units are finite infusions, with their own repeats", {
+  expect_equal(finiteInfusionGramUnits, c("g over 30 min", "g/kg over 30 min"))
+  expect_true(all(isFiniteInfusionUnit(finiteInfusionGramUnits)))
+  expect_equal(finiteInfusionMinutes(finiteInfusionGramUnits), c(30, 30))
+  # the rate each is delivered at keeps its own amount: grams stay grams
+  expect_equal(finiteInfusionRateUnit(c("g over 30 min", "g/kg over 30 min",
+                                        "mg over 30 min", "mg/kg over 30 min")),
+               c("g/hr", "g/kg/hr", "mg/hr", "mg/kg/hr"))
+  expect_true(all(finiteInfusionRateUnit(finiteInfusionGramUnits) %in% infusionUnits))
+  expect_true(all(finiteInfusionGramUnits %in% allUnits))
+  expect_false(any(isRateUnit(finiteInfusionGramUnits)))
+  expect_equal(unname(doseRoute(finiteInfusionGramUnits)), c("IV", "IV"))
+  # every 8, 6 or 4 hours, and nothing else
+  repeated <- as.vector(t(outer(finiteInfusionGramUnits, c("tid", "qid", "q4h"), paste)))
+  expect_true(all(repeated %in% scheduledUnits))
+  expect_equal(unname(scheduleInterval(paste("g/kg over 30 min", c("tid", "qid", "q4h")))),
+               c(8, 6, 4) * hour)
+  expect_equal(scheduleBaseUnit("g/kg over 30 min qid"), "g/kg over 30 min")
+  expect_false(any(paste(finiteInfusionGramUnits, "qd") %in% scheduledUnits))
+  expect_false(any(paste(finiteInfusionGramUnits, "bid") %in% scheduledUnits))
+  # only mannitol offers them, and it offers every one
+  defaults <- getDrugDefaultsGlobal()
+  offers <- vapply(defaults$Units, function(u) any(grepl("^g(/kg)? over ", u)), logical(1))
+  expect_equal(defaults$Drug[offers], "mannitol")
+  expect_true(all(c(finiteInfusionGramUnits, repeated) %in% getDrugDefaults("mannitol")$Units[[1]]))
+})
+
+test_that("a dose of mannitol over 30 minutes is the rate and its zero", {
+  d <- rows(c("mannitol", 0, 1, "g/kg over 30 min"))
+  out <- expandFiniteInfusions(d)
+  expect_equal(out$Units, c("g/kg/hr", "g/kg/hr"))
+  expect_equal(out$Time, c(0, 30))
+  expect_equal(out$Dose, c(2, 0))                    # 1 g/kg over 0.5 h
+  at <- c(10, 30, 60, 240, 480)
+  finite <- mannitolAt(d, at)
+  pair <- mannitolAt(rows(c("mannitol", 0, 2, "g/kg/hr"), c("mannitol", 30, 0, "g/kg/hr")), at)
+  expect_equal(finite, pair, tolerance = 1e-12)
+  # the osmolality peaks as the infusion ends and falls from there
+  expect_gt(finite[2], finite[1])
+  expect_gt(finite[2], finite[3])
+  expect_gt(finite[2], OSMOLALITY_DEFAULT + 10)
+  # grams and grams per kilogram agree at the patient's weight, and only there
+  expect_equal(mannitolAt(rows(c("mannitol", 0, 80, "g over 30 min")), at), finite, tolerance = 1e-12)
+  expect_false(isTRUE(all.equal(
+    mannitolAt(rows(c("mannitol", 0, 80, "g over 30 min")), at, weight = 60),
+    mannitolAt(d, at, weight = 60))))
+})
+
+test_that("mannitol every 6 hours is one row, and a 0 in its unit stops it", {
+  at <- c(30, 355, 390, 715, 750, 1075, 1110, 1435)
+  everySix <- rows(c("mannitol", 0, 1, "g/kg over 30 min qid"))
+  byHand <- do.call(rows, unlist(lapply(c(0, 6, 12, 18) * hour, function(s) list(
+    c("mannitol", s, 2, "g/kg/hr"), c("mannitol", s + 30, 0, "g/kg/hr"))), recursive = FALSE))
+  expect_equal(mannitolAt(everySix, at), mannitolAt(byHand, at), tolerance = 1e-12)
+  # every 8 and every 4 hours are their own intervals
+  for (f in list(c("tid", 8), c("q4h", 4))) {
+    starts <- seq(0, 24 * hour - 1, by = as.numeric(f[2]) * hour)
+    hand <- do.call(rows, unlist(lapply(starts, function(s) list(
+      c("mannitol", s, 2, "g/kg/hr"), c("mannitol", s + 30, 0, "g/kg/hr"))), recursive = FALSE))
+    expect_equal(mannitolAt(rows(c("mannitol", 0, 1, paste("g/kg over 30 min", f[1]))), at),
+                 mannitolAt(hand, at), tolerance = 1e-12, info = f[1])
+  }
+  # a scheduled 0 in the schedule's own unit stops it: one dose and no more
+  stopped <- rows(c("mannitol", 0, 1, "g/kg over 30 min qid"),
+                  c("mannitol", 6 * hour, 0, "g/kg over 30 min qid"))
+  expect_equal(mannitolAt(stopped, at),
+               mannitolAt(rows(c("mannitol", 0, 1, "g/kg over 30 min")), at), tolerance = 1e-12)
+  # and the repeats kept for export stay in the unit the dose was entered in
+  kept <- simulateDrugsWithCovariates(everySix, noEvents, 80, 178, 45, "male", 1440, FALSE)$mannitol$scheduled
+  # (the one at the end of the plot included, as every schedule's is)
+  expect_true(all(kept$Units == "g/kg over 30 min"))
+  expect_equal(kept$Time, c(6, 12, 18, 24) * hour)
+})
+
+test_that("a 0 while a dose is being given ends the dose there, and one after it does not", {
+  # A dose of 0 in a finite-infusion unit is a rate of 0 from its own time, so
+  # placed at 15 minutes it stops the dose half given and cancels the repeats.
+  # The help said the opposite until Devin's review of PR 1448.
+  at <- c(15, 30, 45, 120, 360, 390, 420)
+  midDose <- rows(c("mannitol", 0, 1, "g/kg over 30 min qid"),
+                  c("mannitol", 15, 0, "g/kg over 30 min qid"))
+  halfByHand <- rows(c("mannitol", 0, 2, "g/kg/hr"), c("mannitol", 15, 0, "g/kg/hr"))
+  whole <- rows(c("mannitol", 0, 1, "g/kg over 30 min"))
+  expect_equal(mannitolAt(midDose, at), mannitolAt(halfByHand, at), tolerance = 1e-12)
+  # which is half the mannitol of a whole dose: less at every time after it
+  expect_true(all(mannitolAt(midDose, at[-1]) < mannitolAt(whole, at[-1])))
+  # and the same of one dose that is not repeated, with a 0 typed in its unit
+  expect_equal(mannitolAt(rows(c("mannitol", 0, 1, "g/kg over 30 min"),
+                               c("mannitol", 15, 0, "g/kg over 30 min")), at),
+               mannitolAt(halfByHand, at), tolerance = 1e-12)
+  # a 0 after the dose has ended leaves it whole and cancels only the repeats
+  for (when in c(30, 45, 200)) {
+    after <- rows(c("mannitol", 0, 1, "g/kg over 30 min qid"),
+                  c("mannitol", when, 0, "g/kg over 30 min qid"))
+    expect_equal(mannitolAt(after, at), mannitolAt(whole, at), tolerance = 1e-12, info = when)
+  }
+  # the aminoglycosides' unit is the same mechanism
+  gentamicinAt <- function(DT) {
+    w <- suppressMessages(withOutputTimes(at, simulateDrugsWithCovariates(
+      DT, noEvents, 80, 178, 45, "male", 1440, FALSE)))$gentamicin$wide
+    w$Plasma[match(at, w$Time)]
+  }
+  expect_equal(
+    gentamicinAt(rows(c("gentamicin", 0, 400, "mg over 30 min tid"),
+                      c("gentamicin", 15, 0, "mg over 30 min tid"))),
+    gentamicinAt(rows(c("gentamicin", 0, 800, "mg/hr"), c("gentamicin", 15, 0, "mg/hr"))),
+    tolerance = 1e-12)
+})
+
+test_that("a measured gap is fitted on mannitol entered in the new unit", {
+  # the Bayesian update reads the doses through the same expansion: the
+  # schedule and the sixteen rows it stands for give one estimate
+  everySix <- rows(c("mannitol", 0, 1, "g/kg over 30 min qid"),
+                   c("mannitol", 48 * hour, 0, "g/kg over 30 min qid"))
+  byHand <- do.call(rows, unlist(lapply(seq(0, 42, by = 6) * hour, function(s) list(
+    c("mannitol", s, 2, "g/kg/hr"), c("mannitol", s + 30, 0, "g/kg/hr"))), recursive = FALSE))
+  obs <- data.frame(Drug = "mannitol", Time = c(0, 355, 715, 1075, 1435),
+                    Concentration = c(17, 20, 30, 35, 38))
+  fit <- function(DT) {
+    build <- function(individual = NULL)
+      recalculatePK(NULL, getDrugDefaultsGlobal(), DT, age = 45, weight = 80, height = 178,
+                    sex = "male", individual = individual)
+    suppressMessages(bayesianUpdateDrugs(build(), DT, noEvents, obs,
+      rebuild = function(drug, individual) build(individual)[[drug]]))$fits$mannitol
+  }
+  a <- fit(everySix); b <- fit(byHand)
+  expect_true(a$converged)
+  expect_lt(a$clearance, 0.8)
+  expect_equal(c(a$clearance, a$volume, a$gapBaseline), c(b$clearance, b$volume, b$gapBaseline),
+               tolerance = 1e-6)
+})

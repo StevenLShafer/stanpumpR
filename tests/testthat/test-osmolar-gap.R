@@ -630,9 +630,18 @@ test_that("the mannitol teaching scenario gives the numbers its page quotes", {
   # wrong
   s <- helpScenarioById("mannitol-osmolar-gap")
   expect_length(helpScenarioCheck(s), 0)
-  # eight doses of 1 g/kg over 20 minutes, six hours apart; a gap before the
-  # first, which the check lets through for mannitol and for nothing else
-  expect_equal(s$doses$Time[s$doses$Dose > 0], seq(0, 42, by = 6) * 60)
+  # eight doses of 1 g/kg over 30 minutes, six hours apart, as two rows: the
+  # schedule and the 0 in its own unit that stops it at 48 hours
+  expect_equal(s$doses$Units, rep("g/kg over 30 min qid", 2))
+  expect_equal(s$doses$Time, c(0, 48) * 60)
+  expect_equal(s$doses$Dose, c(1, 0))
+  given <- expandFiniteInfusions(expandScheduledDoses(
+    data.frame(Drug = s$doses$Drug, Time = s$doses$Time, Dose = s$doses$Dose,
+               Units = s$doses$Units, stringsAsFactors = FALSE), s$options$maximum)$dose)
+  expect_equal(given$Time[given$Dose > 0], seq(0, 42, by = 6) * 60)
+  expect_true(all(given$Dose[given$Dose > 0] == 2) && all(given$Units == "g/kg/hr"))
+  # a gap before the first dose, which the check lets through for mannitol
+  # and for nothing else
   expect_equal(s$measurements$Time[1], 0)
   early <- s
   early$doses$Drug <- "vancomycin"; early$doses$Units <- "mg/hr"
@@ -670,11 +679,11 @@ test_that("the mannitol teaching scenario gives the numbers its page quotes", {
   expect_true(loaded$fit$converged)
   expect_length(loaded$problems, 0)
   # the clearance, the volume and the patient's own gap the panel reports
-  expect_equal(c(loaded$fit$clearance, loaded$fit$volume), c(0.409, 1.129), tolerance = 0.01)
+  expect_equal(c(loaded$fit$clearance, loaded$fit$volume), c(0.410, 1.128), tolerance = 0.01)
   expect_equal(loaded$fit$gapBaseline, 15.6, tolerance = 0.01)
   # the troughs at 48 hours, and a day after the last dose
-  expect_equal(loaded$patient, c(41.5, 21.0), tolerance = 0.01)
-  expect_equal(loaded$model, c(22.9, 15.8), tolerance = 0.01)
+  expect_equal(loaded$patient, c(41.4, 20.9), tolerance = 0.01)
+  expect_equal(loaded$model, c(23.0, 15.7), tolerance = 0.01)
   # the osmolality mannitol alone produces at that trough, on the upper panel
   expect_equal(loaded$osmolality, c(294.3, 284.1), tolerance = 0.001)
   # the terminal half-lives, hours
@@ -684,20 +693,20 @@ test_that("the mannitol teaching scenario gives the numbers its page quotes", {
                   set$cl3 / set$v1, 0, -set$cl3 / set$v3), 3, byrow = TRUE)
     log(2) / min(abs(Re(eigen(K)$values))) / 60
   }
-  expect_equal(halfLife(loaded$entries$mannitol$PK$default), 10.6, tolerance = 0.01)
+  expect_equal(halfLife(loaded$entries$mannitol$PK$default), 10.5, tolerance = 0.01)
   expect_equal(halfLife(loaded$entries[["mannitol (population)"]]$PK$default), 4.2, tolerance = 0.01)
 
   # Try next: without the gap from before the first dose
   without <- run(obs = s$measurements[-1, ])
   expect_equal(without$fit$clearance, 0.40, tolerance = 0.01)
-  expect_equal(without$fit$gapBaseline, 15.1, tolerance = 0.01)
+  expect_equal(without$fit$gapBaseline, 15.05, tolerance = 0.01)
   # with the Within-patient variability at 10%
-  expect_equal(run(residualVariability = 10)$fit$clearance, 0.36, tolerance = 0.01)
+  expect_equal(run(residualVariability = 10)$fit$clearance, 0.363, tolerance = 0.01)
   # with a serum creatinine of 2.0 mg/dL the model's line rises toward the
   # points and the estimate moves much less
   renal <- run(creatinine = 2)
-  expect_equal(renal$fit$clearance, 0.764, tolerance = 0.01)
-  expect_equal(renal$model[1], 35.6, tolerance = 0.01)
+  expect_equal(renal$fit$clearance, 0.767, tolerance = 0.01)
+  expect_equal(renal$model[1], 35.8, tolerance = 0.01)
   expect_equal(renal$patient[1], 43.9, tolerance = 0.01)
 })
 

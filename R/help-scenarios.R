@@ -1577,11 +1577,15 @@ helpScenarioDefinitions <- function() {
       "mannitol-osmolar-gap",
       "Mannitol: accumulation seen in the osmolar gap",
       "Therapeutic drug monitoring",
-      "A 45-year-old, 80 kg man with a severe head injury is given mannitol 1 g/kg over 20 minutes every 6 hours for raised intracranial pressure. His osmolar gap, the measured osmolality less (2 x sodium + glucose/18 + BUN/2.8), is 17 mOsm/kg before the first dose and is then drawn before each dose: 20, 30, 35, 38, 37, 45, 40 and, six hours after the eighth dose, 49. The model expects the trough gap to level off near 23. The fit reads the gaps as a clearance about 0.41 times the model's, with the patient's own gap without mannitol near 16: mannitol is accumulating, and the model's line shows what would have been expected. A level of mannitol is entered as its gap, not as the osmolality its own panel plots, most of whose rise during osmotherapy is sodium.",
+      "A 45-year-old, 80 kg man with a severe head injury is given mannitol 1 g/kg over 30 minutes every 6 hours for raised intracranial pressure, eight doses. His osmolar gap, the measured osmolality less (2 x sodium + glucose/18 + BUN/2.8), is 17 mOsm/kg before the first dose and is then drawn before each dose: 20, 30, 35, 38, 37, 45, 40 and, six hours after the eighth dose, 49. The model expects the trough gap to level off near 23. The fit reads the gaps as a clearance about 0.41 times the model's, with the patient's own gap without mannitol near 16: mannitol is accumulating, and the model's line shows what would have been expected. A level of mannitol is entered as its gap, not as the osmolality its own panel plots, most of whose rise during osmotherapy is sodium.",
       age = 45, weight = 80, height = 178, sex = SEX_MALE,
-      doses = do.call(helpDoses, unlist(lapply(seq(0, 42, by = 6) * MINS_PER_HOUR, function(start) list(
-        c("mannitol", start, 3, "g/kg/hr"),
-        c("mannitol", start + 20, 0, "g/kg/hr"))), recursive = FALSE)),
+      # Eight doses as two rows: the schedule, and the 0 in its own unit that
+      # stops it at 48 hours (sixteen rows of g/kg/hr until the unit existed,
+      # 2026-12-26, and over 20 minutes then).
+      doses = helpDoses(
+        c("mannitol", 0, 1, "g/kg over 30 min qid"),
+        c("mannitol", 48 * MINS_PER_HOUR, 0, "g/kg over 30 min qid")
+      ),
       measurements = helpMeasurements(
         c("mannitol", 0, 17),
         c("mannitol", 355, 20),
