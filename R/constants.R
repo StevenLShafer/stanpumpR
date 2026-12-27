@@ -1252,7 +1252,25 @@ TCI_API_LOOKAHEAD_EXACT_STEPS <- 300L  # plans targetReachedAt runs at the contr
 TCI_API_LOOKAHEAD_MAX_STEP <- 60       # ... its step grows by a tenth per plan, up to this many seconds
 TCI_API_CLOCK_SKEW <- 2                # s a history event may lie after `now` and be clamped to it
 TCI_API_SERVER_SKEW <- 30              # s between the controller's clock and the server's before CLOCK_SKEW
-TCI_API_MAX_RATE <- 1e5                # ceiling on pump.maxRate, in the pump's own rate units
+# The ceiling on pump.maxRate, by the pump's rate units (Steven L. Shafer,
+# 2026-12-27, after the second security audit: the bounds "are OK, but pretty
+# extreme. Should we narrow them so they don't look ridiculous?").  One
+# number, 1e5, served every unit until then: 100 litres an hour in mL/hr,
+# and LESS than propofol at an ordinary pump's 1200 mL/hr in mcg/min
+# (200,000).  Now 10 L/hr by volume and one mass rate, 10 g/min, written in
+# each mass unit (per kilogram, a hundredth of it); Claude's figures, far
+# above any pump and still numbers a person can read.
+TCI_API_MAX_RATE_BY_UNITS <- c(
+  "mL/hr" = 1e4,
+  "mg/hr" = 6e5, "mg/min" = 1e4, "mcg/hr" = 6e8, "mcg/min" = 1e7,
+  "mg/kg/hr" = 6e3, "mg/kg/min" = 100, "mcg/kg/hr" = 6e6, "mcg/kg/min" = 1e5)
+TCI_API_MAX_RATE <- max(TCI_API_MAX_RATE_BY_UNITS)   # the largest of them, for /limits' older field
+# pump.rateResolution is at least this share of pump.maxRate: 1e-320 was a
+# finite number the rounding could not carry, answered 500 (the same audit).
+TCI_API_MIN_RESOLUTION_SHARE <- 1e-6
+# A JSON number at or past 2^53 is no longer read exactly (9007199254740993
+# arrives as ...992), so none is taken: no field here has a use for one.
+TCI_API_MAX_EXACT <- 2^53
 TCI_API_TARGET_CEILING <- 5            # x the library's Upper: a higher target is refused
 TCI_API_ON_TARGET <- 0.01              # within this fraction of the target counts as on target
 TCI_API_DELIVERY_TOLERANCE <- 0.02     # the pump's totaliser may differ from the history by this fraction ...

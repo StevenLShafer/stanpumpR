@@ -262,6 +262,10 @@ tciApiNumber <- function(x, pointer, required = TRUE, min = -Inf, max = Inf,
   x <- as.numeric(x)
   if (!is.finite(x))
     tciApiStop(422L, "INVALID_VALUE", sprintf("%s must be finite", pointer), pointer)
+  if (abs(x) >= TCI_API_MAX_EXACT)
+    tciApiStop(422L, "INVALID_VALUE",
+               sprintf("%s is 2^53 or beyond, where a JSON number is no longer read exactly", pointer),
+               pointer)
   below <- if (openMin) x <= min else x < min
   above <- if (openMax) x >= max else x > max
   if (below || above) {
@@ -1267,12 +1271,17 @@ tciApiValidate <- function(request, drug, w)
   pump <- tciApiObject(request$pump, "/pump")
   rateUnits <- tciApiUnits(pump$rateUnits, "/pump/rateUnits", TCI_API_RATE_UNITS)
   maxRate <- tciApiNumber(pump$maxRate, "/pump/maxRate", min = 0, openMin = TRUE,
-                          max = TCI_API_MAX_RATE)
+                          max = unname(TCI_API_MAX_RATE_BY_UNITS[rateUnits]),
+                          maxName = sprintf("the ceiling for %s", rateUnits))
   minRate <- tciApiNumber(pump$minRate, "/pump/minRate", required = FALSE, min = 0,
                           max = maxRate, openMax = TRUE, maxName = "maxRate")
   rateResolution <- tciApiNumber(pump$rateResolution, "/pump/rateResolution", required = FALSE,
                                  min = 0, openMin = TRUE, max = maxRate / 10,
                                  maxName = "maxRate / 10")
+  if (!is.null(rateResolution) && rateResolution < maxRate * TCI_API_MIN_RESOLUTION_SHARE)
+    tciApiStop(422L, "INVALID_VALUE",
+               sprintf("/pump/rateResolution must be at least a millionth of maxRate (%g)",
+                       maxRate * TCI_API_MIN_RESOLUTION_SHARE), "/pump/rateResolution")
   currentRate <- tciApiNumber(pump$currentRate, "/pump/currentRate", required = FALSE, min = 0)
   state <- tciApiString(pump$state, "/pump/state", required = FALSE, allowed = TCI_API_PUMP_STATES)
   if (is.null(state)) state <- "running"
@@ -1697,6 +1706,8 @@ tciApiDrugs <- function()
       historyClockSkew    = TCI_API_CLOCK_SKEW,
       serverClockSkew     = TCI_API_SERVER_SKEW,
       maxRate             = TCI_API_MAX_RATE,
+      maxRateByUnits      = as.list(TCI_API_MAX_RATE_BY_UNITS),
+      minResolutionShare  = TCI_API_MIN_RESOLUTION_SHARE,
       minInfusate         = TCI_API_MIN_INFUSATE,
       targetCeiling       = TCI_API_TARGET_CEILING,
       onTarget            = TCI_API_ON_TARGET,

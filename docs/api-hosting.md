@@ -186,16 +186,18 @@ builds running as the default compute account, which holds Editor on the
 project: code that ran inside the container would hold it too. Only the
 owner holds a role as a person, neither service account has a downloadable
 key, and the service carries no environment variables of its own. The
-switch above is the answer to the first; it had not been run when this was
-written, and neither script had been run from the repository. Left for
+switch above is the answer to the first. It was run on 2026-12-27, the
+script's first run against Google Cloud: the service has run as
+`stanpumpr-api-run` since revision `stanpumpr-api-00008-rxw`, with all
+traffic on it and every check answering 200, and `cloudbuild.yaml` now
+names that account (`_RUNTIME_ACCOUNT`), so a deploy keeps it. Left for
 afterwards, none urgent: a build account of its own with only what a build
 needs, the two `run.app` addresses that answer beside the three `api.`
 hosts, about fifteen default APIs nothing here uses, the build bucket's
 public-access prevention (not yet read: the first review asked for it under
 field names `gcloud` does not use and its two columns came back empty, which
-the script has since corrected), a cleanup rule for old images (one per
-deploy), and `--service-account` in `cloudbuild.yaml` once the switch is
-made.
+the script has since corrected), and a cleanup rule for old images (one per
+deploy).
 
 ## 5. Afterwards, in the repository
 

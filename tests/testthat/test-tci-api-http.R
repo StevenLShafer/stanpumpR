@@ -37,7 +37,7 @@ nowStamp <- function(offsetSeconds = 0) tciApiFormatTime(as.numeric(Sys.time()) 
 # A well-formed request at the server's own time, so that CLOCK_SKEW never
 # fires by accident: propofol to 3 mcg/mL by default.
 rateBody <- function(drug = "propofol", target = 3, units = "mcg/mL", site = "effect",
-                     rateUnits = "mg/min", maxRate = 1e5, latency = 1.5, interval = 10,
+                     rateUnits = "mg/min", maxRate = 1e4, latency = 1.5, interval = 10,
                      history = list(), requestId = "ch1-000412", now = nowStamp())
 {
   list(
