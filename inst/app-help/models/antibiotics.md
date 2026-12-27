@@ -209,6 +209,24 @@ creatinine clearance has been accounted for, so it is what is left after the pat
 renal function is entered. The cohort has the kinetics of febrile neutropenic patients with
 hematologic cancer, and the share the panel draws is that population's.
 
+**Gentamicin.** The fifth drug with the panel, and the third aminoglycoside. Its
+between-patient variability is Smit and colleagues' (2020) Table 2, from 542 real-world
+hospital patients, most of them overweight or obese and with renal function ranging from
+near-normal to severe impairment. The table prints the between-subject terms as per-cent
+coefficients of variation -- clearance 36%, central volume 32% -- and, unusually, names the
+formula it used, the log-normal one, so the panel's reading of them is exactly the model's
+spread rather than an approximation of it. The distribution clearance and peripheral volume
+were fixed, so only clearance and central volume are sampled, and the central volume's own
+figure is the least trustworthy of the two (its random effect shrank by more than half toward
+the population). What makes gentamicin the awkward one is that Smit's model also fits a
+correlation between clearance and central volume -- about 0.67 -- which the panel does not yet
+carry: it draws the two independently, so part of the spread it shows is that independence
+rather than the drug. The source's own estimate of that correlation is itself imprecise, its
+bootstrap interval running through zero, and a correlation of that size moves the probability
+by only a few points either way, so the independent reading is a defensible approximation
+while a correlation term is still to be built. The population is overweight and obese patients
+with varying renal function, and the share the panel draws is theirs.
+
 ### Sources that would firm up the bands
 
 The MICs and MBCs were read from PubMed abstracts, PubMed Central full text and the FDA labels. The documents below could not be opened when the bands were built, or carry tables that were not readable, and are what a revision should read first.

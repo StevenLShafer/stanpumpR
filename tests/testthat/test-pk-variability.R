@@ -129,6 +129,39 @@ test_that("amikacin's omega reaches all four disposition parameters", {
   expect_true(all(omega > 0 & is.finite(omega)))
 })
 
+test_that("gentamicin carries Smit's Table 2 per cent CVs, the formula printed", {
+  # Smit 2020 (real-world obese, PMID 32785707), Table 2 (p3289), read on the
+  # page image 2026-12-27.  Footnote c states the per cent is 100*sqrt(exp(
+  # omega^2)-1), the exact log-normal CV, so cv_percent is right and the formula
+  # is printed (unlike amikacin).  Q and V2 have no IIV.  The off-diagonal
+  # covariance CL-V1 (0.074) is recorded in the digest card and NOT here; the
+  # registry samples the marginals independently (a covariance column is a
+  # planned separate change).
+  x <- pkVariabilityTable()
+  g <- x[x$drug == "gentamicin", ]
+  expect_equal(g$value[g$parameter == "cl1"], 36.3)
+  expect_equal(g$value[g$parameter == "v1"], 32.4)
+  expect_equal(g$value[g$parameter == "residual_proportional"], 30.6)
+  expect_true(all(g$scale == "cv_percent"))
+  expect_true(all(g$verification == "read_full_text"))
+  expect_true(all(g$pmid == 32785707))
+})
+
+test_that("gentamicin's omega recovers the printed log-SD on clearance and V1", {
+  # cv_percent via bayesianSD recovers the exact printed omega because Smit used
+  # the log-normal CV formula (footnote c): sqrt(0.1238) and sqrt(0.0998).  Q
+  # and V2 had no estimable IIV, so only cl1 and v1 are returned.
+  omega <- pkVariabilityOmega("gentamicin")
+  expect_setequal(names(omega), c("cl1", "v1"))
+  expect_equal(unname(omega[["cl1"]]), bayesianSD(36.3))
+  expect_equal(unname(omega[["v1"]]), bayesianSD(32.4))
+  # the card's omega^2 (0.1238, 0.0998) is a 4-dp rounding of the exact value,
+  # so these cross-checks are loose to that rounding.
+  expect_equal(unname(omega[["cl1"]]), sqrt(0.1238), tolerance = 1e-3)
+  expect_equal(unname(omega[["v1"]]), sqrt(0.0998), tolerance = 1e-3)
+  expect_true(all(omega > 0 & is.finite(omega)))
+})
+
 test_that("only a row read in its source is used", {
   # a drug with no row at all
   expect_null(pkVariabilityOmega("propofol"))
