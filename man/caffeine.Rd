@@ -2,9 +2,9 @@
 % Please edit documentation in R/drugs_caffeine.R
 \name{caffeine}
 \alias{caffeine}
-\title{Caffeine in adults, intravenous and oral (Lammers 2017, Csajka 2005)}
+\title{Caffeine at every age, intravenous and oral (Lammers 2017, Csajka 2005)}
 \usage{
-caffeine(weight, height, age, sex, adjustToFFM = TRUE)
+caffeine(weight, height, age, sex, adjustToFFM = TRUE, gestationalAge = NULL)
 }
 \arguments{
 \item{weight}{weight in kg}
@@ -21,13 +21,18 @@ patient's fat-free mass as described in the
 \code{FALSE} reproduces the published size scaling exactly.  Each drug
 file's header says what the switch changes for that model; for cefazolin
 it also sets the weight the creatinine-clearance estimate uses.}
+
+\item{gestationalAge}{gestational age at birth in weeks, or NULL (the
+Patient Profile's blank field) for a term birth}
 }
 \value{
 a list in the shape \code{getDrugPK()} expects
 }
 \description{
 One compartment: Lammers' systemic disposition and oral bioavailability
-for every route, with Csajka's oral absorption rate.  Dosed as caffeine
-(base), or by vein as caffeine citrate or caffeine and sodium benzoate; see
-the header of \code{R/drugs_caffeine.R}.
+for every route, with Csajka's oral absorption rate, and a clearance that
+matures with postmenstrual age so that the model spans the preterm neonate
+to the adult.  Dosed as caffeine (base), or by vein as caffeine citrate or
+caffeine and sodium benzoate; see the header of
+\code{R/drugs_caffeine.R}.
 }

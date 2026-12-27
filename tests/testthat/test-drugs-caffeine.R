@@ -1,10 +1,13 @@
-# Caffeine in adults (R/drugs_caffeine.R): one compartment, Lammers 2017's
+# Caffeine at every age (R/drugs_caffeine.R): one compartment, Lammers 2017's
 # systemic disposition and oral bioavailability for every route, with Csajka
-# 2005's oral absorption rate.  Dosed as caffeine (base), or by vein as
-# caffeine citrate or caffeine and sodium benzoate.  Drafted by Claude Code,
-# 2026-12-06.  Expectations from the sources' tables (Lammers Tables 1 and 3,
+# 2005's oral absorption rate, and a clearance that matures with postmenstrual
+# age.  Dosed as caffeine (base), or by vein as caffeine citrate or caffeine
+# and sodium benzoate.  Drafted by Claude Code, 2026-12-06; the maturation
+# 2026-12-27.  Expectations from the sources' tables (Lammers Tables 1 and 3,
 # PMID_28229374.pdf; Csajka Table 3, PMID_15752380.pdf; Blanchard and Sawers
-# 1983 Table 1) and the labels, not from the drug file.
+# 1983 Table 1; Charles 2008 Table 2, Thomson 1996 Table 4, Engbers 2021
+# Table 2, Pons 1988 Fig. 1B, Aranda 1979's table) and the labels, not from
+# the drug file.
 
 events <- data.frame(Time = double(), Event = character())
 
@@ -13,7 +16,11 @@ test_that("the published values: CL 6.67 L/h, V 50.5 L, F 0.97, ka 0.064 /min", 
   for (p in list(c(70, 170, 35), c(50, 160, 60), c(110, 185, 25))) {
     for (s in c("male", "female")) {
       set <- caffeine(p[1], p[2], p[3], s, adjustToFFM = FALSE)$PK$default
-      expect_equal(c(set$cl1 * 60, set$v1), c(6.67, 50.5))
+      # the clearance also carries the maturation factor, which is 1 to seven
+      # figures at an adult; divide it out so this pins the disposition itself
+      m <- caffeineMaturation(p[3], NULL)
+      expect_equal(c(set$cl1 * 60 / m, set$v1), c(6.67, 50.5))
+      expect_equal(m, 1, tolerance = 1e-7)
       expect_equal(c(set$ka_PO, set$bioavailability_PO, set$tlag_PO), c(0.064, 0.97, 0))
       expect_equal(c(set$v2, set$v3, set$cl2, set$cl3), c(1, 1, 0, 0))
     }
@@ -33,13 +40,15 @@ test_that("the published values: CL 6.67 L/h, V 50.5 L, F 0.97, ka 0.064 /min", 
 test_that("the switch on anchors the disposition at Lammers' cohort man", {
   # the cohort's median man (80 kg, 186 cm, 23 years) gets the published values
   cohort <- caffeine(80, 186, 23, "male")$PK$default
-  expect_equal(c(cohort$cl1 * 60, cohort$v1), c(6.67, 50.5))
+  expect_equal(c(cohort$cl1 * 60 / caffeineMaturation(23, NULL), cohort$v1),
+               c(6.67, 50.5))
   # anyone else the fat-free-mass ratio to him
   f  <- pkSizeFactors(60, 165, 30, "female", TRUE)
   f0 <- pkSizeFactors(80, 186, 23, "male", TRUE)
   set <- caffeine(60, 165, 30, "female")$PK$default
   expect_equal(set$v1, 50.5 * f$volume / f0$volume)
-  expect_equal(set$cl1, 6.67 / 60 * f$clearance / f0$clearance)
+  expect_equal(set$cl1 / caffeineMaturation(30, NULL),
+               6.67 / 60 * f$clearance / f0$clearance)
   expect_equal(c(set$ka_PO, set$bioavailability_PO), c(0.064, 0.97))   # not scaled
   # the reference man, pinned: 43.3 L and 5.94 L/h
   ref <- caffeine(70, 170, 35, "male")$PK$default
@@ -143,4 +152,130 @@ test_that("caffeine is offered by mouth and by vein, in mg of caffeine or a name
   expect_equal(c(row$Lower, row$Upper, row$Typical, row$MEAC), c(0, 0, 0, 0))
   pk <- caffeine(70, 170, 35, "male")
   expect_equal(c(pk$tPeak, pk$MEAC, pk$typical), c(0, 0, 0))
+})
+
+# --- the clearance maturation (2026-12-27) -----------------------------------
+# The factor is re-estimated across six sources, so the tests that matter hold
+# it to each source's OWN published equation, written out here from its table.
+# A source is evaluated only inside its studied range: Charles' and Engbers'
+# clearances are unbounded powers of postnatal age and Thomson's cohort is
+# postconceptional age 25-41 weeks at 0.6-2.9 kg, so extrapolating any of them
+# is meaningless (it is what first made this factor wrong).
+
+# length from weight, for the fat-free-mass scaling at preterm sizes
+caffeineLength <- function(w) 30 + 12.5 * w^0.6
+caffeineCL <- function(w, pnaDays, ga = NULL)        # L/h, as the model gives it
+  caffeine(w, caffeineLength(w), pnaDays / 365.25, "male",
+           adjustToFFM = TRUE, gestationalAge = ga)$PK$default$cl1 * 60
+
+test_that("the maturation factor is bounded, and 1 for every adult", {
+  expect_equal(c(CAFFEINE_MATURATION_PMA50, CAFFEINE_MATURATION_HILL), c(60.1, 5.41))
+  # in (0, 1) at every gestational age the Patient Profile accepts, at birth
+  for (ga in seq(MIN_GESTATIONAL_AGE, MAX_GESTATIONAL_AGE)) {
+    m <- caffeineMaturation(0, ga)
+    expect_gt(m, 0)
+    expect_lt(m, 1)
+  }
+  expect_equal(round(caffeineMaturation(0, MIN_GESTATIONAL_AGE), 6), 0.004334)
+  # 1 for an adult, so no adult value moved
+  for (a in c(18, 23, 35, 60, 90)) expect_equal(caffeineMaturation(a, NULL), 1,
+                                                tolerance = 1e-6)
+  expect_lt(1 - caffeineMaturation(35, NULL), 1e-8)
+  # a blank gestational age is a term birth, and NA is blank
+  expect_equal(caffeineMaturation(0.5, NULL), caffeineMaturation(0.5, 40))
+  expect_equal(caffeineMaturation(0.5, NA), caffeineMaturation(0.5, 40))
+  # rising with both ages, and never reaching 1
+  pna <- seq(0, 2, by = 0.05)
+  expect_true(all(diff(caffeineMaturation(pna, 40)) > 0))
+  expect_true(all(diff(sapply(22:44, function(g) caffeineMaturation(0, g))) > 0))
+  expect_true(all(caffeineMaturation(pna, 28) < caffeineMaturation(pna, 40)))
+})
+
+test_that("clearance matches each preterm source inside its own studied range", {
+  ratio <- function(pna, w, ga, published)
+    caffeineCL(w, pna, ga) / published
+  # Charles 2008 Table 2: CL = 0.167 (WT/70)^0.75 (PNA/12)^0.358 L/h.
+  # 110 infants born < 30 wk (GA 27.6), current weight 992 g, PNA 1-45 d.
+  charles <- sapply(c(2, 5, 9, 12, 18, 25, 35, 45), function(d)
+    ratio(d, 0.992, 27.6, 0.167 * (0.992 / 70)^0.75 * (d / 12)^0.358))
+  expect_equal_rounded(1.017, exp(mean(log(charles))), tolerance = 1e-3)
+  expect_true(all(charles > 0.88 & charles < 1.30))
+  # Thomson 1996 Table 4 / abstract: CL = 0.14 WT + 0.0024 PNA L/day, n = 80,
+  # postconceptional age 25-41 wk, 0.6-2.9 kg, 80% of samples PNA < 46 d
+  thomson <- sapply(c(5, 12, 23, 34, 46), function(d) {
+    w <- stats::approx(c(0, 46), c(1.0, 2.0), d)$y
+    ratio(d, w, 30, (0.14 * w + 0.0024 * d) / 24) })
+  expect_equal_rounded(1.461, exp(mean(log(thomson))), tolerance = 1e-3)
+  # Engbers 2021 Table 2: CL = 9.99 (PNA/23)^0.505 mL/h at birth weight 0.8 kg,
+  # n = 39, GA 24.0-28.0.  It sits about 36% below the factor across its whole
+  # range; Shafer's decision of 2026-12-27 was to leave it in and record that.
+  engbers <- sapply(c(5, 10, 16, 23, 32, 45, 61), function(d)
+    ratio(d, 0.95, 25.6, 9.99e-3 * (d / 23)^0.505))
+  expect_equal_rounded(0.633, exp(mean(log(engbers))), tolerance = 1e-3)
+  expect_true(all(engbers < 1))
+  # Lee 2002, this library's caffeineNeonatal: the two models now agree where
+  # they overlap, having differed 42-fold at 1.1 kg before the factor
+  lee <- sapply(c(7, 11, 14, 17, 21), function(d) {
+    w <- stats::approx(c(0, 21), c(1.0, 1.6), d)$y
+    caffeineCL(w, d, 28.9) /
+      (caffeineNeonatal(w, caffeineLength(w), d / 365.25, "male",
+                        TRUE)$PK$default$cl1 * 60) })
+  expect_equal_rounded(1.103, exp(mean(log(lee))), tolerance = 1e-3)
+  expect_true(all(lee > 0.93 & lee < 1.30))
+})
+
+test_that("clearance matches Pons 1988 and Aranda 1979, which carry the transition", {
+  # Pons 1988 Fig. 1B: CL/kg = 0.127 - 0.173 exp(-0.0176 PNA) L/kg/h, 21 infants
+  # of mean GA 36.75 wk.  Its own curve is zero at PNA 17.6 d and negative
+  # before, so it cannot serve as a factor itself and is used from 28 d.
+  expect_lt(0.127 - 0.173 * exp(-0.0176 * 17), 0)
+  pons <- sapply(c(30, 45, 60, 90, 120, 180, 250, 365), function(d) {
+    w <- stats::approx(c(0, 30, 60, 90, 180, 270, 365),
+                       c(3.3, 4.5, 5.6, 6.4, 7.9, 8.9, 9.6), d)$y
+    caffeineCL(w, d, 36.75) / ((0.127 - 0.173 * exp(-0.0176 * d)) * w) })
+  expect_equal_rounded(0.648, exp(mean(log(pons))), tolerance = 1e-3)
+  # Aranda 1979, 7 infants sampled 30 min to 72 h, gestational age not reported
+  # so read as a term birth; its 5-6 month band is excluded (one of its two
+  # infants was on phenytoin and phenobarbitone, both CYP1A2 inducers)
+  aranda <- c(caffeineCL(5.0, 53, 40) / (0.0315 * 5.0),
+              caffeineCL(6.6, 114, 40) / (0.1046 * 6.6))
+  expect_equal_rounded(0.890, exp(mean(log(aranda))), tolerance = 1e-3)
+  # on CLEARANCE Pons and Aranda agree at 3-4.5 months, which is why the factor
+  # is fitted to them; on HALF-LIFE they appear not to, because Aranda's mean
+  # half-life and mean rate constant are not reciprocals (26.3 h against
+  # 0.039 /h, and 14.2 h against 0.094 /h)
+  expect_equal(round((0.127 - 0.173 * exp(-0.0176 * 114)) * 1000, 1), 103.7)
+  expect_equal(0.1046 * 1000, 104.6)
+  expect_gt(abs(0.693 / 26.3 - 0.039), 0.01)
+  expect_gt(abs(0.693 / 14.2 - 0.094), 0.04)
+})
+
+test_that("Le Guennec 1985 is a recorded check, not a fitted source", {
+  # It prints half-lives and NO volume, weight or clearance, so it constrains
+  # clearance divided by volume and never clearance.  Read through this model's
+  # own volume it sits about a factor of 2 away, which the header records.
+  lg <- mapply(function(pca, thalf, w) {
+    pna <- (pca - 30) * 365.25 / 52
+    set <- caffeine(w, caffeineLength(w), pna / 365.25, "male", TRUE,
+                    gestationalAge = 30)$PK$default
+    (set$cl1 * 60) / (0.693 / thalf * set$v1) },
+    c(32, 36.5, 40.5, 44.5, 48.5, 52.5, 56.5, 61),
+    c(97.9, 89.1, 61.7, 40, 30, 12, 11.8, 6.7),
+    c(1.5, 2.0, 2.7, 3.4, 4.2, 5.0, 5.8, 6.6))
+  expect_equal_rounded(2.000, exp(mean(log(lg))), tolerance = 1e-3)
+  expect_true(all(lg > 1.22 & lg < 2.79))
+})
+
+test_that("volume takes no age term, and needs none", {
+  # Pons found volume independent of both ages at 0.784 L/kg; Lee's model gives
+  # 0.87 at 1.1 kg, Charles' 0.839 typical, Aranda's 0.813-1.120.  The
+  # fat-free-mass scaling alone covers the preterm end with no age term.
+  vPerKg <- function(w, pnaDays, ga = NULL)
+    caffeine(w, caffeineLength(w), pnaDays / 365.25, "male", TRUE,
+             gestationalAge = ga)$PK$default$v1 / w
+  expect_equal_rounded(0.824, vPerKg(1.0, 14, 28), tolerance = 1e-3)
+  expect_equal_rounded(0.790, vPerKg(1.5, 30, 28), tolerance = 1e-3)
+  # no age term at all: the volume depends on size, never on age
+  expect_equal(vPerKg(5.6, 61, 40), vPerKg(5.6, 365, 40))
+  expect_equal(vPerKg(5.6, 61, 28), vPerKg(5.6, 61, 40))
 })

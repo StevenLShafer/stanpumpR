@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Caffeine in adults: Lammers 2017's disposition, intravenous and oral
+# Caffeine at every age: Lammers 2017's disposition, matured by age
 # -----------------------------------------------------------------------------
 # Units: time in minutes, volumes in liters, clearances in L/min; amounts in
 # mg of caffeine base, so the plotted concentration is mg/L (mcg/mL).
@@ -168,35 +168,150 @@
 # two is misprinted (the oral pair agree, 0.00258 and 4.5 h); the areas do
 # not depend on it.
 #
-# caffeineNeonatal (Lee 2002, preterm neonates) is a different population,
-# so the program's model selection (R/modelSelection.R) has nothing to choose
-# between today.  [decision] Shafer may want the two folded into one caffeine
-# group chosen by age, as the chemotherapy drugs are; caffeineNeonatal reads
-# no age, and the nearest-population rule would hand a child the neonatal
-# model, which is far too slow for a child.  No published model spans
-# neonates to adults (PubMed, searched 2026-12-06).  At the same patient the
-# two models' clearances differ 42-fold at 1.1 kg and 34-fold at 3 months,
-# with Adjust weight to fat-free mass ticked.  The bridge proposed to Shafer
-# on 2026-12-06 is a third, derived candidate, caffeinePediatric.  Its
-# clearance would be this model's scaled clearance times a sigmoid in
-# postmenstrual age (reading Gestational age at birth), fitted to the
-# neonatal and infant studies whose rows in papers/pending-work.csv carry
-# the drug key caffeine.  From their abstracts alone, half-maturation falls
-# near 58 weeks with a Hill coefficient near 7.  He deferred it on
-# 2026-12-06 ("For now I mostly need the adult model").  [decision] Four
-# questions for him: (1) build it at all; (2) postmenstrual age alone, or
-# with postnatal age: Charles 2008 keeps clearance rising as (PNA/12)^0.358
-# at a fixed weight, with postconceptional age adding nothing beside it, and
-# Engbers 2021 keeps (PNA/23)^0.505, but Engbers never fitted a
-# postmenstrual-age model, and in both cohorts gestational age is narrow
-# (Charles under 30 weeks, Engbers 24.0 to 28.0), which leaves postnatal and
-# postmenstrual age nearly collinear, so neither paper is a test of the two
-# against each other (both read in full for their cards on 2026-12-07; until
-# 2026-12-14 this line said they show clearance rising after birth faster
-# than postmenstrual age predicts, which neither paper tests); (3) an age
-# term on volume (Lee 2002's printed volume is 0.87 L/kg at 1.1 kg, Charles
-# 2008's 0.84, this model's 0.77); (4) three candidates chosen by age, or
-# one continuous model for every age.
+# CLEARANCE MATURES WITH POSTMENSTRUAL AGE
+# ========================================
+# Built 2026-12-27 on Steven L. Shafer's decisions of that day, which answered
+# the four questions this header had held open since 2026-12-06: build it;
+# carry both ages; no age term on volume; one continuous model for every age.
+# So `caffeine` now spans the preterm neonate to the adult, and there is no
+# `caffeinePediatric` candidate and no model group: the clearance carries a
+# maturation factor that is 1 for an adult to nine figures, so nothing an
+# adult is given moved.
+#
+#     M(PMA) = PMA^hill / (PMA50^hill + PMA^hill)
+#
+# with PMA the postmenstrual age in weeks (postmenstrualAge(): the Patient
+# Profile's Gestational age at birth plus 52 weeks per year of postnatal age;
+# a blank field is a term birth), PMA50 CAFFEINE_MATURATION_PMA50 and hill
+# CAFFEINE_MATURATION_HILL.  A Hill of a positive age is always in (0, 1), so
+# the factor is finite and positive for every legal patient, which is what
+# "no infinity, no division by zero" asks of it; at the youngest gestational
+# age the Patient Profile accepts, 22 weeks at birth, it is 0.0043.
+#
+# WHERE THE TWO NUMBERS COME FROM
+# ===============================
+# Not from one paper.  No published model spans neonates to adults (PubMed,
+# searched 2026-12-06), so they are re-estimated across six sources under
+# AGENTS.md's rule for combining sources: each study simulated as it was run,
+# inside its own studied range, one model fitted to the whole cloud on the log
+# scale, each study weighted by its subjects.  Never averaged.  275 infants:
+#
+#     Charles 2008    n = 110  PMA 28-34 wk  CL = 0.167 (WT/70)^0.75 (PNA/12)^0.358
+#     Thomson 1996    n =  80  PMA 31-37 wk  CL = 0.14 WT + 0.0024 PNA L/day
+#     Engbers 2021    n =  39  PMA 26-34 wk  CL = 9.99 (PNA/23)^0.505 mL/h
+#     Lee 2002        n =  18  PMA 30-32 wk  caffeineNeonatal, this library
+#     Pons 1988       n =  21  PMA 41-89 wk  CL/kg = 0.127 - 0.173 exp(-0.0176 PNA)
+#     Aranda 1979     n =   7  PMA 48-56 wk  CL/kg by postnatal band
+#
+# The four preterm sources pin the bottom of the curve and NONE of them reaches
+# PMA 40 weeks, so the transition is observed only by Pons and Aranda.  Each
+# study's geometric mean of predicted over observed: Charles 1.02, Thomson
+# 1.46, Engbers 0.63, Lee 1.10, Pons 0.65, Aranda 0.89; weighted RMS 39%.
+# That spread is the disagreement BETWEEN the studies, not the factor's error.
+#
+# A STUDY IS NEVER EXTRAPOLATED PAST ITS DATA, and getting that wrong is how
+# the first draft of this work went astray.  Charles' and Engbers' clearances
+# are powers of postnatal age, which rise without bound, and Thomson's title
+# says "neonates and young infants" while its cohort is postconceptional age
+# 25-41 weeks and 0.6-2.9 kg; a first attempt read Charles out to 10 kg and
+# Thomson to 4.5 kg and 120 days, which made the adult model look 9- to
+# 13-fold fast and then dragged PMA50 to 76 weeks.  Each source above is
+# evaluated only where it was fitted.
+#
+# TWO SOURCES ARE DELIBERATELY NOT FITTED
+# =======================================
+# Le Guennec 1985 (n = 23, postconceptional age 28-64 weeks) prints half-lives
+# and NO volume, weight or clearance, so it constrains clearance divided by
+# volume and never clearance; fitted through this model's own volume it would
+# put PMA50 at 86.9 weeks, and the factor at a term six-month-old at 0.28
+# against 0.62 here.  It is kept as a check, where it sits a factor of 2 away
+# (geometric mean 2.00, ratio 1.22 to 2.79 across its eight bands).  Shafer
+# chose the clearance sources over it on 2026-12-27, for the reasons in the
+# next paragraph.
+# Salem 2014's CYP1A2 ontogeny (PMA50 54.6 weeks, Hill 5.7, Emax 1.6) is
+# close to the factor adopted here, but it is NOT independent corroboration:
+# its caffeine input is seven published oral-clearance reports it does not
+# name, plausibly including these, and it is mostly theophylline-driven; it is
+# also unbound intrinsic clearance per mg of microsomal protein, not
+# whole-body clearance, and its Emax of 1.6 peaks above the adult at three
+# years, which the whole-body sources here do not support (Pons found its
+# plateau by six months and nothing higher to 19 months).
+#
+# WHY THE SOURCES ARE COMPARED ON CLEARANCE
+# =========================================
+# AGENTS.md: only clearance is real.  Read on HALF-LIFE, Le Guennec and Aranda
+# appear to agree and Pons appears about twice as fast as both, which is what
+# this work first concluded and put to Shafer.  That comparison does not
+# survive: Aranda's table is two-stage means whose mean half-life and mean
+# rate constant are not reciprocals -- 26.3 h against 0.039 /h, which implies
+# 17.8 h, and 14.2 h against 0.094 /h, which implies 7.4 h -- so the apparent
+# agreement was partly that artifact.  Read on CLEARANCE PER KG the alignment
+# reverses: at 3-4.5 months Pons gives 103.7 and Aranda 104.6 mL/kg/h, and at
+# 1-2.5 months Pons gives 58.9 against Aranda's 31.5.  Pons and Aranda are the
+# only sources that report a clearance in the transition region, and they are
+# what the factor is fitted to.
+#
+# WHAT IS WEAK IN IT, AND MUST BE SAID
+# ====================================
+# Pons 1988 is 21 infants, 5 of them newborns and one ANOVA cell of n = 1;
+# 15 of the 21 had Pierre Robin syndrome; its clearances are CL/F with F
+# assumed 1 and the maintenance route unstated; it reports NO body weights,
+# so the weights used here are a reference infant's growth curve, not its
+# patients'; and its elimination rate constant comes from three points over a
+# 4-hour window, where a 30-hour half-life falls 8.8% against an inter-assay
+# CV of 2.3%.  Aranda 1979 is 7 infants with no gestational age reported (so
+# its bands are read as a term birth) and a table that does not cohere; its
+# 5-6 month band is excluded because one of the two infants was on phenytoin
+# and phenobarbitone, both CYP1A2 inducers.  Together they are 28 infants
+# carrying the whole transition, which is why PMA50 moves to 85 weeks when
+# Pons is left out.  Engbers 2021 sits 37% below the factor across its whole
+# range (ratio 0.55 to 0.82); it is the most preterm source and the only one
+# whose clearance uses BIRTH weight with no current-weight term, so its
+# clearance does not grow with the infant.  Shafer's decision of 2026-12-27
+# was to leave it in the fit and record the shortfall rather than reweight to
+# remove it.  The gestational effect's SIZE is not readable from any of these
+# papers: Pons' multiple regression finds gestational age significant beside
+# postnatal age (p < 0.05) but prints no coefficient, its linear gestational
+# regression is unusable as a function (negative below 29.6 weeks), its two
+# ANOVA cell ratios are each reproducible by postnatal-age differences inside
+# their own stated windows, and for CLEARANCE its postconceptional fit is no
+# better than its postnatal one (r 0.728 against 0.726).  Postmenstrual age is
+# used because it carries both ages, is bounded, and is the field's standard,
+# not because these data measured the split.
+#
+# VOLUME TAKES NO AGE TERM
+# ========================
+# Shafer's decision of 2026-12-27, and the sources agree: Pons found volume
+# independent of BOTH ages (its panels C and F, both not significant) at
+# 0.784 L/kg, Lee's model gives 0.87 L/kg at 1.1 kg, Charles' 0.839 typical
+# and 0.851 as an individual median, and Aranda 0.813-1.120.  The fat-free-mass
+# scaling alone already raises this model's volume to 0.82 L/kg at 1 kg and
+# 0.79 at 1.5 kg, so no age term is needed at the preterm end; from six months
+# to two years it gives 0.63-0.66 against Pons' 0.784, about 18% low, which is
+# well inside Pons' own scatter (SD 0.299 on a mean of 0.784, range
+# 0.441-1.736) and is its V/F with F assumed 1.
+#
+# WHAT THE FACTOR DOES NOT TOUCH
+# ==============================
+# Absorption.  ka and F stay the adult's at every age, and a preterm neonate's
+# orogastric absorption is slower than that: Charles fitted ka 1.48 /h against
+# this model's 3.84 /h, and Engbers fixed 4.0 /h from Falcao 1997.  An oral
+# dose in a neonate is a tube feed, not a tablet.  [decision] Whether the oral
+# route should carry a maturing ka is for Shafer; no source here fitted one
+# against age, and the intravenous route, which is how the drug is given to
+# neonates, is unaffected.
+#
+# caffeineNeonatal (Lee 2002) IS LEFT AS IT IS
+# ============================================
+# It stays a dosable drug named for its population, as dobutamineNeonatal is.
+# Making `caffeine` continuous does not retire it: it has its own library row,
+# test, help page, pregnancy row, therapeutic-range row and FDA label, and a
+# link naming it must keep working.  What changed is that the two no longer
+# contradict each other -- they differed 42-fold at 1.1 kg and 34-fold at 3
+# months, and `caffeine` now runs 1.10 times caffeineNeonatal over Lee's own
+# patients (geometric mean; 0.94 to 1.29 across them).  [decision] Whether to
+# retire caffeineNeonatal, now that `caffeine` covers its population, is for
+# Shafer; it is a dosable drug, so removing it is a breaking change.
 #
 # WHAT IS NOT IN THE MODEL
 # ========================
@@ -247,6 +362,13 @@ CAFFEINE_COHORT <- list(weight = 80, height = 186, age = 23, men = 12, women = 0
 # Csajka 2005, Table 3: the oral absorption rate
 CAFFEINE_KA <- 0.064   # /min
 
+# Clearance maturation (header, CLEARANCE MATURES WITH POSTMENSTRUAL AGE):
+# re-estimated across six sources, 275 infants, weighted by subjects, on the
+# log scale.  The unrounded fit is 60.06 weeks and 5.407; rounding to these
+# three figures changes the weighted RMS from 38.82% to 38.83%.
+CAFFEINE_MATURATION_PMA50 <- 60.1    # weeks postmenstrual
+CAFFEINE_MATURATION_HILL  <- 5.41
+
 # Recorded and not applied (header): Lammers' 36-hour fast on CL and V;
 # Csajka's own apparent CL/F and V/F, the fall in CL/F with oral
 # contraceptives, and the lag after the herbal formulation only
@@ -261,17 +383,43 @@ CAFFEINE_HERBAL_LAG  <- 22.2   # min
 # mg/mL (125 mg/mL Caffeine)" (American Regent's label)
 CAFFEINE_PER_SODIUM_BENZOATE <- 0.5
 
-#' Caffeine in adults, intravenous and oral (Lammers 2017, Csajka 2005)
+#' Caffeine clearance maturation with postmenstrual age
+#'
+#' The factor by which an infant's caffeine clearance falls short of the
+#' allometrically scaled adult value, a Hill function of postmenstrual age
+#' fitted across six sources; see the header of \code{R/drugs_caffeine.R}.
+#' It is 1 for an adult to nine figures, and is in (0, 1) for every legal
+#' patient, so it never gives a clearance of zero or an infinite one.
+#'
+#' @param age postnatal age in years
+#' @param gestationalAge gestational age at birth in weeks, or NULL for a term
+#'   birth
+#' @returns the maturation factor, between 0 and 1
+#' @keywords internal
+caffeineMaturation <- function(age, gestationalAge = NULL)
+{
+  pma <- postmenstrualAge(age, gestationalAge)
+  pma^CAFFEINE_MATURATION_HILL /
+    (CAFFEINE_MATURATION_PMA50^CAFFEINE_MATURATION_HILL +
+       pma^CAFFEINE_MATURATION_HILL)
+}
+
+#' Caffeine at every age, intravenous and oral (Lammers 2017, Csajka 2005)
 #'
 #' One compartment: Lammers' systemic disposition and oral bioavailability
-#' for every route, with Csajka's oral absorption rate.  Dosed as caffeine
-#' (base), or by vein as caffeine citrate or caffeine and sodium benzoate; see
-#' the header of \code{R/drugs_caffeine.R}.
+#' for every route, with Csajka's oral absorption rate, and a clearance that
+#' matures with postmenstrual age so that the model spans the preterm neonate
+#' to the adult.  Dosed as caffeine (base), or by vein as caffeine citrate or
+#' caffeine and sodium benzoate; see the header of
+#' \code{R/drugs_caffeine.R}.
 #'
 #' @inheritParams cefazolin
+#' @param gestationalAge gestational age at birth in weeks, or NULL (the
+#'   Patient Profile's blank field) for a term birth
 #' @returns a list in the shape \code{getDrugPK()} expects
 #' @export
-caffeine <- function(weight, height, age, sex, adjustToFFM = TRUE)
+caffeine <- function(weight, height, age, sex, adjustToFFM = TRUE,
+                     gestationalAge = NULL)
 {
   size <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
                         legacyVolume = 1, legacyClearance = 1,
@@ -281,7 +429,8 @@ caffeine <- function(weight, height, age, sex, adjustToFFM = TRUE)
     v1  = CAFFEINE_V * size$volume,
     v2  = 1,                          # placeholders: one compartment
     v3  = 1,
-    cl1 = CAFFEINE_CL / 60 * size$clearance,
+    cl1 = CAFFEINE_CL / 60 * size$clearance *
+            caffeineMaturation(age, gestationalAge),
     cl2 = 0,
     cl3 = 0,
     ka_PO = CAFFEINE_KA,
@@ -299,6 +448,11 @@ caffeine <- function(weight, height, age, sex, adjustToFFM = TRUE)
     ". https://doi.org/10.1007/s40262-017-0515-7 ",
     "Oral absorption ka 0.064 /min: Csajka C et al., Br J Clin Pharmacol ",
     "2005;59:335-345. https://doi.org/10.1111/j.1365-2125.2005.02254.x ",
+    "Clearance matures with postmenstrual age, PMA50 ", CAFFEINE_MATURATION_PMA50,
+    " weeks and Hill ", CAFFEINE_MATURATION_HILL,
+    ", re-estimated across 275 infants in six sources (Charles 2008, Thomson 1996, ",
+    "Engbers 2021, Lee 2002, Pons 1988, Aranda 1979); the factor is ",
+    signif(caffeineMaturation(age, gestationalAge), 3), " for this patient. ",
     "Doses are caffeine (base); caffeine citrate and caffeine and sodium benzoate are half caffeine."
   )
 
