@@ -4,8 +4,10 @@
 #
 #   cd ~/stanpumpR && git pull && bash deploy/cloudrun/review-project.sh
 #
-# The result is written to ~/review.txt (account email addresses, no keys or
-# tokens), which can be downloaded from Cloud Shell's three-dot menu.
+# The result is written to ~/review.txt, which can be downloaded from Cloud
+# Shell's three-dot menu. It holds account email addresses and the service's
+# environment variables as they are set: read section 2 before passing the
+# file on if the service has ever been given a secret that way.
 
 P="${PROJECT:-stanpumpr-api}"
 R="${REGION:-us-central1}"
@@ -23,7 +25,7 @@ OUT="${OUT:-$HOME/review.txt}"
 
   echo "== 2. What the service runs as, and its settings"
   gcloud run services describe "$S" --region "$R" --project "$P" \
-    --format="yaml(spec.template.spec.serviceAccountName, spec.template.spec.containerConcurrency, spec.template.spec.timeoutSeconds, spec.template.spec.containers[0].image, spec.template.spec.containers[0].env, spec.template.spec.containers[0].resources, spec.template.metadata.annotations, metadata.annotations, status.latestReadyRevisionName)"
+    --format="yaml(spec.template.spec.serviceAccountName, spec.template.spec.containerConcurrency, spec.template.spec.timeoutSeconds, spec.template.spec.containers[0].image, spec.template.spec.containers[0].env, spec.template.spec.containers[0].resources, spec.template.metadata.annotations, metadata.annotations, status.latestReadyRevisionName, status.traffic)"
 
   echo "== 3. Who can call the service"
   gcloud run services get-iam-policy "$S" --region "$R" --project "$P"
@@ -42,9 +44,9 @@ OUT="${OUT:-$HOME/review.txt}"
   gcloud services list --enabled --project "$P" --format="value(config.name)"
 
   echo "== 6. Image repositories and storage buckets"
-  gcloud artifacts repositories list --project "$P"
+  gcloud artifacts repositories list --project "$P" --location=all
   gcloud storage buckets list --project "$P" \
-    --format="table(name, location, iamConfiguration.publicAccessPrevention, iamConfiguration.uniformBucketLevelAccess.enabled)"
+    --format="table(name, location, public_access_prevention, uniform_bucket_level_access)"
 
   echo "== 7. Recent builds and who ran them"
   gcloud builds list --project "$P" --limit 5 \

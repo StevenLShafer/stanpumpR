@@ -190,8 +190,10 @@ switch above is the answer to the first; it had not been run when this was
 written, and neither script had been run from the repository. Left for
 afterwards, none urgent: a build account of its own with only what a build
 needs, the two `run.app` addresses that answer beside the three `api.`
-hosts, about fifteen default APIs nothing here uses, public-access
-prevention on the build's bucket, a cleanup rule for old images (one per
+hosts, about fifteen default APIs nothing here uses, the build bucket's
+public-access prevention (not yet read: the first review asked for it under
+field names `gcloud` does not use and its two columns came back empty, which
+the script has since corrected), a cleanup rule for old images (one per
 deploy), and `--service-account` in `cloudbuild.yaml` once the switch is
 made.
 
