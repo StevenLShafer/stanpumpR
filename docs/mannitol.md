@@ -395,8 +395,8 @@ Dr Shafer, 2026-12-27: "Please create several teaching scenarios for the use
 of stanpumpR in titrating mannitol. I want to share these with Mike Todd and
 ask for his feedback on what we've built." There are six, meant to be read
 in this order (`MANNITOL_SCENARIOS` in `R/help-scenarios.R`; each page ends
-with the same generated list of all six, and so does the osmolar gap's help
-page):
+with the same generated list of all six, and the osmolar gap's help page
+carries it in a *Teaching scenarios* section):
 
 | # | Scenario | What it shows | What of stanpumpR it uses |
 |---|---|---|---|
