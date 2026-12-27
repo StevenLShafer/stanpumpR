@@ -76,6 +76,17 @@ def card_author(path):
 
 def commit_and_push(*a, **k):
     raise AssertionError("a --dry run must never push")
+
+
+# commit_cards() and push_cards() replaced commit_and_push() at the call site on 2026-12-22,
+# when digest_run.py began committing after every batch; the guard has to follow them or it
+# would quietly stop guarding anything.
+def commit_cards(*a, **k):
+    raise AssertionError("a --dry run must never commit")
+
+
+def push_cards(*a, **k):
+    raise AssertionError("a --dry run must never push")
 '''
 
 # NOT STUBBED, and worth recording why: digest_run.py reads an OAuth token from the Windows

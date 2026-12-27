@@ -7,6 +7,11 @@ Word-overlap alone is never enough: on 2026-10-07 it filed an NEJM renal-artery 
 (80% of the title's words, the surname in a citation, a stray "31").
 Anything weaker is reported for review and left alone.  Files are COPIED; Downloads is not changed.
 
+A file that arrives ALREADY named PMID_<n>.pdf is the exception: the name decides which paper it
+claims to be, because only the person who downloaded it knows what they asked for.  Since
+2026-12-23 the claim is checked against the paper anyway (named_content_check); see its comment
+for the eighteen that came through this door wearing the wrong PMID.
+
 Usage: python file_downloads.py [--dir <folder>] [--archive <folder>] [--dry-run]
 """
 import json, logging, os, re, shutil, subprocess, sys, time
@@ -248,6 +253,14 @@ def identify(path):
             if n and n < r["npages"] / 2:
                 return None, None, "%d pages, but it matches %s (%s, %d pp): an erratum, abstract or supplement? check by hand" % (
                     n, r["file"], r["label"], r["npages"])
+    # A file that arrives already named PMID_<n>.pdf is looked at too (2026-12-23); see
+    # named_content_check above for the eighteen that came through here wearing the wrong PMID.
+    # The name still decides WHICH paper it claims to be -- this only asks whether the claim holds.
+    if r and why.startswith("named PMID_"):
+        confirmed, contradiction = named_content_check(path, r)
+        if contradiction:
+            return None, None, contradiction
+        why = "%s, %s" % (why, confirmed or "CONTENT NOT CONFIRMED")
     return r, why, problem
 
 
@@ -466,6 +479,133 @@ def doi_named_ref(name, path):
             "npages": page_count(hit.get("pages")),
             "label": "%s %s" % (hit.get("first_author", ""), hit.get("year", "")),
             "file": archive_name(None, doi)}, None
+
+
+# A file that arrives already named PMID_<n>.pdf is filed on the strength of that name, and
+# until 2026-12-23 nothing ever looked inside it.  identify() skipped every sanity check for
+# such a file ("a file already named PMID_ is taken as named"), where the DOI_ route confirms
+# the DOI at Crossref AND on page 1 and fails closed when PubMed cannot be reached.  By-name
+# filing is more than half of the archive -- 3,182 of 5,575 entries in filing_log.json on the
+# day this was written -- so it was the one door with no lock, and eighteen PDFs came through
+# it wearing the wrong PMID: every one arrived in Pending Uploads already misnamed, during the
+# antiseizure corpus downloads of 2026-12-15, and every one held a DIFFERENT paper from that
+# same corpus (PMID_10506872.pdf was Stollberger 2023 on cannabidiol, PMID_7450925.pdf was Ben
+# Mahmoud 2017 on valproate, and so on; the renames and the cards are stanpumpR's commit
+# 2fcdbe39).  It cost more than a wrong name: because a file stood at each of those names,
+# queue_add.archived() and arrivals.py both counted the wanted paper as obtained, so none of
+# the eighteen displaced papers ever showed up as missing -- a survey cannot ask for a paper
+# its own archive believes it already has.
+#
+# requested_ref() and `refs` already hold the title, first author, journal, year and DOI for
+# the PMID the name claims, so the check costs one pdftotext of pages 1-2 and nothing else.
+UNINFORMATIVE = frozenset("""
+effect effects study studies clinical patient patients human humans healthy volunteers
+pharmacokinetic pharmacokinetics pharmacodynamic pharmacodynamics concentration concentrations
+plasma serum blood dose doses dosing treatment therapy drug drugs with from after before
+during between among versus case report review analysis
+""".split())
+JOURNAL_NOISE = frozenset("journal international official organ series".split())
+
+# A year is evidence only where it is a date and not part of a name or an identifier.  A funder's
+# programme reads as the future: Warnaby 2017 (Anesthesiology 127:645-657, correctly filed as its
+# accepted manuscript) prints "Horizon 2020 ... H2020-FETOPEN-2014-2015-RIA" on its funding page,
+# and those three were the only later years on it -- the one false refusal in the 19 this check
+# produced when it was measured over the whole archive.  So: not touching a hyphen on either side
+# (which drops a grant call), and not preceded by a word, since a journal prints "1994;27:" and a
+# grant prints "H2020".
+YEAR_RE = re.compile(r"(?<![-A-Za-z])(19[2-9]\d|20[0-2]\d)(?![-\dA-Za-z])")
+# "Horizon 2020" is the European Union's framework programme, not a date, and it is printed on
+# the funding page of a great many European papers.  Nothing else of the kind has been seen.
+NOT_A_YEAR = re.compile(r"horizon\s+2020", re.I)
+
+
+def _informative(s):
+    return set(words(s)) - UNINFORMATIVE
+
+
+def _doi_key(s):
+    """A DOI as it compares: lower case, every kind of dash a hyphen, no trailing punctuation.
+
+    An element DOI may be printed with an en dash in a page range
+    (10.1128/AAC.48.8.2799\u20132807.2004) where PubMed records a hyphen; comparing them
+    verbatim refused six correctly filed AAC papers when this check was measured."""
+    s = (s or "").lower().strip()
+    for ch in "\u2010\u2011\u2012\u2013\u2014\u2212":
+        s = s.replace(ch, "-")
+    return re.sub(r"[\s).,;]+$", "", s)
+
+
+def _printed_run(title, text):
+    """The longest run of consecutive informative title words that appears in `text` verbatim."""
+    toks = [w for w in re.findall(r"[a-z0-9]+", (title or "").lower())
+            if len(w) > 3 and w not in UNINFORMATIVE]
+    flat = " ".join(re.findall(r"[a-z0-9]+", (text or "").lower()))
+    best = 0
+    for i in range(len(toks)):
+        for j in range(len(toks), i + best, -1):       # only runs longer than the best so far
+            if " ".join(toks[i:j]) in flat:
+                best = j - i
+                break
+    return best
+
+
+def named_content_check(path, r):
+    """Is the paper in `path` the one PMID_<n>.pdf says it is?  (confirmed_by, contradiction).
+
+    `confirmed_by` names the signal that agreed, or is None.  `contradiction` is set only on
+    PROOF that it is a different paper, which here is one thing: the page cites a year later
+    than the paper's own, and no paper can cite the future.  Measured over all 3,605 entries
+    filed by name, that refused eight files and every one of the eight was genuinely wrong,
+    while a refusal on "nothing matched" alone would have refused 66, of which 44 print the
+    expected year on the page and are the right paper (an old scan whose journal name is an
+    abbreviation and whose DOI the publisher never minted).  So: confirm where we can, refuse
+    only on proof, and let everything else file with the doubt recorded.
+    """
+    text = pdf_text(path)                        # pages 1-2, as every other route reads
+    if len(text.strip()) < 200:
+        return "no text layer (a scan)", None    # OCR comes later; there is nothing to read yet
+    low = text.lower()
+    year = str(r.get("year") or "").strip()
+
+    want = _doi_key(r.get("doi"))
+    if want:
+        for m in re.finditer(r"10\.\d{4,9}/[^\s\"<>,;\]]+", low):
+            got = _doi_key(m.group(0))
+            if got.startswith(want) or want.startswith(got):
+                return "doi on page 1-2", None
+
+    # The title counts only where it is PRINTED -- four or more of its words in a row.  Scattered
+    # words are not evidence, and twice over that was how a misfiling got itself confirmed: a short
+    # title ("[The liver and metabolism of drugs]" leaves {liver, metabolism}) matched a
+    # lamotrigine-and-breast-feeding paper outright, and a long one matched by subject, Kosaki's
+    # "A major influence of CYP2C19 genotype on the steady-state concentration of
+    # N-desmethylclobazam" scoring 0.75 against a paper on cannabidiol metabolism, which prints
+    # CYP2C19 and clobazam because that is the same interaction.  A run survives neither, and a
+    # paper whose own title the two-column text layer interleaves is only left unconfirmed, never
+    # refused: refusing is the year rule's business.
+    tw = _informative(r.get("title"))
+    if len(tw) >= 4 and _printed_run(r.get("title"), text) >= 4:
+        return "title on page 1-2", None
+
+    sur = r.get("surname") or ""
+    if len(sur) > 3 and sur.lower() in low and (not year or year in text):
+        return "first author and year on page 1-2", None
+
+    jw = _informative(r.get("journal_n") or "") - JOURNAL_NOISE
+    if jw and year and year in text and len(jw & _informative(text)) >= min(2, len(jw)):
+        return "journal and year on page 1-2", None
+
+    # Nothing agreed.  Is there proof it is somebody else's paper?
+    if year.isdigit():
+        printed = [int(m.group(1)) for m in re.finditer(YEAR_RE, NOT_A_YEAR.sub(" ", text))]
+        printed = [y for y in printed if y < time.localtime().tm_year]   # not the proxy's download stamp
+        if printed and max(printed) > int(year) + 1:
+            return None, ("named PMID_%s (%s), but page 1 reads like %s and the pages cite %d: "
+                          "a %s paper cannot cite it, so this is a different paper -- identify it "
+                          "and rename it by hand" % (r["pmid"], r["label"],
+                                                     re.sub(r"\s+", " ", text.strip())[:90] or "(no title found)",
+                                                     max(printed), year))
+    return None, None
 
 
 def identify_any(path):

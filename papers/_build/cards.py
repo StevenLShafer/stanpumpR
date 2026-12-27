@@ -394,8 +394,31 @@ def _commit_on_master(paths, msg):
             os.remove(idx)
 
 
-def commit_and_push(stamp, stems, sha, say=print):
-    """Commit this run's cards and push them on their own branch.  Returns the branch, or None.
+def _run_message(stamp, stems, sha):
+    """Write the commit message for this run and return its path."""
+    named = ", ".join(stems[:12]) + (", ..." if len(stems) > 12 else "")
+    body = ("Paper digests from the unattended run %s\n\n"
+            "Written by _build/digest_run.py against stanpumpR master %s.\n"
+            "Cards in this run: %s\n\n"
+            "Every card states what its source says and then verifies the repository against it; "
+            "anything the paper and the code could not settle is in the card's own "
+            "`open_questions:` rather than guessed at.\n\n"
+            "Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>\n" % (stamp, sha, named))
+    msg = os.path.join(HERE, "digest_runs", stamp + "-commit.txt")
+    with open(msg, "w", encoding="utf-8") as f:
+        f.write(body)
+    return msg
+
+
+def commit_cards(stamp, stems, sha, say=print):
+    """Commit the run's pending cards on BRANCH.  Returns the paths committed, or [].
+
+    Split out of commit_and_push() on 2026-12-22 so digest_run.py can commit after every batch.
+    Until then the only commit was the one at the end of a run, so a run that died committed
+    NOTHING -- not the batch it was on, but everything it had ever written.  Two runs died that way
+    and stranded 832 cards as untracked files in the worktree, where they sat for five days until a
+    session happened to look.  _commit_on_master() takes each card's blob from HEAD, so it does not
+    care how many commits the cards arrived in, and the pushed branch is identical either way.
 
     Only the cards this run wrote, plus uncommitted cards the unattended runner wrote in a run that
     did not finish, are committed.  Anything else uncommitted in the worktree is a session's work in
@@ -413,26 +436,29 @@ def commit_and_push(stamp, stems, sha, say=print):
     if left:
         say("cards: leaving %d uncommitted file(s) this run did not write: %s" % (len(left), ", ".join(left[:8])))
     if not mine:
-        say("cards: no card changed, nothing to push")
-        return None
+        return []
     git("add", "--", *mine)
-    named = ", ".join(stems[:12]) + (", ..." if len(stems) > 12 else "")
-    body = ("Paper digests from the unattended run %s\n\n"
-            "Written by _build/digest_run.py against stanpumpR master %s.\n"
-            "Cards in this run: %s\n\n"
-            "Every card states what its source says and then verifies the repository against it; "
-            "anything the paper and the code could not settle is in the card's own "
-            "`open_questions:` rather than guessed at.\n\n"
-            "Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>\n" % (stamp, sha, named))
-    msg = os.path.join(HERE, "digest_runs", stamp + "-commit.txt")
-    with open(msg, "w", encoding="utf-8") as f:
-        f.write(body)
+    msg = _run_message(stamp, stems, sha)
     # `-- paths`: commit these cards only, even if a session has something else staged in this worktree
     if git("commit", "-q", "-F", msg, "--", *mine).returncode:
         say("cards: COMMIT FAILED -- the cards are in %s and are not pushed" % CARDS)
+        return []
+    say("cards: committed %d card(s) on %s" % (len(mine), BRANCH))
+    return mine
+
+
+def push_cards(stamp, paths, stems, sha, say=print):
+    """Push `paths` as the run's own branch and open its pull request.  Returns the branch, or None.
+
+    `paths` is every card the run committed, across however many commits commit_cards() made."""
+    if not paths:
+        say("cards: no card committed, nothing to push")
         return None
+    paths = sorted(set(paths))
+    msg = _run_message(stamp, stems, sha)
+    body = open(msg, encoding="utf-8").read()
     branch = PUSH_PREFIX + stamp
-    head = _commit_on_master(mine, msg)
+    head = _commit_on_master(paths, msg)
     if not head:
         say("cards: COULD NOT BUILD the branch commit on origin/master -- the cards are committed on %s in %s "
             "and are not pushed" % (BRANCH, TREE))
@@ -449,7 +475,7 @@ def commit_and_push(stamp, stems, sha, say=print):
     pr_body = os.path.join(HERE, "digest_runs", stamp + "-pr.md")
     with open(pr_body, "w", encoding="utf-8") as f:
         f.write(body.split("Co-Authored-By:")[0].rstrip() + "\n\n"
-                "🤖 Generated with [Claude Code](https://claude.com/claude-code)\n")
+                "\U0001F916 Generated with [Claude Code](https://claude.com/claude-code)\n")
     try:
         r = subprocess.run(["gh", "pr", "create", "--repo", "StevenLShafer/stanpumpR", "--base", "master",
                             "--head", branch, "--title", "Paper digests: unattended run %s" % stamp,
@@ -468,3 +494,15 @@ def commit_and_push(stamp, stems, sha, say=print):
         url = next((l for l in (r.stdout or "").strip().splitlines()[::-1] if l.strip()), compare)
         say("cards: opened %s" % url)
     return branch
+
+
+def commit_and_push(stamp, stems, sha, say=print):
+    """Commit this run's cards and push them on their own branch.  Returns the branch, or None.
+
+    Kept so a caller that commits once at the end still works; digest_run.py now calls
+    commit_cards() per batch and push_cards() once."""
+    mine = commit_cards(stamp, stems, sha, say=say)
+    if not mine:
+        say("cards: no card changed, nothing to push")
+        return None
+    return push_cards(stamp, mine, stems, sha, say=say)
