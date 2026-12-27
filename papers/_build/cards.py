@@ -21,6 +21,7 @@ checkout nobody is looking at.  Neither ever touches the shared checkout at REPO
 it.  The digest session also commits hand-written cards here, on digests/working (2026-10-29), so
 neither function may assume the worktree's commits or uncommitted files are the runner's.
 """
+import json
 import os
 import re
 import subprocess
@@ -34,6 +35,12 @@ PUSH_PREFIX = "claude/digests-"         # one pushed branch per run, so nothing 
 CARD_BRANCH_DAYS = 60                   # how far back unmerged_cards() looks; see its docstring
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Cards committed on digests/working but not yet pushed.  A run commits after every batch and pushes
+# once at the end, so a run that dies in between leaves finished cards committed and in no pull
+# request: that is how 832 cards sat for five days and 994 more until #1425, both recovered by hand.
+# Only paths the runner itself recorded go in here, never "everything ahead of origin/master", which
+# would sweep in a session's own commits (CodeRabbit and Devin, PR #1456).
+UNPUSHED = os.path.join(HERE, "digest_runs", "unpushed.json")
 ARCH = os.path.dirname(HERE)
 DIG = os.path.join(ARCH, "digests")     # STATUS.md and REVIEW.md only
 
@@ -444,7 +451,49 @@ def commit_cards(stamp, stems, sha, say=print):
         say("cards: COMMIT FAILED -- the cards are in %s and are not pushed" % CARDS)
         return []
     say("cards: committed %d card(s) on %s" % (len(mine), BRANCH))
+    _remember_unpushed(stamp, mine)
     return mine
+
+
+def _read_unpushed():
+    try:
+        rec = json.load(open(UNPUSHED, encoding="utf-8"))
+        return rec if isinstance(rec, dict) else {}
+    except (ValueError, OSError):
+        return {}                      # unreadable is the same as nothing owed
+
+
+def _remember_unpushed(stamp, paths):
+    """Record `paths` as committed and not yet pushed, so a later run can publish them."""
+    rec = _read_unpushed()
+    rec[stamp] = sorted(set(rec.get(stamp, [])) | set(paths))
+    try:
+        os.makedirs(os.path.dirname(UNPUSHED), exist_ok=True)
+        json.dump(rec, open(UNPUSHED, "w", encoding="utf-8"), indent=1)
+    except OSError:
+        pass                           # the run must not fail because the note could not be written
+
+
+def stranded_cards(stamp, say=print):
+    """Cards earlier runs committed and never pushed, still in HEAD.
+
+    A path that has since been renamed or retired is DROPPED, not carried: _commit_on_master() takes
+    each blob from HEAD and returns None for a missing one, which would fail the whole push for every
+    card in it.  Cards were renamed and retired on 2026-12-26, so this is not hypothetical."""
+    out = []
+    for old, paths in sorted(_read_unpushed().items()):
+        if old == stamp:
+            continue
+        here = [p for p in paths if git("rev-parse", "HEAD:" + p).stdout.strip()]
+        gone = [p for p in paths if p not in here]
+        if gone:
+            say("cards: %d card(s) from run %s are no longer in %s and are left out: %s"
+                % (len(gone), old, BRANCH, ", ".join(os.path.basename(g) for g in gone[:6])))
+        if here:
+            say("cards: %d card(s) from run %s were committed and never pushed; publishing them here"
+                % (len(here), old))
+            out.extend(here)
+    return out
 
 
 def push_cards(stamp, paths, stems, sha, say=print):
@@ -454,7 +503,7 @@ def push_cards(stamp, paths, stems, sha, say=print):
     if not paths:
         say("cards: no card committed, nothing to push")
         return None
-    paths = sorted(set(paths))
+    paths = sorted(set(paths) | set(stranded_cards(stamp, say=say)))
     msg = _run_message(stamp, stems, sha)
     body = open(msg, encoding="utf-8").read()
     branch = PUSH_PREFIX + stamp
@@ -468,6 +517,11 @@ def push_cards(stamp, paths, stems, sha, say=print):
         say("cards: PUSH FAILED (%s) -- the commit is on %s in %s" % (r.stderr.strip()[:200], BRANCH, TREE))
         return None
     say("cards: pushed %s" % branch)
+    try:
+        if os.path.exists(UNPUSHED):
+            os.remove(UNPUSHED)        # cleared only after the push itself succeeded
+    except OSError:
+        say("cards: could not clear %s; a later run may offer these cards again" % UNPUSHED)
     # Shafer, 2026-10-29: the unattended runs open their own pull request, one per run ("Yes, fully automatic").
     # A failure here must be loud and name the branch, and must NOT fail the run: the cards are already
     # committed and pushed, so a gh outage degrades to the compare link a person can open by hand.

@@ -148,6 +148,11 @@ ns = {"os": os, "time": time, "json": json, "re": re, "subprocess": subprocess, 
       "today": "2026-11-19", "base": "PROMPT {CHECKOUT} {SHA} {CARDS}\n", "log": [],
       "queued_at": time.time(), "cards": types.SimpleNamespace(card_author=card_author, card_truncated=card_truncated,
                                      card_unfinished=card_unfinished,
+                                     # commit_cards()/push_cards() replaced commit_and_push() on
+                                     # 2026-12-22; this stub did not follow and the per-batch commit
+                                     # raised AttributeError, so the suite had been red since.
+                                     commit_cards=lambda *a, **k: [],
+                                     push_cards=lambda *a, **k: None,
                                      git=stub_git),
       "shutil": shutil,
       # T_LOOP_F was refused on 5.5 in an earlier run, so it starts this one on Opus 5 (2026-12-02)
