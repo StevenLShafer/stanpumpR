@@ -146,7 +146,7 @@ hashes = json.load(open(HASHES, encoding="utf-8")) if os.path.exists(HASHES) els
 OCR_LOG = os.path.join(HERE, "ocr_log.json")
 ocr_rewrites = {(e.get("sha_before"), e.get("sha_after"))
                 for e in (json.load(open(OCR_LOG, encoding="utf-8")) if os.path.exists(OCR_LOG) else [])}
-reextracted, changed = [], []
+reextracted, changed, recopied = [], [], []
 
 
 # card_truncated() and TRUNCATION_HEADINGS live in cards.py, so that digest_run.py can test a card the
@@ -208,10 +208,21 @@ for fn in sorted(os.listdir(ARCH)):
             or os.path.getmtime(txt) < known["changed"]):
         before = open(txt, "rb").read() if os.path.exists(txt) else None
         # pdftotext gets ANSI-code-page args; archive names are ASCII, so direct paths are safe here
-        subprocess.run([PDFTOTEXT, "-layout", "-enc", "UTF-8", pdf, txt], capture_output=True)
+        extraction = subprocess.run([PDFTOTEXT, "-layout", "-enc", "UTF-8", pdf, txt], capture_output=True)
         after = open(txt, "rb").read() if os.path.exists(txt) else None
         if before is not None and before != after:
             reextracted.append(stem)
+        elif before is not None and stem in changed and extraction.returncode == 0:
+            # The bytes moved and the words did not: another copy of the same article -- a re-save, a proxy
+            # stamp, a publisher's re-compression. A card is written from the TEXT, so it has NOT gone stale,
+            # and flagging it only sends a person to re-read a paper that has not changed (2026-12-27, after
+            # two teicoplanin cards were flagged by a replaced copy). Roll the stamp back, as the OCR branch
+            # above does; "stem in changed" is what guarantees known["previous"] was just written. Only on a
+            # successful extraction: a pdftotext that failed leaves the old text in place, which would read
+            # as "unchanged" when in truth nothing was read at all.
+            known["content_changed"] = known["previous"]["content_changed"]
+            changed.remove(stem)
+            recopied.append(stem)
     text = open(txt, encoding="utf-8", errors="replace").read() if os.path.exists(txt) else ""
     chunks = text.count("\f") + (1 if text and not text.endswith("\f") else 0)
     page_count = pdf_page_count(pdf)
@@ -438,5 +449,7 @@ if changed:
     print(f"PDFs whose content changed since last run: {', '.join(changed)}")
 if reextracted:
     print(f"text files whose content changed on re-extraction: {', '.join(reextracted)}")
+if recopied:
+    print(f"replaced by another copy of the same article, text identical, digests not stale: {', '.join(recopied)}")
 if problems:
     print(f"card format problems: {len(problems)} (see digests\\STATUS.md)")
