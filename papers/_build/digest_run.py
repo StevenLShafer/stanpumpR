@@ -778,7 +778,14 @@ try:
     batches = [queue[k:k + BATCH] for k in range(0, len(queue), BATCH)]
     model_down = {}     # a model the CLI reported unavailable: its step is skipped for the rest of the run
     stopped = ""        # set when nothing further can run at all (the default model gone, or logged out)
+    committed = []
     for i, planned in enumerate(batches):
+        # Commit what the earlier batches wrote, so a run that dies loses at most the batch in
+        # flight.  Until 2026-12-22 the only commit was the one after the loop, so a run that died
+        # committed nothing at all; two did, and stranded 832 cards in the worktree for five days.
+        if i and not dry:
+            done = sorted({e["stem"] for e in log if e["run"] == stamp and e.get("card_written")})
+            committed.extend(cards.commit_cards(stamp, done, sha, say=say))
         if stopped:
             break
         # re-checked per batch, since a session may write a card by hand while the run works: skip one that
@@ -972,7 +979,8 @@ try:
 
     # 6. the cards go to the repository as a branch, not left loose in a checkout (2026-10-29)
     written = sorted({e["stem"] for e in log if e["run"] == stamp and e.get("card_written")})
-    cards.commit_and_push(stamp, written, sha, say=say)
+    committed.extend(cards.commit_cards(stamp, written, sha, say=say))
+    cards.push_cards(stamp, committed, written, sha, say=say)
 finally:
     if not dry and os.path.exists(LOCK):
         try:
