@@ -279,3 +279,38 @@ test_that("volume takes no age term, and needs none", {
   expect_equal(vPerKg(5.6, 61, 40), vPerKg(5.6, 365, 40))
   expect_equal(vPerKg(5.6, 61, 28), vPerKg(5.6, 61, 40))
 })
+
+test_that("the preterm warning does not contradict the maturation", {
+  # The app warns above the plot when an adult model was carried to a child
+  # under 5 by size alone, saying its clearance has "no maturation of the liver
+  # or kidneys".  caffeine HAS one since 2026-12-27, so it belongs on
+  # PEDIATRIC_SCALING_OWN_MATURATION; leaving it off told the user there was no
+  # maturation while the Gestational age at birth field visibly moved the curve
+  # (Devin's live-preview QA of PR 1470).
+  expect_true("caffeine" %in% PEDIATRIC_SCALING_OWN_MATURATION)
+  expect_false(pediatricScalingFlag("caffeine", NULL, recorded = TRUE))
+  expect_false(isTRUE(getDrugPK("caffeine", 1.1, 38, 14 / 365.25, "male",
+                                gestationalAge = 28)$adultScalingInChild))
+  # the list still works for a model that really has no maturation term
+  expect_true(pediatricScalingFlag("acetaminophen", NULL, recorded = TRUE))
+  expect_false("acetaminophen" %in% PEDIATRIC_SCALING_OWN_MATURATION)
+})
+
+test_that("the help page describes a model that spans every age", {
+  page <- readLines(system.file("app-help", "drugs", "caffeine.md",
+                                package = "stanpumpR"), warn = FALSE)
+  text <- paste(page, collapse = "\n")
+  # it said "Caffeine for adults is one compartment" and told the reader the
+  # model "should not be used for infants", which is what it now does
+  expect_false(grepl("Caffeine for adults is one compartment", text, fixed = TRUE))
+  expect_false(grepl("should not be used for infants", text, fixed = TRUE))
+  # the maturation, its equation and the six sources are on the page
+  expect_true(grepl("Clearance matures with age", text, fixed = TRUE))
+  expect_true(grepl("PMA^5.41 / (60.1^5.41 + PMA^5.41)", text, fixed = TRUE))
+  for (source in c("Charles 2008", "Thomson 1996", "Engbers 2021", "Lee 2002",
+                   "Pons 1988", "Aranda 1979"))
+    expect_true(grepl(source, text, fixed = TRUE), info = source)
+  # and what is weak in it, which is the part a clinician needs
+  expect_true(grepl("60 to 85 weeks if Pons is left out", text, fixed = TRUE))
+  expect_true(grepl("reports no body weights", text, fixed = TRUE))
+})

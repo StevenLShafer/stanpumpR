@@ -1,6 +1,6 @@
 ### The model
 
-Caffeine for adults is one compartment, the same body for every route. How the body handles caffeine once it is in the blood comes from a study that gave caffeine by vein. How fast it is absorbed by mouth comes from a second study.
+Caffeine is one compartment, the same body for every route, and it spans the preterm neonate to the adult. How the body handles caffeine once it is in the blood comes from a study that gave caffeine by vein. How fast it is absorbed by mouth comes from a second study. The clearance then matures with age, from six more studies.
 
 **The body: Lammers and colleagues** (*Clin Pharmacokinet* 2017;56:1231-1244), the study the library's metoprolol also comes from. Twelve healthy men, median 23 years old, 186 cm and 80 kg, were given caffeine 50 mg intravenously and 100 mg by mouth, with four other probe drugs, after an overnight fast. Blood was sampled from 2 minutes to 9 hours after the intravenous dose. One compartment fitted best, even with that early sampling:
 
@@ -13,6 +13,50 @@ The half-life is 5.2 hours. A 36-hour fast raised the clearance by 17%; that is 
 **Absorption: Csajka and colleagues** (*Br J Clin Pharmacol* 2005;59:335-345). Twenty-four healthy adults, 14 women and 10 men aged 22 to 39 years, took caffeine by mouth, sampled from 30 minutes to 18 hours: absorption rate constant ka = 0.064 /min (3.8 /h), with no lag. Lammers' study could not estimate it, its first sample by mouth being at 1 hour, and fixed it instead.
 
 **One body for both routes.** stanpumpR keeps the body measured by vein for every route unless that badly distorts another route. By mouth, caffeine in this model gives 81% of the exposure and 86% of the peak of Csajka's own oral model, at the same time: a difference between the two studies of the size by which people differ in either (35 to 38%).
+
+### Clearance matures with age
+
+An adult's caffeine clearance is not a newborn's. CYP1A2, which clears almost all of it, is barely
+active at birth and matures over the first months, so the clearance above is multiplied by a factor
+that rises with **postmenstrual age** -- the gestational age at birth plus the age since:
+
+> M = PMA^5.41 / (60.1^5.41 + PMA^5.41), with PMA in weeks
+
+It is 1 for an adult to nine figures, so nothing an adult is given changed when it was added, and it
+is always between 0 and 1, so no patient is given a clearance of zero or an impossible one. Enter
+**Gestational age at birth** in the Patient Profile; left blank it is a term birth, 40 weeks.
+
+| patient | factor |
+|---|---:|
+| 24-week preterm, at birth | 0.007 |
+| 28-week preterm, 2 weeks old | 0.023 |
+| term newborn | 0.10 |
+| term, 2 months | 0.24 |
+| term, 6 months | 0.62 |
+| term, 1 year | 0.91 |
+| 2 years and older | 0.99 and above |
+
+**Where the two numbers come from.** No published model spans neonates to adults, so they are
+re-estimated across six studies of 275 infants, each simulated only inside the ages and weights it
+studied: Charles 2008 (110 infants born before 30 weeks), Thomson 1996 (80), Engbers 2021 (39, the
+most preterm), Lee 2002 (18, the library's [caffeine in preterm neonates](help:drugs/caffeineNeonatal)),
+Pons 1988 (21) and Aranda 1979 (7). The four preterm studies pin the bottom of the curve and none of
+them reaches 40 weeks postmenstrual, so the transition is observed only by Pons and Aranda.
+
+**What is weak in it.** Those last two are 28 infants between them carrying the whole transition, and
+the midpoint moves from 60 to 85 weeks if Pons is left out. Pons reports no body weights, so a
+reference infant's growth curve stands in for them, and its elimination rate comes from three samples
+over four hours, where a 30-hour half-life falls by only 9%. Aranda reports no gestational age and
+its own table does not cohere. Engbers sits 37% below the factor across its whole range. The studies
+disagree among themselves from 0.63 to 1.46 times the fitted curve, which is the spread between
+studies and not the factor's own error. Treat an infant's curve as the shape of the maturation rather
+than a number to dose on, and in a premature neonate prefer
+[caffeine in preterm neonates](help:drugs/caffeineNeonatal), fitted in that population; the two now
+agree to within about 10% where they overlap, having differed 42-fold before this was added.
+
+**Absorption does not mature.** The absorption rate and bioavailability stay the adult's at every
+age, and a preterm neonate's orogastric absorption is slower than that. Caffeine is given to
+neonates by vein, which this does not affect.
 
 ### Dose
 
@@ -46,7 +90,7 @@ Five of their ten intravenous curves, sampled every 5 minutes during the infusio
 - **Smoking** roughly doubles caffeine's clearance (Seng 2009, from its abstract). The curve is for a nonsmoker.
 - **Pregnancy** lengthens caffeine's half-life two- to threefold by the third trimester (Knutti 1981 and 1982, from their abstracts). That has not been read in a full text with clearances, so it is not applied.
 - **Liver disease** and drugs that inhibit CYP1A2, such as fluvoxamine and ciprofloxacin, slow caffeine's elimination. Large doses may saturate it (Kaplan 1997, from its abstract: lower clearance after 500 mg than after 250 mg). The model is linear and includes none of these.
-- **Age.** The subjects were 19 to 39 years old. The model is for adults and should not be used for infants. Caffeine clearance is very low at birth and matures over the first months.
+- **Age** is no longer left out: the two source studies were of adults aged 19 to 39, and the maturation above carries the clearance down to the preterm neonate. What is still left out is how far that maturation can be trusted in any one infant, which the section above sets out.
 
 ### Body size
 
