@@ -448,3 +448,25 @@ test_that("the entry points are thin: a plumber router, docs off by default, and
   expect_length(code, 1)
   expect_equal(deparse(code[[1]]), "stanpumpR::tciApiRouter()")
 })
+
+# ---- ChatGPT's second security audit, 2026-12-27 (build e5e23ac), F3 ---------
+
+test_that("a body with an escaped NUL is refused, never read as the text before it", {
+  # "mg/min\u0000mcg/min" was read as mg/min and "male\u0000female" as male:
+  # a rate with 200 for a token that is not in the closed list
+  plain <- jsonlite::toJSON(rateBody(), auto_unbox = TRUE, digits = NA, null = "null")
+  for (swap in list(c('"rateUnits":"mg/min"', '"rateUnits":"mg/min\\u0000mcg/min"'),
+                    c('"sex":"male"', '"sex":"male\\u0000female"'),
+                    c('"drug":"propofol"', '"drug":"propofol\\u0000system"'))) {
+    body <- sub(swap[1], swap[2], plain, fixed = TRUE)
+    expect_false(identical(body, as.character(plain)), info = swap[2])
+    r <- call("POST", "/tci/v1/drugs/propofol/rate", body = as.character(body))
+    expect_equal(r$status, 400L, info = swap[2])
+    expect_equal(r$json$errors[[1]]$code, "INVALID_JSON", info = swap[2])
+  }
+  # a backslash followed by the text u0000 is not a NUL, and is read
+  ok <- sub('"requestId":"ch1-000412"', '"requestId":"a\\\\u0000b"', plain, fixed = TRUE)
+  r <- call("POST", "/tci/v1/drugs/propofol/rate", body = as.character(ok))
+  expect_equal(r$status, 200L)
+  expect_equal(r$json$requestId, "a\\u0000b")
+})

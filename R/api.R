@@ -230,6 +230,9 @@ apiParseRequest <- function(text) {
   if (is.null(text) || length(text) == 0 || !nzchar(paste(text, collapse = ""))) {
     apiError("The request body is empty; send the request as JSON (see https://stanpumpr.io/api).")
   }
+  if (apiEscapedNul(text)) {
+    apiError("The request body contains an escaped NUL character (\\u0000), which no field takes.")
+  }
   request <- tryCatch(
     jsonlite::fromJSON(paste(text, collapse = "\n"), simplifyVector = TRUE),
     error = function(e) apiError("The request body is not valid JSON: ", conditionMessage(e))
@@ -244,6 +247,17 @@ apiParseRequest <- function(text) {
   apiRequestDuplicates(sent)
   attr(request, "sent") <- sent
   request
+}
+
+# Whether a JSON text holds an escaped NUL, \u0000, that is an escape (its
+# backslash not itself escaped).  jsonlite ends a string at it, so
+# "propofol\u0000system" was read as "propofol" and matched the drug list, a
+# unit or a sex the same way, and the request was answered 200 for a name
+# that is not one (ChatGPT's second security audit, 2026-12-27, F3).  No
+# field of any API takes a NUL, so the body is refused before it is parsed.
+apiEscapedNul <- function(text) {
+  text <- paste(text, collapse = "\n")
+  grepl("(?<!\\\\)(?:\\\\\\\\)*\\\\u0000", text, perl = TRUE, useBytes = TRUE)
 }
 
 # The cells of a request's tables that are numbers (as apiField() matches names)
@@ -293,21 +307,51 @@ apiRequestShape <- function(raw, objects, tables) {
     value <- raw[[i]]
     if (top[i] %in% key(objects) && isArray(value))
       apiError("`", name, "` must be a JSON object, not an array.")
+    # `output.times`: each time a number or a string.  A true beside a
+    # number became 1 when the array was flattened (a sample at 1 minute, or
+    # at 60 with `timeUnit` hours, that nobody asked for), and an array
+    # inside the array was flattened too (the same audit, F4)
+    if (top[i] == "output" && isObject(value)) {
+      at <- which(key(names(value)) == "times")
+      for (j in at) {
+        times <- value[[j]]
+        if (isObject(times)) apiError("`output.times` must be an array of times, not an object.")
+        if (!is.list(times)) times <- list(times)
+        for (cell in times) {
+          if (is.list(cell)) apiError("`output.times` must be an array of single times.")
+          if (is.logical(cell)) apiError("`output.times`: a time must be a number, not true or false.")
+        }
+      }
+    }
     if (top[i] %in% key(tables) && is.list(value)) {
       logicalCell <- function(cell) is.logical(cell) && length(cell) == 1 && !is.na(cell)
       refuse <- function(row, column)
         apiError("`", name, "` row ", row, ": `", column, "` must be a number, not true or false.")
+      # a cell is one value.  An array or an object in a cell is refused
+      # here, on the request as sent: beside an ordinary cell in another row
+      # the column became a list that was flattened, and a `[true]` came out
+      # as 1 (a dose of 1 mg, a level of 1 mcg/mL that entered a fit; the
+      # second security audit, 2026-12-27, F2)
+      nested <- function(row, column)
+        apiError("`", name, "` row ", row, ": `", column, "` must be a single value, ",
+                 "not an array or an object.")
       if (isArray(value)) {
         # an array of rows
         for (r in seq_along(value)) if (isObject(value[[r]]))
-          for (k in names(value[[r]])) if (key(k) %in% API_NUMERIC_CELLS && logicalCell(value[[r]][[k]]))
-            refuse(r, k)
+          for (k in names(value[[r]])) {
+            cell <- value[[r]][[k]]
+            if (is.list(cell)) nested(r, k)
+            if (key(k) %in% API_NUMERIC_CELLS && logicalCell(cell)) refuse(r, k)
+          }
       } else {
         # an object of columns
-        for (k in names(value)) if (key(k) %in% API_NUMERIC_CELLS) {
+        for (k in names(value)) {
           cells <- value[[k]]
           if (!is.list(cells)) cells <- list(cells)
-          for (r in seq_along(cells)) if (logicalCell(cells[[r]])) refuse(r, k)
+          for (r in seq_along(cells)) {
+            if (is.list(cells[[r]])) nested(r, k)
+            if (key(k) %in% API_NUMERIC_CELLS && logicalCell(cells[[r]])) refuse(r, k)
+          }
         }
       }
     }

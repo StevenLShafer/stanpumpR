@@ -293,7 +293,13 @@ gasBatchRead <- function(sim, times, given = NULL)
     out$PETCO2 <- at(sim$timeLine, co2$PETCO2)
     out$PaCO2 <- at(sim$timeLine, co2$PaCO2)
   }
-  o2 <- tryCatch(gasArterialOxygen(sim), error = function(e) NULL)
+  # the request's time limit is passed on: caught here, R having cleared the
+  # limit as it raised it, the rest of the batch ran on unbounded (the second
+  # security audit, 2026-12-27, read in the source)
+  o2 <- tryCatch(gasArterialOxygen(sim), error = function(e) {
+    if (isTimeLimitError(e)) stop(e)
+    NULL
+  })
   if (!is.null(o2)) {
     out$PaO2 <- at(sim$timeLine, o2$PaO2)
     out$SaO2 <- at(sim$timeLine, o2$SaO2)
