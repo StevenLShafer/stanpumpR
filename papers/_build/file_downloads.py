@@ -92,6 +92,7 @@ for w in json.load(open(os.path.join(HERE, "works.json"), encoding="utf-8")):
         continue
     refs.append({"pmid": pmid, "doi": doi, "title": src["title"], "tw": words(src["title"]),
                  "journal_n": norm(src.get("journal_full") or "") + "|" + norm(src.get("journal") or ""),
+            "journal_w": (src.get("journal_full") or "") + " " + (src.get("journal") or ""),
                  "surname": surname(src.get("first_author") or (src.get("authors") or [""])[0]),
                  "fpage": first_page(src.get("pages")), "year": src.get("year"),
                  "volume": str(src.get("volume") or "").strip(), "npages": page_count(src.get("pages")),
@@ -306,6 +307,7 @@ def requested_ref(pmid):
     return {"pmid": pmid, "doi": (src.get("doi") or "").lower(), "title": src["title"],
             "tw": words(src["title"]),
             "journal_n": norm(src.get("journal_full") or "") + "|" + norm(src.get("journal") or ""),
+            "journal_w": (src.get("journal_full") or "") + " " + (src.get("journal") or ""),
             "surname": surname(src.get("first_author") or (src.get("authors") or [""])[0]),
             "fpage": first_page(src.get("pages")), "year": src.get("year"),
             "volume": str(src.get("volume") or "").strip(),
@@ -473,7 +475,8 @@ def doi_named_ref(name, path):
                       "with a PMID is named PMID_%s.pdf, which everything downstream keys on, so "
                       "rename it and it will file" % (doi, known[0], known[0]))
     return {"pmid": "", "doi": doi, "title": hit["title"], "tw": words(hit["title"]),
-            "journal_n": norm(hit.get("journal") or ""), "surname": sur, "sur_re": None,
+            "journal_n": norm(hit.get("journal") or ""), "journal_w": hit.get("journal") or "",
+            "surname": sur, "sur_re": None,
             "fpage": first_page(hit.get("pages")), "year": hit.get("year"),
             "volume": str(hit.get("volume") or "").strip(),
             "npages": page_count(hit.get("pages")),
@@ -513,7 +516,7 @@ JOURNAL_NOISE = frozenset("journal international official organ series".split())
 # produced when it was measured over the whole archive.  So: not touching a hyphen on either side
 # (which drops a grant call), and not preceded by a word, since a journal prints "1994;27:" and a
 # grant prints "H2020".
-YEAR_RE = re.compile(r"(?<![-A-Za-z])(19[2-9]\d|20[0-2]\d)(?![-\dA-Za-z])")
+YEAR_RE = re.compile(r"(?<![-\u2010-\u2015A-Za-z])(19[2-9]\d|20[0-2]\d)(?![-\u2010-\u2015\dA-Za-z])")
 # "Horizon 2020" is the European Union's framework programme, not a date, and it is printed on
 # the funding page of a great many European papers.  Nothing else of the kind has been seen.
 NOT_A_YEAR = re.compile(r"horizon\s+2020", re.I)
@@ -570,8 +573,12 @@ def named_content_check(path, r):
     want = _doi_key(r.get("doi"))
     if want:
         for m in re.finditer(r"10\.\d{4,9}/[^\s\"<>,;\]]+", low):
-            got = _doi_key(m.group(0))
-            if got.startswith(want) or want.startswith(got):
+            # EXACT identity, or the one publisher format own_doi_readings() knows.  A prefix is
+            # not evidence: own_doi_readings' own docstring settled that for PR #1063 ("10.1234/
+            # study2.7 shortens to 10.1234/study2, which may be somebody else's"), and this check
+            # compared by prefix anyway, so a longer printed DOI confirmed a file as the shorter
+            # paper (CodeRabbit and Devin again, PR #1456).
+            if want in [_doi_key(x) for x in own_doi_readings(_doi_key(m.group(0)))]:
                 return "doi on page 1-2", None
 
     # The title counts only where it is PRINTED -- four or more of its words in a row.  Scattered
@@ -591,11 +598,19 @@ def named_content_check(path, r):
     if len(sur) > 3 and sur.lower() in low and (not year or year in text):
         return "first author and year on page 1-2", None
 
-    jw = _informative(r.get("journal_n") or "") - JOURNAL_NOISE
-    if jw and year and year in text and len(jw & _informative(text)) >= min(2, len(jw)):
-        return "journal and year on page 1-2", None
+    # journal_n is norm()ed, which strips the spaces, so _informative() on it yields one glued
+    # token ("britishjournalofanaesthesia") that can never meet the printed words.  journal_w
+    # keeps them; a caller that sets only journal_n behaves as it did (CodeRabbit, PR #1456).
+    # Journal-and-year is the weakest evidence here: the year can be anywhere, a citation
+    # included, and the journal words can come from a running header.  So unlike a DOI or a printed
+    # title it does NOT short-circuit -- the contradiction below is tested first and wins, or a
+    # newer paper from the same journal citing something of the expected year would be confirmed as
+    # the older one (Devin, PR #1459).
+    jw = _informative(r.get("journal_w") or r.get("journal_n") or "") - JOURNAL_NOISE
+    journal_year = bool(jw and year and year in text
+                        and len(jw & _informative(text)) >= min(2, len(jw)))
 
-    # Nothing agreed.  Is there proof it is somebody else's paper?
+    # Nothing strong agreed.  Is there proof it is somebody else's paper?
     if year.isdigit():
         printed = [int(m.group(1)) for m in re.finditer(YEAR_RE, NOT_A_YEAR.sub(" ", text))]
         printed = [y for y in printed if y < time.localtime().tm_year]   # not the proxy's download stamp
@@ -605,6 +620,8 @@ def named_content_check(path, r):
                           "and rename it by hand" % (r["pmid"], r["label"],
                                                      re.sub(r"\s+", " ", text.strip())[:90] or "(no title found)",
                                                      max(printed), year))
+    if journal_year:
+        return "journal and year on page 1-2", None
     return None, None
 
 

@@ -21,6 +21,7 @@ checkout nobody is looking at.  Neither ever touches the shared checkout at REPO
 it.  The digest session also commits hand-written cards here, on digests/working (2026-10-29), so
 neither function may assume the worktree's commits or uncommitted files are the runner's.
 """
+import json
 import os
 import re
 import subprocess
@@ -34,7 +35,14 @@ PUSH_PREFIX = "claude/digests-"         # one pushed branch per run, so nothing 
 CARD_BRANCH_DAYS = 60                   # how far back unmerged_cards() looks; see its docstring
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Cards committed on digests/working but not yet pushed.  A run commits after every batch and pushes
+# once at the end, so a run that dies in between leaves finished cards committed and in no pull
+# request: that is how 832 cards sat for five days and 994 more until #1425, both recovered by hand.
+# Only paths the runner itself recorded go in here, never "everything ahead of origin/master", which
+# would sweep in a session's own commits (CodeRabbit and Devin, PR #1456).
+UNPUSHED = os.path.join(HERE, "digest_runs", "unpushed.json")
 ARCH = os.path.dirname(HERE)
+from inreview import extracted_text, in_review_reason   # recovery screens again (PR #1459)
 DIG = os.path.join(ARCH, "digests")     # STATUS.md and REVIEW.md only
 
 
@@ -444,17 +452,94 @@ def commit_cards(stamp, stems, sha, say=print):
         say("cards: COMMIT FAILED -- the cards are in %s and are not pushed" % CARDS)
         return []
     say("cards: committed %d card(s) on %s" % (len(mine), BRANCH))
+    _remember_unpushed(stamp, mine)
     return mine
+
+
+def _read_unpushed():
+    try:
+        rec = json.load(open(UNPUSHED, encoding="utf-8"))
+        return rec if isinstance(rec, dict) else {}
+    except (ValueError, OSError):
+        return {}                      # unreadable is the same as nothing owed
+
+
+def _remember_unpushed(stamp, paths):
+    """Record `paths` as committed and not yet pushed, so a later run can publish them."""
+    rec = _read_unpushed()
+    rec[stamp] = sorted(set(rec.get(stamp, [])) | set(paths))
+    try:
+        # Written to a temporary file and moved into place.  open(..., "w") truncates first, so a
+        # write that stopped halfway left an unreadable record and LOST every earlier batch -- in a
+        # file whose whole purpose is to survive a run that dies (CodeRabbit, PR #1459).
+        os.makedirs(os.path.dirname(UNPUSHED), exist_ok=True)
+        tmp = UNPUSHED + ".new"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(rec, fh, indent=1)
+        os.replace(tmp, UNPUSHED)
+    except OSError:
+        pass                           # the run must not fail because the note could not be written
+
+
+def stranded_cards(stamp, say=print):
+    """Cards earlier runs committed and never pushed, still in HEAD.
+
+    A path that has since been renamed or retired is DROPPED, not carried: _commit_on_master() takes
+    each blob from HEAD and returns None for a missing one, which would fail the whole push for every
+    card in it.  Cards were renamed and retired on 2026-12-26, so this is not hypothetical."""
+    out = []
+    for old, paths in sorted(_read_unpushed().items()):
+        # The current stamp is NOT skipped.  The stamp has minute resolution, so a run that restarts
+        # within the same minute shares it, and skipping the entry dropped the dead predecessor's
+        # cards while publishing only this run's.  push_cards() unions these with its own paths, so
+        # an uninterrupted run sees no duplicate either way (CodeRabbit, PR #1459).
+        # cat-file -e, not rev-parse: `git rev-parse HEAD:<missing>` ECHOES the expression to
+        # stdout and exits 128, so a stdout test keeps the very paths it means to drop and then
+        # _commit_on_master() fails the whole push for them (Devin, PR #1459; measured).
+        in_head = [p for p in paths if git("cat-file", "-e", "HEAD:" + p).returncode == 0]
+        gone = [p for p in paths if p not in in_head]
+        # A card already in HEAD is published by recovery without passing the digest queue again,
+        # so the two ways it may since have become unpublishable are checked here.  A paper under
+        # peer review must never reach the repository, and the card is the public artefact.
+        here, held = [], []
+        for p in in_head:
+            if not os.path.exists(os.path.join(TREE, p)):
+                held.append((p, "withdrawn from the worktree"))   # a person removed it; respect that
+                continue
+            # in_review_reason(), not card_refusal(): the latter refuses a paper with no readable
+            # text, which is what a RENAMED paper looks like -- the six renamed on 2026-12-26 would
+            # every one have been held back.  Missing text is not a changed decision, and the card
+            # was screened by the run that wrote it; a positive peer-review reading IS one.
+            stem = stem_of(p)
+            txt = extracted_text(os.path.join(HERE, "text", stem + ".txt"))
+            why = in_review_reason(os.path.join(ARCH, stem + ".pdf"), text=txt) if txt.strip() else None
+            if why:
+                held.append((p, "looks like a manuscript under peer review: %s" % why))
+                continue
+            here.append(p)
+        for p, reason in held:
+            say("cards: NOT publishing %s from run %s -- %s" % (os.path.basename(p), old, reason))
+        if gone:
+            say("cards: %d card(s) from run %s are no longer in %s and are left out: %s"
+                % (len(gone), old, BRANCH, ", ".join(os.path.basename(g) for g in gone[:6])))
+        if here:
+            say("cards: %d card(s) from run %s were committed and never pushed; publishing them here"
+                % (len(here), old))
+            out.extend(here)
+    return out
 
 
 def push_cards(stamp, paths, stems, sha, say=print):
     """Push `paths` as the run's own branch and open its pull request.  Returns the branch, or None.
 
     `paths` is every card the run committed, across however many commits commit_cards() made."""
+    # The stranded cards are folded in BEFORE the empty test: a run with nothing new to do is
+    # exactly when an earlier run's cards are waiting, and returning early skipped them entirely
+    # (Devin, PR #1459).  The batch of 2026-12-26 committed nothing, so this was not hypothetical.
+    paths = sorted(set(paths) | set(stranded_cards(stamp, say=say)))
     if not paths:
         say("cards: no card committed, nothing to push")
         return None
-    paths = sorted(set(paths))
     msg = _run_message(stamp, stems, sha)
     body = open(msg, encoding="utf-8").read()
     branch = PUSH_PREFIX + stamp
@@ -468,6 +553,11 @@ def push_cards(stamp, paths, stems, sha, say=print):
         say("cards: PUSH FAILED (%s) -- the commit is on %s in %s" % (r.stderr.strip()[:200], BRANCH, TREE))
         return None
     say("cards: pushed %s" % branch)
+    try:
+        if os.path.exists(UNPUSHED):
+            os.remove(UNPUSHED)        # cleared only after the push itself succeeded
+    except OSError:
+        say("cards: could not clear %s; a later run may offer these cards again" % UNPUSHED)
     # Shafer, 2026-10-29: the unattended runs open their own pull request, one per run ("Yes, fully automatic").
     # A failure here must be loud and name the branch, and must NOT fail the run: the cards are already
     # committed and pushed, so a gh outage degrades to the compare link a person can open by hand.
@@ -501,8 +591,8 @@ def commit_and_push(stamp, stems, sha, say=print):
 
     Kept so a caller that commits once at the end still works; digest_run.py now calls
     commit_cards() per batch and push_cards() once."""
-    mine = commit_cards(stamp, stems, sha, say=say)
-    if not mine:
-        say("cards: no card changed, nothing to push")
-        return None
-    return push_cards(stamp, mine, stems, sha, say=say)
+    # No early return on an empty commit: push_cards() decides, because a run with nothing new to
+    # do is exactly when an earlier run's unpushed cards are waiting.  A wrapper that quietly
+    # behaves differently from the pair it wraps is a trap for its next caller, and this one is
+    # kept FOR a future caller (CodeRabbit, PR #1459).  Nothing calls it today.
+    return push_cards(stamp, commit_cards(stamp, stems, sha, say=say), stems, sha, say=say)

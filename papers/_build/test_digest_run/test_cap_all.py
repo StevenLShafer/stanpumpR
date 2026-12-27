@@ -66,9 +66,11 @@ with tempfile.TemporaryDirectory() as tmp:
           "a run with no --cap at all keeps the old 20, for a hand top-up (%d)" % len(dflt))
 
     # digests.bat defaults to `all`, and update.bat asks for `all`
-    bat = io.open(os.path.join(BUILD, "digests.bat"), encoding="utf-8").read()
+    # both .bat files live at the archive ROOT, not in _build (digests.bat pushd's into it)
+    ROOT = os.path.dirname(BUILD)
+    bat = io.open(os.path.join(ROOT, "digests.bat"), encoding="utf-8").read()
     check(re.search(r'(?im)^if "%CAP%"=="" set CAP=all$', bat), "digests.bat defaults its cap to all")
-    upd = io.open(os.path.join(BUILD, "update.bat"), encoding="utf-8").read()
+    upd = io.open(os.path.join(ROOT, "update.bat"), encoding="utf-8").read()
     check(re.search(r'call "%~dp0digests\.bat" all', upd), "update.bat calls digests.bat all")
 
 print("\n%s" % ("ALL PASS" if not fails else "FAILURES:\n  " + "\n  ".join(fails)))
