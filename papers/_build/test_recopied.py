@@ -71,7 +71,33 @@ def lift_bookkeeping():
     return compile(ast.Module(body=[found[0]], type_ignores=[]), PREP, "exec")
 
 
+def lift_hashes_io():
+    """digest_prep.py's OWN write and read of pdf_hashes.json, as two code objects.
+
+    Not a json round trip of the test's own: the point is that the SHIPPED writer keeps the key.  A
+    filter added to the real write is exactly the regression this has to catch (CodeRabbit on PR #1466).
+    """
+    def is_dump(n):
+        return (isinstance(n, ast.Expr) and isinstance(n.value, ast.Call)
+                and isinstance(n.value.func, ast.Attribute) and n.value.func.attr == "dump"
+                and getattr(n.value.func.value, "id", None) == "json"
+                and n.value.args and getattr(n.value.args[0], "id", None) == "hashes")
+
+    def is_load(n):
+        return (isinstance(n, ast.Assign) and any(getattr(x, "id", None) == "hashes" for x in n.targets)
+                and "json.load" in ast.unparse(n.value))
+
+    dumps = [n for n in TREE.body if is_dump(n)]
+    loads = [n for n in TREE.body if is_load(n)]
+    if len(dumps) != 1 or len(loads) != 1:
+        sys.exit("FAIL: digest_prep.py no longer has exactly one json.dump(hashes) and one hashes = json.load "
+                 "(%d, %d): the production write and read of pdf_hashes.json cannot be tested" % (len(dumps), len(loads)))
+    return (compile(ast.Module(body=dumps, type_ignores=[]), PREP, "exec"),
+            compile(ast.Module(body=loads, type_ignores=[]), PREP, "exec"))
+
+
 DECISION, digest_state, BOOKKEEPING = lift_decision(), lift_state(), lift_bookkeeping()
+WRITE_HASHES, READ_HASHES = lift_hashes_io()
 WAS, WRITTEN, NOW = 500.0, 1000.0, 2000.0      # last real change, the card, the replacement
 
 
@@ -155,8 +181,22 @@ check("...and content_mtime is what persists it", "content_mtime" in recopied_kn
 # the record in memory -- does not reach the part that has to survive.  digest_prep.py writes and reads
 # the whole record (json.dump(hashes) / json.load), so nothing filters the key out, but that is the
 # claim this PR makes and it should be held rather than reasoned about (CodeRabbit on PR #1466).
-reloaded = json.loads(json.dumps({"PMID_1": recopied_known}))["PMID_1"]
-check("a recopy survives the round trip through pdf_hashes.json", state_of(reloaded), "done")
+def through_hashes_file(record):
+    """Write the record with digest_prep.py's own writer, read it back with its own reader."""
+    fd, path = tempfile.mkstemp(suffix=".json")
+    os.close(fd)
+    try:
+        exec(WRITE_HASHES, {"json": json, "hashes": {"PMID_1": record}, "HASHES": path, "open": open})
+        ns = {"json": json, "os": os, "HASHES": path, "open": open}
+        exec(READ_HASHES, ns)
+        return ns["hashes"]["PMID_1"]
+    finally:
+        os.unlink(path)
+
+
+reloaded = through_hashes_file(recopied_known)
+check("a recopy survives digest_prep.py's own write and read of pdf_hashes.json",
+      state_of(reloaded), "done")
 check("...with the date intact", reloaded.get("content_mtime"), WAS)
 
 check("a genuinely changed paper IS stale", state_of(changed_known), "stale")
