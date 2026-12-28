@@ -1458,8 +1458,9 @@ PK_VARIABILITY_READ <- c("read_full_text", "read_abstract")
 # compromise: the standard error of a probability near 0.95 is
 # sqrt(0.95 x 0.05 / n), so 400 samples give about 1.1 percentage points, which
 # is finer than the number is displayed to, and each sample costs a PK rebuild
-# and a simulation, 0.012 to 0.022 s since 2026-12-27, so 400 is 5 to 9 s,
-# and about 8 s a drug on the app's own path (0.067 s and 27 s until then:
+# and a simulation, 0.007 to 0.018 s since 2026-12-28, so 400 is 3 to 7 s,
+# on the app's own path as from a script (0.067 s and 27 s until 2026-12-27,
+# and about twice this on the app's path until 2026-12-28:
 # R/targetAttainment.R, WHAT IT COSTS).
 TARGET_ATTAINMENT_SAMPLES <- 400L
 # The times a probability is reported at, where the caller names none: even
