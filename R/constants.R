@@ -1428,6 +1428,16 @@ PK_MULTIPLIER_LIMIT <- BAYES_FACTOR_LIMIT
 # So that residual ambiguity is tolerated for a modest CV and is not small for a
 # large one; omega against omega squared, a factor of two, is never tolerated.
 PK_VARIABILITY_SCALES <- c("cv_percent", "omega_sd", "omega_variance")
+# An off-diagonal of the between-patient Omega matrix: a covariance between two
+# parameters, on a row whose `parameter` is the pair "a:b" (both in
+# PK_MULTIPLIER_PARAMETERS) and whose `value` is the covariance as printed, on
+# the LOG scale, the same units as omega_variance, so it drops straight into the
+# matrix beside the squared omega_sd diagonal (pkVariabilityOmegaMatrix()).  It
+# is read, never assumed, and populated ONLY where a source prints the
+# off-diagonal; most print the diagonal alone, and a guessed correlation is the
+# same hazard as a guessed scale.  A covariance may be of either sign, so it is
+# not held positive as the diagonal scales are.
+PK_VARIABILITY_COVARIANCE_SCALE <- "omega_covariance"
 # The verification values that mean the source itself was read, so the row may
 # be used (pkVariabilityOmega()); anything else is recorded and not used, as in
 # therapeuticRanges.csv and pregnancyRegistry.csv

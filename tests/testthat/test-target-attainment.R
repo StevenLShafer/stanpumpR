@@ -83,6 +83,41 @@ test_that("the probability matches an independent two-compartment solution", {
                tolerance = 1e-8)
 })
 
+test_that("a published covariance is drawn: gentamicin differs from independent", {
+  # gentamicin is the one registry drug with a published off-diagonal (Smit's
+  # cl1-v1 covariance 0.074).  Removing that row makes the draw independent, so
+  # comparing the two isolates the correlation's effect: it moves gentamicin's
+  # share materially, and it leaves a diagonal drug (cefazolin) identical, which
+  # is the invariant that keeps the other registry drugs from moving.
+  times <- seq(0, 1440, by = 30)
+  gent <- data.frame(Drug = "gentamicin", Time = 0, Dose = 350, Units = "mg",
+                     stringsAsFactors = FALSE)
+  tblNoCov <- local({
+    tbl <- pkVariabilityTable()
+    tbl[tbl$scale != PK_VARIABILITY_COVARIANCE_SCALE, ]
+  })
+  pta <- function(dose, drug) targetAttainment(
+    dose, noEvents, 70, 170, 35, "male", 1440, drug, target = 1,
+    times = times, n = 200)
+  indep <- function(dose, drug) testthat::with_mocked_bindings(
+    pta(dose, drug), pkVariabilityTable = function() tblNoCov)
+
+  g_corr <- pta(gent, "gentamicin")
+  g_indep <- indep(gent, "gentamicin")
+  # the same seed draws the same standard normals, so any difference is the
+  # Cholesky factor of the correlation -- the covariance being used
+  expect_gt(max(abs(g_corr$probability - g_indep$probability)), 0.03)
+  expect_false(isTRUE(all.equal(g_corr$p50, g_indep$p50)))
+
+  # a drug with no off-diagonal is untouched by removing covariance rows: the
+  # correlated draw reduces to the independent one, bit for bit
+  cef <- cefazolinDose(c(0, 240))
+  c_corr <- pta(cef, "cefazolin")
+  c_indep <- indep(cef, "cefazolin")
+  expect_identical(c_corr$probability, c_indep$probability)
+  expect_identical(c_corr$p50, c_indep$p50)
+})
+
 test_that("the population curve is recovered when the variability is zero", {
   # with omega at essentially nothing every sample is the population patient,
   # so the probability is a step function of the population concentration

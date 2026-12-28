@@ -38,24 +38,31 @@
 # and at four hours, a 70 kg, 170 cm, 40-year-old man, creatinine 0.9 mg/dL)
 # from 87% to 82% at the pre-redose trough, about five points.
 #
-# WHY IT SAMPLES PARAMETERS INDEPENDENTLY, AND WHAT THAT COSTS
-# ===========================================================
-# inst/extdata/pkVariability.csv records a MARGINAL between-patient CV per
-# parameter and no covariance between them, so there is nothing to correlate
-# with and each parameter's eta is drawn on its own (the rnorm/sweep below).
+# HOW IT SAMPLES THE PARAMETERS, AND WHERE A CORRELATION IS MISSING
+# =================================================================
 # Real disposition parameters are not independent -- clearance and central
 # volume co-vary -- and the correlation moves the share: measured here on
 # 2026-12-24 for that same regimen, imposing a clearance-central-volume
-# correlation of +/-0.7 on the published marginals moves the pre-redose trough
-# from 87% to 93% at +0.7 and to 82% at -0.7, about +6/-5 points, in whichever
-# direction the true (unrecorded) correlation runs.  So the spread this function
-# reports is partly an artefact of the independence assumption, not only of the
-# published variability.  The honest fix is a covariance column in the registry,
-# populated ONLY where a source prints the off-diagonal omega matrix (most print
-# the diagonal alone); until one does, this is a stated caveat, here and on the
-# help page, exactly as the residual and the between-occasion variability are.
-# Do NOT invent a correlation to close it: a guessed off-diagonal is the same
-# hazard as a guessed scale (R/pkVariability.R).
+# correlation of +/-0.7 on cefazolin's published marginals moves the pre-redose
+# trough from 87% to 93% at +0.7 and to 82% at -0.7, about +6/-5 points.  So the
+# draw must carry the correlation WHERE A SOURCE PUBLISHES ONE.  It does:
+# pkVariabilityOmegaMatrix() assembles the log-scale covariance matrix Omega --
+# the squared per-parameter omegas on the diagonal, and any "omega_covariance"
+# rows on the off-diagonal -- and the draw below (z %*% chol(corr), then scale
+# by the SDs) gives etas with that covariance.  Gentamicin is the first and only
+# drug with a published off-diagonal (Smit 2020, cl1-v1 covariance 0.074,
+# correlation about 0.67); its share is drawn correlated.
+#
+# Every OTHER drug has only the diagonal, because most sources print the
+# diagonal alone (cefazolin, cefepime, tobramycin, amikacin).  There the matrix
+# is diagonal, corr is the identity, and the draw reduces EXACTLY to the
+# independent per-parameter sweep it always was -- so for them the spread this
+# reports is still partly an artefact of the independence assumption, and the
+# help page says so, exactly as it does for the residual and the
+# between-occasion variability.  A covariance is NEVER invented to close that:
+# a guessed off-diagonal is the same hazard as a guessed scale
+# (R/pkVariability.R), so a drug gets a correlated draw only once its own source
+# has been read for the off-diagonal.
 #
 # WHY IT SAMPLES RATHER THAN SOLVING
 # ==================================
@@ -264,9 +271,23 @@ targetAttainment <- function(dose, events, weight, height, age, sex, maximum,
     on.exit(suppressWarnings(rm(".Random.seed", envir = globalenv())), add = TRUE)
   }
   set.seed(seed)
-  eta <- matrix(stats::rnorm(n * length(omega), 0, 1), nrow = n,
-                dimnames = list(NULL, names(omega)))
+  # Correlated between-patient draw.  Omega is the log-scale covariance matrix;
+  # corr is its correlation matrix with an EXACT unit diagonal, so a drug with
+  # no published off-diagonal (every registry drug but gentamicin) has corr = I,
+  # chol(I) = I, and `z %*% chol(corr)` is z, leaving `sweep(z, 2, omega, "*")`
+  # -- the independent draw this replaced, bit for bit, same rnorm and same
+  # seed -- so no such drug's attainment moves.  Where a source prints a
+  # covariance (gentamicin, cl1-v1), the rows of `z %*% chol(corr)` have that
+  # correlation, and scaling each column by its SD gives etas with covariance
+  # Omega.
+  Omega <- pkVariabilityOmegaMatrix(drug, verified)[names(omega), names(omega), drop = FALSE]
+  corr <- Omega / outer(omega, omega)
+  diag(corr) <- 1
+  z <- matrix(stats::rnorm(n * length(omega), 0, 1), nrow = n,
+              dimnames = list(NULL, names(omega)))
+  eta <- z %*% chol(corr)
   eta <- sweep(eta, 2, omega, "*")
+  colnames(eta) <- names(omega)
   conc <- matrix(NA_real_, nrow = length(times), ncol = n)
   for (i in seq_len(n))
     conc[, i] <- simulate(stats::setNames(exp(eta[i, ]), names(omega)))
@@ -281,6 +302,7 @@ targetAttainment <- function(dose, events, weight, height, age, sex, maximum,
   attr(out, "target") <- target
   attr(out, "samples") <- n
   attr(out, "omega") <- omega
+  attr(out, "omegaMatrix") <- Omega
   attr(out, "site") <- site
   out
 }
