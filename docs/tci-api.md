@@ -106,7 +106,14 @@ fields, warning codes, drugs. It never changes a meaning, a unit token, a
 default, a bound or a status. Clients ignore response fields and warning codes
 they do not know; the server **rejects request fields it does not know**
 (`UNKNOWN_FIELD`), so a typo can never silently fall back to a default.
-Breaking changes go to `/tci/v2`. Every body, including errors and `/health`,
+Breaking changes go to `/tci/v2`. **One dated exception** (Steven L.
+Shafer, 2026-12-27, after the second security audit of the public service):
+three bounds were narrowed inside version 1, on values no pump sends: the
+ceiling on `pump.maxRate` by rate unit, a floor on `pump.rateResolution`, and
+numbers at or past 2^53 (§4.1, §4.3), with an escaped NUL refused as
+`INVALID_JSON`. A reviewer's proposal to keep them for a `/tci/v2` was
+weighed and not taken: the service has no controller in use, and FauxTCI's
+requests are inside every new bound. It is no precedent for another. Every body, including errors and `/health`,
 carries `apiVersion` (`"1.0"`; the minor part is bumped on additions), except
 `GET /tci/v1/drugs/{drug}/model`, which returns exactly the `model` block of a
 rate response, and `GET /tci/v1/openapi.json`, which is the OpenAPI document.
@@ -170,9 +177,9 @@ plasma holds the target and the pump runs 40.4 mL/hr.
 | `patient.sex` | yes | `"male"` or `"female"` (`SEX_VALUES`), nothing else. |
 | `infusate.concentration`, `infusate.units` | if any `mL` quantity appears anywhere | The syringe now on the pump: concentration `≥ TCI_API_MIN_INFUSATE` (0.001, in the infusate's own units: 0.001 mg/mL or 0.001 mcg/mL; less is 422 `INVALID_VALUE`, in the request and in a history infusate event alike), units `mg/mL` or `mcg/mL`. Must equal the last `infusate` history event if there is one (`INFUSATE_MISMATCH`); with infusate events in the history it prices only the `mL` quantities at or after the first of them (§4.2). |
 | `pump.rateUnits` | yes | Units of `maxRate`, `minRate`, `rateResolution`, `currentRate` **and of the response's `rate.value` and `fallback.rate`**. A rate token from §4.4. `mL/hr` needs `infusate`. |
-| `pump.maxRate` | yes | The pump's ceiling, `> 0`, ≤ 1e5. |
+| `pump.maxRate` | yes | The pump's ceiling, `> 0`, at most the ceiling for its `rateUnits`: 1e4 `mL/hr`; 1e4 `mg/min`, 6e5 `mg/hr`, 1e7 `mcg/min`, 6e8 `mcg/hr` (one rate, 10 g/min); per kilogram a hundredth of those. `GET /tci/v1/drugs` gives them under `limits`, as `maxRateByUnits`; `limits.maxRate`, once the one ceiling, is now the largest of them. One ceiling of 1e5 served every unit until 2026-12-27. |
 | `pump.minRate` | no | `[0, maxRate)`. A computed rate below it is sent as 0 (STANPUMP, Harvard 22). |
-| `pump.rateResolution` | no | `(0, maxRate/10]`. The rate is rounded **down** to a multiple of it (§5.4). |
+| `pump.rateResolution` | no | `[maxRate/1e9, maxRate/10]` (the floor since 2026-12-27). The rate is rounded **down** to a multiple of it (§5.4). |
 | `pump.currentRate` | no | The rate the pump reports running at `now`. Cross-check only: the history is authoritative (§4.2). Differs from the history's running rate by more than `max(rateResolution, 1e-6·rate)` → warning `RATE_MISMATCH`. |
 | `pump.state` | no, default `running` | `running`, `paused`, `alarm`, `occlusion`, `syringeEmpty`, `purging`, `standby`. Not `running`: the latency projection (§5.2) runs at rate 0, `RATE_MISMATCH` is not raised, and the response carries warning `PUMP_NOT_RUNNING`. The plan is still computed; the pump decides whether to run it. |
 | `pump.volumeInfused` | no | `{ value ≥ 0, units: mL / mg / mcg }`: the pump's totaliser since the first history event. Compared with the integral of the history (§5.1); beyond `max(2%, 0.5 mL-equivalent)` → warning `DELIVERY_MISMATCH`, both numbers in `delivered`. |
@@ -246,7 +253,14 @@ Rules:
 
 * Every numeric field is a JSON number: a string (`"70"`), boolean or object
   where a number is expected is 400 `INVALID_TYPE`. Values must be finite
-  after parsing (`1e400` parses to `Inf` → 422 `INVALID_VALUE`).
+  after parsing (`1e400` parses to `Inf` → 422 `INVALID_VALUE`), and below
+  2^53 in size: at or past it a JSON number is no longer read exactly
+  (`9007199254740993` arrives as `...992`), so it is 422 `INVALID_VALUE`
+  (since 2026-12-27).
+* A body that holds an escaped NUL (`\u0000`) anywhere is 400 `INVALID_JSON`
+  (since 2026-12-27, confirmed by Steven L. Shafer that day: "Keep the
+  INVALID_JSON error code"). The JSON reader ends a string there, so
+  `"mg/min\u0000mcg/min"` had been read as `mg/min` and answered with a rate.
 * `null` is treated as absent (`MISSING_FIELD` for a required field).
 * Duplicate keys anywhere in the body are 400 `DUPLICATE_KEY` (jsonlite keeps
   both; the server walks the parsed list). Unknown keys anywhere are 400
@@ -685,7 +699,7 @@ Applying a response:
 
 | File | Contents |
 |---|---|
-| `R/constants.R` | The block `# TCI API (tci-api.R)`: `TCI_API_VERSION <- "1.0"`, `TCI_API_MIN_INTERVAL <- 1`, `TCI_API_MAX_INTERVAL <- 60`, `TCI_API_MAX_HISTORY <- 20000L`, `TCI_API_LOOKAHEAD_MAX <- 30000` (s, STANPUMP's horizon), `TCI_API_LOOKAHEAD_EXACT_STEPS <- 300L` and `TCI_API_LOOKAHEAD_MAX_STEP <- 60` (s; §5.6), `TCI_API_CLOCK_SKEW <- 2` (s, history tolerance), `TCI_API_SERVER_SKEW <- 30` (s), `TCI_API_MAX_RATE <- 1e5`, `TCI_API_TARGET_CEILING <- 5` (× Upper), `TCI_API_ON_TARGET <- 0.01`, `TCI_API_DELIVERY_TOLERANCE <- 0.02`, `TCI_API_DELIVERY_TOLERANCE_ML <- 0.5`, `TCI_API_MIN_INFUSATE <- 1e-3` (the least syringe concentration, in its own units), `TCI_API_PK_CACHE_SIZE <- 256L` (distinct covariate sets whose PK `tciApiPK()` keeps), the unit token vectors (`TCI_API_RATE_UNITS`, `TCI_API_AMOUNT_UNITS`, `TCI_API_BOLUS_UNITS`, `TCI_API_INFUSATE_UNITS`), `TCI_API_PUMP_STATES`, `TCI_API_TIME_PATTERN` (the RFC 3339 form with every field within its range, also in the OpenAPI document). |
+| `R/constants.R` | The block `# TCI API (tci-api.R)`: `TCI_API_VERSION <- "1.0"`, `TCI_API_MIN_INTERVAL <- 1`, `TCI_API_MAX_INTERVAL <- 60`, `TCI_API_MAX_HISTORY <- 20000L`, `TCI_API_LOOKAHEAD_MAX <- 30000` (s, STANPUMP's horizon), `TCI_API_LOOKAHEAD_EXACT_STEPS <- 300L` and `TCI_API_LOOKAHEAD_MAX_STEP <- 60` (s; §5.6), `TCI_API_CLOCK_SKEW <- 2` (s, history tolerance), `TCI_API_SERVER_SKEW <- 30` (s), `TCI_API_MAX_RATE_BY_UNITS` (the ceiling on `pump.maxRate` by rate unit, §4.1) with `TCI_API_MAX_RATE` its largest, `TCI_API_MIN_RESOLUTION_SHARE <- 1e-9`, `TCI_API_MAX_EXACT <- 2^53` (a number at or past it is 422 `INVALID_VALUE`), `TCI_API_TARGET_CEILING <- 5` (× Upper), `TCI_API_ON_TARGET <- 0.01`, `TCI_API_DELIVERY_TOLERANCE <- 0.02`, `TCI_API_DELIVERY_TOLERANCE_ML <- 0.5`, `TCI_API_MIN_INFUSATE <- 1e-3` (the least syringe concentration, in its own units), `TCI_API_PK_CACHE_SIZE <- 256L` (distinct covariate sets whose PK `tciApiPK()` keeps), the unit token vectors (`TCI_API_RATE_UNITS`, `TCI_API_AMOUNT_UNITS`, `TCI_API_BOLUS_UNITS`, `TCI_API_INFUSATE_UNITS`), `TCI_API_PUMP_STATES`, `TCI_API_TIME_PATTERN` (the RFC 3339 form with every field within its range, also in the OpenAPI document). |
 | `R/tci.R` | The controller the app runs, shared with the API. Its one change for the API: the effect-site search grid depends on `dt`. `tciKinetics()` keeps `tPeak`, and `tciRate()` builds `tau <- seq(dt, dt + K$tPeak + 10/60, by = 1/60)`, deduplicated, with `dt` first. The change is documented in the file header, and `tests/testthat/test-tci.R` passes unchanged. |
 | `R/tci-api.R` | Pure R, no Shiny, no plumber. Exported: `tciNextRate(request, drug = request$drug, receivedAt = Sys.time())`, which takes the parsed body (a list as `jsonlite::fromJSON(txt, simplifyVector = FALSE)` gives) and returns the response as a list ready for `jsonlite::toJSON(auto_unbox = TRUE, digits = NA, null = "null")`; `tciApiDrugs()` (the `/drugs` body); `tciApiModel(drug, weight, height, age, sex, adjustToFFM = TRUE)` (the `model` block); `tciApiHealth()`. Internal: `tciApiValidate()` (walks the body for duplicate and unknown keys, types, bounds and units; signals `tci_api_error`), `tciApiValidateHistory()` (every check a vectorised comparison over one row per field, no loop over the events: §7.1), `tciApiHistory()` (sort, override, integrate → segments and boluses in base units), `tciStatesFromHistory()`, `tciApiPlan()`, the prediction helpers `tciApiPeak()`, `tciApiDecrement()` and `tciApiTargetReached()`, `tciApiCheckFinite()` (every number a pump acts on is finite, else 500 `INTERNAL`), `tciApiPK()` (the PK per covariate set, in an environment of at most `TCI_API_PK_CACHE_SIZE` entries, oldest evicted), the unit helper `tciApiToBase()`, and the time helpers `tciApiParseTime()` (a strict RFC 3339 regular expression, `TCI_API_TIME_PATTERN`, then `lubridate::fast_strptime()`) and `tciApiFormatTime()` (`%Y-%m-%dT%H:%M:%OS3Z`). Errors are a classed condition `tci_api_error` with fields `status`, `code`, `message`, `pointer`, raised with `tciApiStop(status, code, message, pointer)`. Warnings accumulate in a collector and are returned in the body. `tciNextRate()` is deterministic given its arguments. |
 | `R/tci-api-server.R` | `tciApiRouter(docs = FALSE)`: the pure builder, programmatic plumber routes (`plumber::pr()`, `pr_get()`, `pr_post()`), **first** `pr_set_serializer(plumber::serializer_unboxed_json(digits = NA, null = "null"))`, the `/rate` route with `parsers = list(json = list(simplifyVector = FALSE))`, `pr_set_error()` mapping a `tci_api_error` to its status and body, a JSON parse error from plumber's body parser (message matching `lexical error\|parse error\|premature EOF\|invalid`) to 400 `INVALID_JSON`, a failure inside the controller (marked by stage in the handler, class `tci_api_internal`, whatever its message) and anything else to 500 `INTERNAL`; `pr_set_404()` → 404 `NOT_FOUND`; the OpenAPI document from `inst/api/openapi.json` via `pr_set_api_spec()`, also served at `/tci/v1/openapi.json`; mounted so paths are `/tci/v1/...`. `run_tci_api(host = "127.0.0.1", port = 8000, docs = FALSE)` = `plumber::pr_run(tciApiRouter(docs), host, port)`. Both start with `if (!requireNamespace("plumber", quietly = TRUE)) stop(...)`, use `plumber::` prefixes only, and share nothing with `run_app()` (no `config.yml`, no `.sprglobals`, no ggplot theme). |
@@ -701,7 +715,7 @@ Applying a response:
 ### 8.2 Tests (core, `test-tci-api.R`)
 
 1. **Equivalence with the app.** Latency 0, `interval = TCI_INTERVAL * 60`,
-   `maxRate` huge (1e5 in `mg/min`), no `minRate`/`rateResolution`, rate
+   `maxRate` huge (1e4 in `mg/min`, the ceiling), no `minRate`/`rateResolution`, rate
    units `mg/min`, maximum 60 min (and 120): a closed loop that replays each
    commanded rate into the history as a rate change reproduces
    `tciSchedule()`'s `rates$Rate` with `expect_equal(tolerance = 1e-10)`

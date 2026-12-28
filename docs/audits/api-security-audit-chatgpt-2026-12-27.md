@@ -89,3 +89,20 @@ catches do. A test holds it.
 
 Tests: `test-api-engines.R` (the block headed with this audit's date),
 `test-digests.R`, `test-tci-api-http.R`.
+
+## Afterwards, the same day
+
+Steven L. Shafer's decisions on what was left for him:
+
+- **The escaped NUL under `/tci/v1`:** kept ("Keep the INVALID_JSON error
+  code"), and now written in `docs/tci-api.md` 4.3.
+- **F5 and F6, and the bounds in general** ("OK, but pretty extreme. Should
+  we narrow them so they don't look ridiculous?", then "I accept your
+  recommendations"): a number at or past 2^53 is 422 `INVALID_VALUE`;
+  `pump.rateResolution` is at least a billionth of `pump.maxRate`; and
+  `pump.maxRate` has a ceiling for each rate unit in place of one 1e5 for
+  all. Tests in `test-tci-api.R`. The 1e308 mg/kg bolus in the history and
+  the second of `60` were not part of this and are as they were.
+- **A rate or concurrency limit at the host:** not now; at the six-month
+  review, or sooner on real use or abuse.
+- **The runtime account:** switched (`docs/api-hosting.md`, 4a).
