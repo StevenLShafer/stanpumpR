@@ -46,6 +46,18 @@
 GROUPS <- c("applied", "unquantified", "unchanged", "unknown",
             "source_pregnant", "not_applicable")
 
+# How many bytes above ASCII a frame's character columns hold.  Counted as
+# BYTES on purpose: in a C locale strsplit() splits an "unknown"-tagged string
+# per byte and utf8ToInt() answers NA for a lone continuation byte, so a check
+# written on characters compares NA with NA and passes on a file whose
+# characters have been destroyed -- measured 2026-12-27, which is why this is
+# bytes.  Used to verify the write below; see the comment there.
+pregnancyHighByteCount <- function(d) {
+  text <- paste(unlist(d[vapply(d, is.character, TRUE)], use.names = FALSE),
+                collapse = "")
+  sum(as.integer(charToRaw(text)) > 127L)
+}
+
 row <- function(drug, category, group, finding, applied, cl_factor, v_factor,
                 f_factor, gfr_factor, trimester, comparator, design, n,
                 confidence, evidence_read, source, source_url, to_obtain, notes)
@@ -4864,5 +4876,38 @@ stopifnot(
   all(nzchar(registry$applied) == (registry$group == "applied"))
 )
 
-utils::write.csv(registry, "inst/extdata/pregnancyRegistry.csv", row.names = FALSE,
-                 fileEncoding = "UTF-8")
+# No fileEncoding: this file's string literals already hold UTF-8 BYTES, and
+# write.csv must emit them unchanged.  `fileEncoding = "UTF-8"` asks R to
+# convert them FROM the session's native encoding, which is right only where
+# that is already UTF-8.  In a C locale (LC_CTYPE=C, as a cloud container has)
+# R parses this UTF-8 source and tags every literal "unknown", i.e. native
+# bytes, so the conversion runs from ASCII, fails on the first high byte, and
+# TRUNCATES the string without writing its closing quote -- the rest of the row
+# then reads as extra fields, and read.csv answers "more columns than column
+# names".  It was silent: exit code 0, 57 of 457 rows destroyed (every row
+# holding one of x d7, u2212, e7, b1, f3), and the only sign was a heap of
+# iconv warnings nobody reads.  Measured 2026-12-27: with no fileEncoding the
+# output is byte-identical to the committed file in BOTH a C and a UTF-8
+# locale, so this is strictly better than what it replaces.  Do not put it
+# back, and do not "fix" it by tagging the columns UTF-8 either: that makes
+# the file readable but writes <U+00D7> escapes in place of the characters.
+utils::write.csv(registry, "inst/extdata/pregnancyRegistry.csv", row.names = FALSE)
+
+# The write is verified, because the failure above was silent.  A generator
+# that leaves a file the package cannot read must fail loudly, not exit 0.
+written <- utils::read.csv("inst/extdata/pregnancyRegistry.csv",
+                           stringsAsFactors = FALSE, colClasses = "character")
+stopifnot(
+  nrow(written) == nrow(registry),
+  identical(names(written), names(registry)),
+  identical(written$drug, registry$drug),
+  # The non-ASCII text survived, which is what the truncation destroyed: the
+  # file on disk holds exactly the bytes above ASCII that the frame holds (185
+  # of them today, in 57 of the 457 rows).  Counted on the FILE's own bytes,
+  # so it catches both failures measured on 2026-12-27: the truncation, which
+  # leaves 0 and will not parse, and the <U+00D7> escapes that a UTF-8 tag
+  # produces in a C locale, which parse cleanly and hold 0.
+  sum(as.integer(readBin("inst/extdata/pregnancyRegistry.csv", "raw",
+                         file.size("inst/extdata/pregnancyRegistry.csv"))) > 127L) ==
+    pregnancyHighByteCount(registry)
+)
