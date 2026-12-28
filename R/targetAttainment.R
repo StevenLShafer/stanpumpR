@@ -78,30 +78,77 @@
 #
 # WHAT IT COSTS
 # =============
-# One sample is a PK rebuild and a simulation: 0.012 to 0.022 s here since
-# 2026-12-27 (cefazolin, cefepime, tobramycin and amikacin, from an 8-hour run
+# One sample is a PK rebuild and a simulation: 0.007 to 0.018 s here since
+# 2026-12-28 (cefazolin, cefepime, tobramycin and amikacin, from an 8-hour run
 # with two doses to a 30-day run with ninety; the number of output times
-# hardly moves it), so TARGET_ATTAINMENT_SAMPLES (400) is 5 to 9 s from a
-# script or the HTTP endpoint (cefazolin's reference regimen 5.7 s, the same
-# called directly and through the router).  That is still why no reactive
-# output calls this on every redraw.  A caller that wants it on the plot must
-# cache it on a key, as processdoseTable() caches a simulation; the app does
-# (targetAttainmentRuns() in app_server.R), and the page's Working cover
-# carries the wait.
+# hardly moves it), so TARGET_ATTAINMENT_SAMPLES (400) is 3 to 7 s from a
+# script or the HTTP endpoint (cefazolin's reference regimen 4.3 s, from a
+# script as from the endpoint, called directly or through the router).  That
+# is still why no reactive output calls this on every redraw.  A caller that
+# wants it on the plot must cache it on a key, as processdoseTable() caches a
+# simulation; the app does (targetAttainmentRuns() in app_server.R), and the
+# page's Working cover carries the wait.
 #
-# THE APP'S OWN PATH COSTS MORE, and each drug drawn pays its own: through
-# drugPK() and processdoseTable() under the reactive stack, 400 samples were
-# 7.8 s for cefazolin, 5.6 s for cefepime and 7.1 s for gentamicin here
-# (2026-12-27), and a redraw that recomputes all three took about 30 s on the
-# pull request's shinyapps.io preview (Devin's browser QA of PR 1469).  A
-# profile of cefazolin's on that path: the simulation 60% and the model build
-# 31%, and 36% of the whole is one line, the tidyr::gather() that makes a
-# drug's series long (finishDrugSeries() in R/simCpCe.R), whose column
-# selection walks the call stack, which under Shiny is deep (it is 20% of a
-# sample from a script).  Not changed here, that line being on every
-# simulation's path; it is where the next saving is.
+# THE APP'S OWN PATH NOW COSTS NO MORE THAN A SCRIPT'S, and each drug drawn
+# still pays its own: through drugPK() and processdoseTable() under the
+# reactive stack, 400 samples are 3.2 s for cefazolin, 2.6 s for cefepime and
+# 3.4 s for gentamicin with all three drawn, 9.2 s together (2026-12-28,
+# under shiny::testServer; two doses of each cephalosporin and one of
+# gentamicin over 8 hours; cefazolin drawn alone 3.2 s).
 #
-# Until that day it was 0.067 s a sample and 27 s for the 400, as measured on
+# IT COST ABOUT TWICE THAT UNTIL THEN, FOR ONE LINE.  finishDrugSeries()
+# (R/simCpCe.R) made each simulated drug's series long with
+# tidyr::gather(results, "Site", "Y", -Time), whose column selection
+# (tidyselect) walks the call stack, so the same call cost more the deeper its
+# caller stood: about 2 ms from a script, a fifth of a sample, and about 7 ms
+# where the plot's reactive asks for the panel, 303 frames down under
+# shiny::testServer, which was 44% of a profile of cefazolin's run
+# (sys.calls() and sys.frames() a quarter of that profile by themselves; 30%
+# at the 159 frames of the redose notice, which asks first in some sessions).
+# It was measured as 36% on 2026-12-27 and recorded here as where the next
+# saving was.  stackSeries() stands there now: base R, the identical data
+# frame (test-stack-series.R holds it to gather() on the frames simulations
+# really pass, and what a simulation returns to a run with gather() put
+# back), about 0.015 ms, and no look at the stack.  Measured in one container
+# before and after, on the same code but for that line: the three drugs above
+# 5.9, 5.3 and 6.1 s, 17.3 s together, and cefazolin alone 6.0 s (in
+# another container the day before, 7.8, 5.6 and 7.1 s); cefazolin's reference
+# regimen 5.3 s from a script, and from the endpoint 5.5 s called
+# directly and 5.7 s through the router, whose own frames gather() paid
+# for.  Every simulation passed that line, so whatever repeats simulations
+# fell with it: for the amiodarone teaching scenario POST /tdm/v1/fit went
+# from 0.40 s to 0.34 s and POST /tdm/v1/schedule from 0.99 s to 0.82 s.
+#
+# Measured again on master once both changes had merged (408a185, in a later
+# container the same day, with gather() put back in stackSeries()'s place for
+# the comparison): cefazolin's reference regimen 4.7 s to 3.5 s from a script
+# and 6.0 s to 2.9 s on the app's path, the three drugs together 8.2 s.  That
+# container ran the same code a tenth to a fifth faster than the one every
+# other figure here was measured in, so READ A TIMING HERE AGAINST THE ONE
+# MEASURED BESIDE IT, NEVER AGAINST ANOTHER DAY'S.
+#
+# ON SHINYAPPS.IO a redraw that recomputes all three has been timed twice, by
+# Devin's browser QA of a pull request's preview, and never with both
+# changes: about 30 s on PR 1469's (the table built once, gather() still
+# there) and 57 to 58 s on PR 1474's (gather() gone, and the table still
+# rebuilt, that preview being built on master).  Here those two builds take
+# 17.3 s and 33.0 s (master with neither, 40.5 s), so that host was
+# about 1.7 times this container both times, and with both changes the
+# redraw should be about 16 s there.  That is an estimate, not a
+# measurement: A NUMBER FROM A PREVIEW IS A NUMBER FOR THE BRANCH THE PREVIEW
+# WAS BUILT FROM.
+#
+# A profile of cefazolin's run on the app's path now: the model build 46% and
+# the simulation 44%, and no one line of either stands out as that one did.
+# What is left to save is smaller and of one kind, a data frame built where
+# none is needed: antibioticMicTable() is 11% of the whole, a constant table
+# rebuilt on every getDrugPK() of an antibiotic whose model reads its band
+# (antibioticMbcBand(), 16% with it), as antibioticMbcTable() was until
+# 2026-12-27; and data.frame() is another 13%, in the engine's result
+# (advanceClosedForm0(), 7%) and in finishDrugSeries()'s equiSpace and max
+# (6%).  Not changed here.
+#
+# Until 2026-12-27 it was 0.067 s a sample and 27 s for the 400, as measured on
 # 2026-12-17 for cefazolin, and five sixths of it was not this calculation at
 # all: the model reads its band from antibioticMbcTable(), as twelve
 # antibiotics' models do, which rebuilt its constant table of some ninety rows

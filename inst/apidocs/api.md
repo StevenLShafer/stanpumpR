@@ -940,8 +940,8 @@ The response:
   `probability` at this number of samples, as a fraction (0.0109 is 1.1
   points of a per cent).
 
-**Time and error.** A sampled patient is one simulation, about 0.015 s for
-the request above and a little more for a longer regimen (0.022 s for
+**Time and error.** A sampled patient is one simulation, about 0.011 s for
+the request above and a little more for a longer regimen (0.018 s for
 ninety doses over thirty days; the number of output times hardly matters),
 so the request is answered in line: there is no job to poll and nothing is
 kept between requests. The number of samples sets both the time and the
@@ -950,10 +950,10 @@ qualifies. For the request above:
 
 | `samples` | Time, about | Standard error at 95% | `crossing.time` (`earliest` to `latest`), minutes |
 |---|---|---|---|
-| 100 | 1.5 s | 2.2 points | 215 (110 to 225) |
+| 100 | 1.2 s | 2.2 points | 215 (110 to 225) |
 | 200 | 3 s | 1.5 points | 190 (155 to 210) |
-| 400 (default) | 5 s | 1.1 points | 195 (170 to 205) |
-| 1,000 | 15 s | 0.7 points | 205 (195 to 205) |
+| 400 (default) | 4 s | 1.1 points | 195 (170 to 205) |
+| 1,000 | 11 s | 0.7 points | 205 (195 to 205) |
 
 Fewer than 100 samples are not taken: with every one of *n* sampled patients
 above the target, the lower bound of the share is *n* / (*n* + 3.84), which
