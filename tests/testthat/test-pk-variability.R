@@ -5,11 +5,23 @@ test_that("the registry is well formed", {
   expect_true(nrow(x) > 0)
   expect_named(x, c("drug", "parameter", "value", "scale", "printed_as",
                     "source", "pmid", "verification", "notes"))
-  # every parameter is either a PK set field the multipliers reach, or the
-  # residual, which is recorded and never used
-  expect_true(all(x$parameter %in% c(PK_MULTIPLIER_PARAMETERS, "residual_proportional")))
-  expect_true(all(x$scale %in% PK_VARIABILITY_SCALES))
-  expect_true(all(is.finite(x$value) & x$value > 0))
+  diag_rows <- x[x$scale != PK_VARIABILITY_COVARIANCE_SCALE, ]
+  cov_rows  <- x[x$scale == PK_VARIABILITY_COVARIANCE_SCALE, ]
+  # a diagonal row is either a PK set field the multipliers reach, or the
+  # residual (recorded, never used), on a known diagonal scale, and positive
+  expect_true(all(diag_rows$parameter %in%
+                    c(PK_MULTIPLIER_PARAMETERS, "residual_proportional")))
+  expect_true(all(diag_rows$scale %in% PK_VARIABILITY_SCALES))
+  expect_true(all(is.finite(diag_rows$value) & diag_rows$value > 0))
+  # a covariance row names a pair "a:b" of two distinct sampled parameters, and
+  # its value is finite and non-zero (a covariance may be of either sign)
+  if (nrow(cov_rows)) {
+    pr <- strsplit(cov_rows$parameter, ":", fixed = TRUE)
+    expect_true(all(lengths(pr) == 2))
+    expect_true(all(vapply(pr, function(p)
+      all(p %in% PK_MULTIPLIER_PARAMETERS) && p[1] != p[2], logical(1))))
+    expect_true(all(is.finite(cov_rows$value) & cov_rows$value != 0))
+  }
   expect_true(all(nzchar(x$source)))
   # a row claiming it was read names the paper it was read in
   read <- x[x$verification %in% PK_VARIABILITY_READ, ]
@@ -134,17 +146,77 @@ test_that("gentamicin carries Smit's Table 2 per cent CVs, the formula printed",
   # page image 2026-12-27.  Footnote c states the per cent is 100*sqrt(exp(
   # omega^2)-1), the exact log-normal CV, so cv_percent is right and the formula
   # is printed (unlike amikacin).  Q and V2 have no IIV.  The off-diagonal
-  # covariance CL-V1 (0.074) is recorded in the digest card and NOT here; the
-  # registry samples the marginals independently (a covariance column is a
-  # planned separate change).
+  # covariance CL-V1 (0.074) IS carried, as a separate omega_covariance row
+  # (cl1:v1); the diagonal rows are the three cv_percent ones below.
   x <- pkVariabilityTable()
   g <- x[x$drug == "gentamicin", ]
-  expect_equal(g$value[g$parameter == "cl1"], 36.3)
-  expect_equal(g$value[g$parameter == "v1"], 32.4)
-  expect_equal(g$value[g$parameter == "residual_proportional"], 30.6)
-  expect_true(all(g$scale == "cv_percent"))
-  expect_true(all(g$verification == "read_full_text"))
+  diag_g <- g[g$scale == "cv_percent", ]
+  expect_equal(diag_g$value[diag_g$parameter == "cl1"], 36.3)
+  expect_equal(diag_g$value[diag_g$parameter == "v1"], 32.4)
+  expect_equal(diag_g$value[diag_g$parameter == "residual_proportional"], 30.6)
+  expect_true(all(diag_g$verification == "read_full_text"))
   expect_true(all(g$pmid == 32785707))
+  # exactly one covariance row, cl1:v1 = 0.074, read in the source
+  cov_g <- g[g$scale == PK_VARIABILITY_COVARIANCE_SCALE, ]
+  expect_equal(nrow(cov_g), 1L)
+  expect_equal(cov_g$parameter, "cl1:v1")
+  expect_equal(cov_g$value, 0.074)
+  expect_equal(cov_g$verification, "read_full_text")
+})
+
+test_that("gentamicin's Omega carries the published CL-V1 covariance", {
+  # the first registry drug with an off-diagonal: the matrix diagonal is the
+  # per-parameter omegas squared, the off-diagonal is the printed covariance
+  # 0.074, and the implied correlation is Smit's reported ~0.67.
+  Omega <- pkVariabilityOmegaMatrix("gentamicin")
+  expect_true(is.matrix(Omega))
+  expect_setequal(rownames(Omega), c("cl1", "v1"))
+  expect_equal(Omega, t(Omega))                       # symmetric
+  sd <- pkVariabilityOmega("gentamicin")
+  expect_equal(diag(Omega), sd[rownames(Omega)]^2)    # diagonal = omega^2
+  expect_equal(Omega["cl1", "v1"], 0.074)             # off-diagonal, read
+  r <- Omega["cl1", "v1"] / sqrt(Omega["cl1", "cl1"] * Omega["v1", "v1"])
+  expect_equal(unname(r), 0.666, tolerance = 2e-3)    # Smit's reported ~0.67
+})
+
+test_that("a drug with no published off-diagonal has a diagonal Omega", {
+  # every registry drug but gentamicin: the matrix is strictly diagonal, so the
+  # correlated draw in targetAttainment() reduces to the independent one and no
+  # such drug's attainment moves.
+  for (d in c("cefazolin", "cefepime", "tobramycin", "amikacin")) {
+    Omega <- pkVariabilityOmegaMatrix(d)
+    off <- Omega; diag(off) <- 0
+    expect_true(all(off == 0))
+    expect_equal(diag(Omega), pkVariabilityOmega(d)[rownames(Omega)]^2)
+  }
+  expect_null(pkVariabilityOmegaMatrix("propofol"))   # no row at all
+})
+
+test_that("a malformed covariance row is refused rather than used", {
+  base <- data.frame(
+    drug = "d", parameter = c("cl1", "v1"), value = c(30, 40),
+    scale = "cv_percent", printed_as = "", source = "s", pmid = 1,
+    verification = "read_full_text", notes = "", stringsAsFactors = FALSE)
+  cov <- function(parameter, value = 0.05) rbind(base, data.frame(
+    drug = "d", parameter = parameter, value = value,
+    scale = PK_VARIABILITY_COVARIANCE_SCALE, printed_as = "", source = "s",
+    pmid = 1, verification = "read_full_text", notes = "",
+    stringsAsFactors = FALSE))
+  bad <- function(x) {
+    testthat::local_mocked_bindings(pkVariabilityTable = function() x)
+    pkVariabilityOmegaMatrix("d")
+  }
+  # a pair that is not two fields
+  expect_error(bad(cov("cl1:v1:v2")), "pair")
+  # a parameter that is not a sampled between-patient parameter
+  expect_error(bad(cov("cl1:cl3")), "not a sampled")
+  # a covariance of a parameter with itself
+  expect_error(bad(cov("cl1:cl1")), "itself")
+  # an off-diagonal too large for its diagonal: |correlation| >= 1, not PD
+  expect_error(bad(cov("cl1:v1", value = 1)), "positive definite")
+  # a well-formed covariance is accepted, of either sign
+  Omega <- bad(cov("cl1:v1", value = -0.05))
+  expect_equal(Omega["cl1", "v1"], -0.05)
 })
 
 test_that("gentamicin's omega recovers the printed log-SD on clearance and V1", {
