@@ -49,12 +49,17 @@ PEDIATRIC_SCALING_ADULT_COHORT_AGE <- 18
 # 2026-12-08 by reading each file that calls pkSizeFactors() and names a
 # maturation or a pediatric population; the second group after Devin's
 # review of PR 1239).  An adult model whose header says it has no maturation
-# term (acetaminophen, caffeine, diamorphine, ibuprofen, emicizumab) is not
+# term (acetaminophen, diamorphine, ibuprofen, emicizumab) is not
 # here, nor one fitted only in older children (mixedAmphetamineSalts, 6-12
-# years).
+# years).  caffeine WAS in that second list until 2026-12-27, when its
+# clearance gained a maturation in postmenstrual age (#1470): a drug that
+# gains one has to move to the list below, or the app goes on telling the
+# user its clearance carries 'no maturation of the liver or kidneys' while
+# the Gestational age at birth field visibly moves its curve (Devin's
+# live-preview QA of that pull request, which is how this was found).
 PEDIATRIC_SCALING_OWN_MATURATION <- c(
   # a maturation of clearance in postmenstrual or postnatal age
-  "abacavir", "ceftazidime", "desmetramadol", "dexmedetomidine",
+  "abacavir", "caffeine", "ceftazidime", "desmetramadol", "dexmedetomidine",
   "lamivudine", "ondansetron", "pantoprazole", "piperacillin", "tramadol",
   "milrinonePediatric", "dobutamineNeonatal",
   # an age-specific clearance from its source's own table (the label's)

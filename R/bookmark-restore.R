@@ -110,12 +110,36 @@ restoredDoseTable <- function(x, drugDefaults, limit = MAX_DOSE_ROWS - 1L)
 #' converted to the product at 9/8 in the same unit and said, and a 0 (a
 #' stop on either basis) is kept as it is (Devin's QA and review of PR #1041).
 #'
+#' caffeineNeonatal was dosed itself until 2026-12-27, when Steven L. Shafer
+#' retired it, `caffeine` having gained a clearance maturation that covers its
+#' population (R/drugs_caffeine.R).  Its four units are all offered by
+#' caffeine, which gained `mg citrate qd` and `mg/kg citrate qd` for this, and
+#' both drugs dose caffeine citrate against a curve of caffeine base at the
+#' same CAFFEINE_BASE_PER_CITRATE, so the row carries over unchanged and only
+#' the name differs.  The curve does move a little -- `caffeine` runs about
+#' 1.10 times the retired model over Lee's own patients -- which the note says,
+#' because a clinician reopening a saved case should know the curve is not the
+#' one they saved.
+#'
 #' @param drug,units,dose one row's Drug, Units and Dose, as text
 #' @returns NULL for a row that names no renamed drug, else list(drug, units,
 #'   dose, note), the note NULL where nothing needs saying
 #' @noRd
 renamedDoseRow <- function(drug, units, dose = "")
 {
+  if (identical(drug, "caffeineNeonatal")) {
+    return(list(
+      drug = "caffeine",
+      units = if (is.na(units)) "" else units,
+      dose = if (is.na(dose)) "" else dose,
+      note = paste0(
+        "caffeineNeonatal has been retired: caffeine now matures its clearance ",
+        "with postmenstrual age and covers preterm neonates, so the link's rows ",
+        "were read as caffeine, in the same units and doses. Enter the ",
+        "Gestational age at birth in the Patient Profile. The curve is close to ",
+        "the retired model's but not identical, about 1.10 times its clearance ",
+        "in the patients it was fitted to.")))
+  }
   if (!identical(drug, "piperacillin")) return(NULL)
   units <- if (is.na(units)) "" else units
   dose <- if (is.na(dose)) "" else dose

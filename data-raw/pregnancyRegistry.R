@@ -46,6 +46,18 @@
 GROUPS <- c("applied", "unquantified", "unchanged", "unknown",
             "source_pregnant", "not_applicable")
 
+# How many bytes above ASCII a frame's character columns hold.  Counted as
+# BYTES on purpose: in a C locale strsplit() splits an "unknown"-tagged string
+# per byte and utf8ToInt() answers NA for a lone continuation byte, so a check
+# written on characters compares NA with NA and passes on a file whose
+# characters have been destroyed -- measured 2026-12-27, which is why this is
+# bytes.  Used to verify the write below; see the comment there.
+pregnancyHighByteCount <- function(d) {
+  text <- paste(unlist(d[vapply(d, is.character, TRUE)], use.names = FALSE),
+                collapse = "")
+  sum(as.integer(charToRaw(text)) > 127L)
+}
+
 row <- function(drug, category, group, finding, applied, cl_factor, v_factor,
                 f_factor, gfr_factor, trimester, comparator, design, n,
                 confidence, evidence_read, source, source_url, to_obtain, notes)
@@ -3135,17 +3147,6 @@ registry <- rbind(
       source_url = "https://doi.org/10.1213/ANE.0000000000001143",
       to_obtain = "Gilliot 2022 (Pharmaceutics, PMC8952437: equations and tables not retrieved)",
       notes = "The measured parturient clearances (8.6-9.4 L/h) are higher than the model gives with the filtration factor (6.9 L/h at the reference woman), so the factor is if anything an underestimate; it is applied rather than a cross-study ratio because no paired comparison exists."),
-  row("caffeineNeonatal", "Other", "not_applicable",
-      finding = "A neonatal model (preterm neonates, Lee 2002), so the pregnancy flag does not apply. For the adult drug, Knutti 1982 (abstract) reports the caffeine half-life rising from about 3 h in nonpregnant women to 10.5 h in the last 4 weeks of pregnancy (CYP1A2 falls); the Cafcit label notes that caffeine crosses the placenta, so an infant of a caffeine-consuming mother may start with a measurable level.",
-      applied = "",
-      cl_factor = NA, v_factor = NA, f_factor = NA, gfr_factor = NA,
-      trimester = NA, comparator = NA,
-      design = "review", n = NA, confidence = "low",
-      evidence_read = "abstract",
-      source = "Knutti R, Rothweiler H, Schlatter C. The effect of pregnancy on the pharmacokinetics of caffeine. Arch Toxicol Suppl 1982;5:187-192 PMID 6954898; Cafcit label (NDA 020793, 2020)",
-      source_url = "",
-      to_obtain = "",
-      notes = "Neonatal model; not applicable."),
   row("caffeine", "Stimulants", "unquantified",
       finding = "Caffeine clearance falls in pregnancy (CYP1A2 falls). Knutti 1981 (read in full; saliva, HPLC, half-lives only, no clearance, volume or dose-normalized exposure): 3.4 h (SD 0.9) in 25 determinations in 20 nonpregnant subjects (9 men, 11 women; Table 2), 3.1 h in the women; 8.3 h (3-16 h) in 57 determinations in pregnancy (at most 50 women); by gestational week (Table 5) 4.7 h at 11-14 weeks, 10.0 at 27-30 and 10.5 h (SD 4.0, n 11) at 35-38 weeks, against 3.9 h 3-15 weeks after delivery; in 15 women studied in pregnancy and again postpartum (Table 4) the half-life was 2.6 times longer in pregnancy (geometric mean of the paired ratios, derived). The authors argue the volume did not rise (p. 125). Brazier 1983 (read in full; Table II, PDF p4): 150 mg caffeine by mouth, plasma, non-compartmental, 8 pregnant women (the abstract says 9; 30-40 weeks per Table II, though the Methods say under 30) against 4 different women 4 days postpartum: CL/F 43.16 against 122.64 mL/h/kg (0.35 times, derived), Vd 899 against 830 mL/kg (not significantly different), half-life 15.08 against 4.71 h; the dispersion printed as SE is the SD. Against the library's adult model (Lammers 2017, 83.4 mL/h/kg, derived) the pregnant clearance is 0.52 times. Knutti 1982 (abstract): 3 h in nonpregnant women against 10.5 h in the last 4 weeks of pregnancy, already rising in the first part of pregnancy, and an increase of the volume of distribution 'can be ruled out' as the cause. Yu 2016 (abstract; 59 pregnant women, one sample within an hour of a beverage): dose-normalized caffeine and theophylline higher in the third trimester than the first. Recorded, not applied: the two read papers give a factor of 0.35 against postpartum women and 0.52 against the library's model. Csajka 2005 found oral contraceptives lower caffeine CL/F by 54% (Table 3, read in full), the same mechanism.",
       applied = "",
@@ -4875,5 +4876,38 @@ stopifnot(
   all(nzchar(registry$applied) == (registry$group == "applied"))
 )
 
-utils::write.csv(registry, "inst/extdata/pregnancyRegistry.csv", row.names = FALSE,
-                 fileEncoding = "UTF-8")
+# No fileEncoding: this file's string literals already hold UTF-8 BYTES, and
+# write.csv must emit them unchanged.  `fileEncoding = "UTF-8"` asks R to
+# convert them FROM the session's native encoding, which is right only where
+# that is already UTF-8.  In a C locale (LC_CTYPE=C, as a cloud container has)
+# R parses this UTF-8 source and tags every literal "unknown", i.e. native
+# bytes, so the conversion runs from ASCII, fails on the first high byte, and
+# TRUNCATES the string without writing its closing quote -- the rest of the row
+# then reads as extra fields, and read.csv answers "more columns than column
+# names".  It was silent: exit code 0, 57 of 457 rows destroyed (every row
+# holding one of x d7, u2212, e7, b1, f3), and the only sign was a heap of
+# iconv warnings nobody reads.  Measured 2026-12-27: with no fileEncoding the
+# output is byte-identical to the committed file in BOTH a C and a UTF-8
+# locale, so this is strictly better than what it replaces.  Do not put it
+# back, and do not "fix" it by tagging the columns UTF-8 either: that makes
+# the file readable but writes <U+00D7> escapes in place of the characters.
+utils::write.csv(registry, "inst/extdata/pregnancyRegistry.csv", row.names = FALSE)
+
+# The write is verified, because the failure above was silent.  A generator
+# that leaves a file the package cannot read must fail loudly, not exit 0.
+written <- utils::read.csv("inst/extdata/pregnancyRegistry.csv",
+                           stringsAsFactors = FALSE, colClasses = "character")
+stopifnot(
+  nrow(written) == nrow(registry),
+  identical(names(written), names(registry)),
+  identical(written$drug, registry$drug),
+  # The non-ASCII text survived, which is what the truncation destroyed: the
+  # file on disk holds exactly the bytes above ASCII that the frame holds (185
+  # of them today, in 57 of the 457 rows).  Counted on the FILE's own bytes,
+  # so it catches both failures measured on 2026-12-27: the truncation, which
+  # leaves 0 and will not parse, and the <U+00D7> escapes that a UTF-8 tag
+  # produces in a C locale, which parse cleanly and hold 0.
+  sum(as.integer(readBin("inst/extdata/pregnancyRegistry.csv", "raw",
+                         file.size("inst/extdata/pregnancyRegistry.csv"))) > 127L) ==
+    pregnancyHighByteCount(registry)
+)

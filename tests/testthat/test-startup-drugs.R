@@ -34,7 +34,12 @@ test_that("every drug that can be dosed has a category the menu knows", {
                   "bictegravir", "trimethoprim", "sulfamethoxazole",
                   "ethinylEstradiol", "drospirenone",
                   "factorII", "factorVII", "factorIX", "factorX",
-                  "air", "oxygen", "ventilation")
+                  "air", "oxygen", "ventilation",
+                  # retired on 2026-12-27, caffeine having gained a clearance
+                  # maturation that covers preterm neonates: its row keeps its
+                  # colour and concentration units with no Category or Units,
+                  # as piperacillin's does (R/drugs_caffeine.R)
+                  "caffeineNeonatal")
   # and the candidate models of a drug whose model the program chooses
   # (R/modelSelection.R), offered only through their drug's name
   notOffered <- c(notOffered, modelCandidates())

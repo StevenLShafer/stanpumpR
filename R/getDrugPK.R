@@ -1432,9 +1432,30 @@ getDrugPK <- function(
       height = height,
       age = age,
       sex = sex,
-      upperTypical        = drugDefaults$Upper,
-      lowerTypical        = drugDefaults$Lower,
-      typical             = drugDefaults$Typical,
+      # The band is the library row's, unless the model sets `band` for this
+      # patient: a band belongs to an analyte, a matrix and a USE, and one
+      # drug can span populations whose use differs.  caffeine is the case it
+      # was added for (2026-12-27, Shafer's "Band below term PMA"): below term
+      # postmenstrual age it draws the 5-20 mg/L window of apnea of
+      # prematurity, which caffeineNeonatal drew until it was retired, and
+      # above it nothing, no range being established for caffeine otherwise.
+      #
+      # It is a field of its own, and deliberately NOT the `lowerTypical`,
+      # `upperTypical` and `typical` that most models already return: those
+      # have never been read here, so they are dead values, and four of them
+      # have gone stale against the library row they shadow -- measured
+      # 2026-12-27 over all 396 dosable drugs, hydromorphone returns
+      # 0.0012/0.003/0.0018 against a row of 1.2/3/1.8, a thousandfold in the
+      # units, oxycodone 9.6/24/14.4 against 10/20/14, and oliceridine and
+      # remimazolam return NA where their rows carry a band.  Reading them
+      # would have drawn hydromorphone's band a thousandfold low and wiped two
+      # others.  Do not make them live; set `band` instead.  (linezolid and
+      # teicoplaninKim's returned band does equal their row, by construction
+      # in antibioticMbcBand() and held by test-antibiotic-mbc.R, but that is
+      # a consistency device and not a reason to trust the other 392.)
+      upperTypical        = if (is.null(X$band)) drugDefaults$Upper   else X$band$upper,
+      lowerTypical        = if (is.null(X$band)) drugDefaults$Lower   else X$band$lower,
+      typical             = if (is.null(X$band)) drugDefaults$Typical else X$band$typical,
       MEAC                = drugDefaults$MEAC,
       Concentration.Units = drugDefaults$Concentration.Units,
       Bolus.Units         = drugDefaults$Bolus.Units,

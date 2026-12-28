@@ -61,6 +61,9 @@ therapeuticRangeSummary <- function(r)
     band_differs = sprintf("%s (%s; %s), not the band drawn: %s", limits, what, r$source, r$notes),
     library_band = sprintf("None established (%s); the band drawn is the library's own: %s",
                            r$source, r$notes),
+    library_band_in_population = sprintf(
+      "None established (%s); %s is the library's own band, drawn for part of this drug's population: %s",
+      r$source, limits, r$notes),
     none_established = sprintf("None established (%s)", r$source)
   )
 }

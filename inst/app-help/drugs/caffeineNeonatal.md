@@ -1,3 +1,18 @@
+### This model has been retired
+
+Caffeine in preterm neonates is no longer dosed on its own: enter
+[caffeine](help:drugs/caffeine) in the dose table, which since 27 December 2026 matures its clearance
+with postmenstrual age and so covers this population. The two models agree to within about 10% where
+they overlap, having differed 42-fold before that maturation was added, and caffeine draws the same
+5 to 20 mg/L band below term postmenstrual age.
+
+Enter the infant's **Gestational age at birth** in the Patient Profile, and dose caffeine in
+**mg/kg citrate** and **mg/kg citrate qd** exactly as this model was dosed. A saved link that names
+caffeineNeonatal opens as caffeine, in the same units and with the same doses, and the app says so.
+
+This page is kept because the model is still what holds caffeine's maturation to Lee's patients in
+the test suite, and because its sources are the record of where the preterm numbers came from.
+
 ### The model
 
 Caffeine's parameters in the preterm neonate come from Lee and colleagues (*Br J Clin Pharmacol* 2002;54:31-37): 18 preterm infants with apnoea in Singapore (24 to 33 weeks' gestation, 676 to 1700 g at birth), given intravenous caffeine citrate, 20 mg/kg (10 mg/kg of caffeine base) over 30 minutes and then 5 mg/kg (2.5 mg/kg base) a day, sampled for up to three weeks. One compartment, with weight the only covariate (gestational age, sex and ethnic group were not):

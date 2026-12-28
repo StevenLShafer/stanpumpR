@@ -716,6 +716,10 @@ aminophyllineUnits <- paste(c("mg", "mg/kg", "mg/hr", "mg/kg/hr"), AMINOPHYLLINE
 # so the unit names the salt and the drug's `doseProducts` block converts it.
 # Intravenous; the daily maintenance dose may be scheduled qd.
 CAFFEINE_SALT <- "citrate"
+# Mass of caffeine base per mass of caffeine citrate (the Cafcit label).  Read
+# by caffeine and by the retired caffeineNeonatal, in whose file it used to
+# live.
+CAFFEINE_BASE_PER_CITRATE <- 0.5
 caffeineCitrateUnits <- paste(c("mg", "mg/kg"), CAFFEINE_SALT)
 # Caffeine and sodium benzoate injection (R/drugs_caffeine.R), the US
 # injection of caffeine for adults: "250 mg/mL (125 mg/mL Caffeine)", ordered
@@ -859,7 +863,8 @@ scheduledUnits <- c(
   # not qam/qpm.
   as.vector(t(outer(c(scUnits, insulinUnits),
                     names(c(SCHEDULE_INTERVALS, WEEKLY_SCHEDULE_INTERVAL)), paste))),
-  # Caffeine citrate's daily maintenance dose (R/drugs_caffeineNeonatal.R)
+  # Caffeine citrate's daily maintenance dose (R/drugs_caffeine.R; it was
+  # caffeineNeonatal's until that model was retired on 2026-12-27)
   paste(caffeineCitrateUnits, "qd"),
   # Valganciclovir's once- and twice-daily regimens (R/drugs_ganciclovir.R)
   paste(valganciclovirUnits, c("qd", "bid")),
@@ -959,6 +964,13 @@ THERAPEUTIC_RANGE_STATUSES <- c(
   "library_band",         # no range is established for what the row plots;
                           # the band is the library's own (an effect-site
                           # target, an MBC band, what ordinary doses reach)
+  "library_band_in_population",
+                          # as library_band, but the band is drawn for only
+                          # part of the drug's population, so the library row
+                          # carries no band and the MODEL returns one for the
+                          # patients it applies to (getDrugPK()'s `band`).
+                          # caffeine, 2026-12-27: apnea of prematurity's 5-20
+                          # mg/L below term postmenstrual age, nothing above
   "none_established"      # no range has been established
 )
 # The category of the opt-in research models of drugs of abuse
