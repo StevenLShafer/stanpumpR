@@ -1459,11 +1459,23 @@ TARGET_ATTAINMENT_UNITS <- "% above threshold"
 # The band drawn on it: from the probability a regimen is held to up to 100%,
 # the "where you want to be" band, as the SpO2 panel's GAS_SPO2_BAND is
 TARGET_ATTAINMENT_BAND <- c(100 * TARGET_ATTAINMENT_PROBABILITY, 100)
-# The times the panel is computed at: fewer than TARGET_ATTAINMENT_TIMES,
+# The even steps the panel is computed at: fewer than TARGET_ATTAINMENT_TIMES,
 # because every one of them is a row of every sample's output grid and the
-# probability curve is smooth between the dose times, which are kept whatever
-# this is (withOutputTimes() adds them to the drug's own time line)
+# probability curve is smooth between the dose times.  AT a dose it is not,
+# so each dose's own time and the instant before it are read as well, whatever
+# this is (targetAttainmentTimes()).
 TARGET_ATTAINMENT_PANEL_TIMES <- 120L
+# How long before each dose that instant is, minutes: the engine's own
+# pre-dose point (PRE_DOSE_OFFSET), so before a bolus it is a point every
+# sample's time line already has.  A dose's own time is read AFTER the dose,
+# so the lowest share of a regimen of boluses, the one just before a redose,
+# is at no time an even grid holds unless one happens to fall there: with
+# cefazolin redosed at 192.25 minutes the share was 0.95 at 189.58, 0.9475 at
+# 192.24 and 1 at 192.25, and on the panel's 120 even steps the first
+# shortfall was reported at 403 minutes (2026-12-28; the HTTP endpoint's grid
+# had the same gap, Devin's review of PR 1469).  What a redose restores is not
+# what was held.
+TARGET_ATTAINMENT_BEFORE_DOSE <- PRE_DOSE_OFFSET
 # How far the redose prompt rounds the crossing time, minutes.  The crossing is
 # much noisier than the probability -- near it the probability curve is nearly
 # flat, and the same cefazolin regimen gave 183, 215, 191 and 193 minutes at

@@ -162,7 +162,9 @@ targetAttainmentTarget <- function(X)
 #' @param drug the drug to compute, which must be in `dose`
 #' @param target the concentration to stay at or above, in the drug's own
 #'   plotted units
-#' @param times the times to report, minutes; by default 200 even steps
+#' @param times the times to report, minutes; by default 200 even steps and,
+#'   so that the share just before a redose is among them, each dose's own
+#'   time and the instant before it (a dose's own time is read after the dose)
 #' @param n how many patients to sample
 #' @param site the series to read, "Plasma" (the default) or "Effect Site"
 #' @param seed the random seed, fixed so that a redraw does not move the answer
@@ -190,8 +192,12 @@ targetAttainment <- function(dose, events, weight, height, age, sex, maximum,
     stop("targetAttainment(): ", drug, " is not in the dose table.")
   omega <- pkVariabilityOmega(drug, verified)
   if (is.null(omega)) return(NULL)
+  # The default times hold each dose's own time and the instant before it,
+  # beside the even steps: a table on the even steps alone does not hold the
+  # share a redose ends (targetAttainmentTimes(), below)
   if (is.null(times))
-    times <- seq(0, maximum, length.out = TARGET_ATTAINMENT_TIMES)
+    times <- targetAttainmentTimes(
+      if (is.data.frame(dose)) dose[dose$Drug %in% drug, , drop = FALSE], maximum)
   times <- sort(unique(as.numeric(times)))
 
   if (is.null(simulate)) {
@@ -267,6 +273,11 @@ targetAttainment <- function(dose, events, weight, height, age, sex, maximum,
 #' first peak is skipped, because every regimen starts below its target before
 #' any drug has been given.
 #'
+#' It reads only the times the table holds.  A dose's own time is read after
+#' the dose, so the share just before a redose is in the table only if that
+#' instant was asked for: \code{targetAttainment()}'s default times include
+#' it, and a table computed at times of the caller's own may not.
+#'
 #' @param pta the result of \code{targetAttainment()}
 #' @param probability the share of patients to hold, 0.95 by default
 #' @returns the time in minutes, or NA where the regimen never falls below it
@@ -280,6 +291,93 @@ targetAttainmentShortfall <- function(pta, probability = TARGET_ATTAINMENT_PROBA
   after <- which(pta$probability < probability & seq_len(nrow(pta)) > reached[1])
   if (length(after) == 0) return(NA_real_)
   pta$Time[after[1]]
+}
+
+# ── The times a regimen is read at ───────────────────────────────────────
+#
+# A PROBABILITY CURVE IS NOT SMOOTH AT A DOSE, AND AN EVEN GRID DOES NOT SEE
+# WHAT A REDOSE ENDS.  The concentration jumps at a bolus, so the share above
+# the target jumps with it, and a dose's own time is read AFTER the dose (the
+# engine's time line has a point PRE_DOSE_OFFSET before a bolus and one at
+# it).  The lowest share of a regimen of boluses is therefore the one just
+# before each redose, which is at none of an even grid's times unless one
+# happens to fall there.  If the share first falls below the probability held
+# to between the grid's last time before a redose and the redose itself, a
+# table on the even grid alone shows no dip at all, and
+# targetAttainmentShortfall() reads the target as held through that redose.
+#
+# Measured 2026-12-28 (70 kg, 170 cm, 40 years, male, creatinine 0.9 mg/dL;
+# cefazolin 2000 mg at 0, target 2 mg/L, 400 samples, the default seed): the
+# share is first below 0.95 at 191.75 minutes.  With a second 2000 mg at
+# 192.25 minutes on a plot of 0 to 480 minutes, the panel's 120 even steps put
+# 189.58 and 193.61 about the redose, where the share is 0.95 and 1; at 192.24
+# it is 0.9475.  The shortfall was reported at 403 minutes, the fall after the
+# SECOND dose, and nothing said the first had been missed.  It is a narrow
+# case -- the redose has to come within one even step, 4 minutes on an 8-hour
+# plot, of the crossing -- but when it happens the panel says the target was
+# held when it was not.
+#
+# So every table is also read at each dose's own time and at the instant
+# before it, TARGET_ATTAINMENT_BEFORE_DOSE.  Each dose row's time, not only a
+# bolus's: an infusion's or an oral dose's share is continuous, but its lowest
+# point is still AT the next dose (a kink), which an even grid straddles, and
+# asking which rows are boluses here would be a second copy of what the
+# engines decide.  The two times cost a continuous regimen two rows a dose and
+# nothing else.  (The gap was first found in the crossing grid of the HTTP
+# endpoint for this calculation, by Devin's review of PR 1469, and closed
+# there the same way.)
+#
+# A caller that passes its own `times` to targetAttainment() is read at those
+# times and no others, as before (the tests that compare this function with an
+# independent solution choose theirs).  Such a caller who then asks
+# targetAttainmentShortfall() owes the table these two times a dose, which is
+# what targetAttainmentTimes() is for.
+
+#' The times a regimen's doses are given at
+#'
+#' The rows' own times and what the scheduled rows repeat to
+#' (\code{scheduledSequences()}, \code{sequenceRepeats()}: the repeats the
+#' simulation itself gives), within the window read.
+#'
+#' @param dose ONE drug's rows of a dose table, Time in minutes: the rules by
+#'   which one scheduled row ends another are within a drug
+#' @param maximum the end of the simulation, minutes
+#' @param minimum the start of the window read, minutes
+#' @returns sorted unique times, minutes
+#' @keywords internal
+targetAttainmentDoseTimes <- function(dose, maximum, minimum = 0)
+{
+  if (is.null(dose) || nrow(dose) == 0) return(numeric(0))
+  dose$Units <- as.character(dose$Units)
+  times <- suppressWarnings(as.numeric(dose$Time))
+  sequences <- scheduledSequences(dose)$sequences
+  for (i in seq_len(nrow(sequences)))
+    times <- c(times, sequenceRepeats(sequences$start[i], sequences$stop[i],
+                                      sequences$interval[i], maximum))
+  sort(unique(times[is.finite(times) & times >= minimum & times <= maximum]))
+}
+
+#' The times a regimen's target attainment is read at
+#'
+#' `n` even steps over the window, and each dose's own time and the instant
+#' before it (\code{TARGET_ATTAINMENT_BEFORE_DOSE}), so that the share a
+#' redose ends is in the table and not only the share it restores.  The case
+#' that was missed without them is in the comment above this function in
+#' \code{R/targetAttainment.R}.
+#'
+#' @param dose one drug's rows of a dose table, Time in minutes
+#' @param maximum the end of the simulation, minutes
+#' @param minimum the start of the window read, minutes
+#' @param n how many even steps
+#' @returns sorted unique times, minutes
+#' @keywords internal
+targetAttainmentTimes <- function(dose, maximum, minimum = 0,
+                                  n = TARGET_ATTAINMENT_TIMES)
+{
+  even <- seq(minimum, maximum, length.out = n)
+  given <- targetAttainmentDoseTimes(dose, maximum, minimum)
+  before <- given - TARGET_ATTAINMENT_BEFORE_DOSE
+  sort(unique(c(even, given, before[before >= minimum])))
 }
 
 # ── The panel and the redose prompt ──────────────────────────────────────

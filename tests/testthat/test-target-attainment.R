@@ -121,6 +121,81 @@ test_that("the shortfall is the first fall below the probability after it is rea
   expect_true(is.na(targetAttainmentShortfall(pta, 0.5)))
 })
 
+test_that("each dose's own time and the instant before it are among the times read", {
+  # A dose's own time is read after the dose, so the share a redose ends is at
+  # no time an even grid holds: the times read are the even steps, each dose's
+  # own time and the instant before it.
+  before <- TARGET_ATTAINMENT_BEFORE_DOSE
+  expect_equal(before, PRE_DOSE_OFFSET)   # the engine's own pre-dose point
+  times <- targetAttainmentTimes(cefazolinDose(c(0, 192.25)), 480, n = 120)
+  even <- seq(0, 480, length.out = 120)
+  expect_true(all(even %in% times))
+  expect_true(all(c(192.25 - before, 192.25) %in% times))
+  # nothing else: 120 even steps, the redose and the instant before it (the
+  # dose at 0 is an even step, and nothing is read before the start)
+  expect_length(times, 122)
+  expect_false(is.unsorted(times, strictly = TRUE))
+  expect_true(all(times >= 0 & times <= 480))
+
+  # the rows' own times and the repeats of a scheduled row, inside the run
+  doses <- data.frame(Drug = "cefazolin", Time = c(0, 100, 30), Dose = c(1, 1, 1),
+                      Units = c("mg tid", "mg", "mg"), stringsAsFactors = FALSE)
+  expect_equal(targetAttainmentDoseTimes(doses, 1000), c(0, 30, 100, 480, 960))
+  expect_equal(targetAttainmentDoseTimes(doses, 400), c(0, 30, 100))
+  # a repeat at the end of the run is given, as the simulation gives it
+  expect_equal(targetAttainmentDoseTimes(doses, 480), c(0, 30, 100, 480))
+  # a schedule stopped by a 0 in its own unit repeats no further
+  stopped <- rbind(doses, data.frame(Drug = "cefazolin", Time = 500, Dose = 0,
+                                     Units = "mg tid", stringsAsFactors = FALSE))
+  expect_equal(targetAttainmentDoseTimes(stopped, 1000), c(0, 30, 100, 480, 500))
+  repeats <- targetAttainmentTimes(doses, 1000, n = 5)
+  expect_true(all(c(480, 960, 480 - before, 960 - before) %in% repeats))
+
+  # a window that starts after 0 (the plot's Min time): only what is inside it
+  window <- targetAttainmentTimes(cefazolinDose(c(0, 100, 240)), 480, minimum = 100, n = 3)
+  expect_equal(window, c(100, 240 - before, 240, 290, 480))
+  expect_equal(targetAttainmentDoseTimes(cefazolinDose(c(0, 100, 240)), 480, 100), c(100, 240))
+  # no dose table, or an empty one, is the even steps alone
+  expect_equal(targetAttainmentTimes(NULL, 60, n = 4), c(0, 20, 40, 60))
+  expect_equal(targetAttainmentTimes(cefazolinDose(0)[0, ], 60, n = 4), c(0, 20, 40, 60))
+  # a time the table cannot give as a number is left out, not an error
+  odd <- cefazolinDose(c(0, 50))
+  odd$Time <- c("0", "soon")
+  expect_equal(targetAttainmentDoseTimes(odd, 60), 0)
+})
+
+test_that("the default times hold the share a redose ends, not only what it restores", {
+  # With no `times` given the table holds the instant before the redose (read
+  # before it) and the redose's own time (read after it), so
+  # targetAttainmentShortfall() can see a fall that the redose ends.
+  dose <- cefazolinDose(c(0, 192.25))
+  pta <- targetAttainment(dose, noEvents, 70, 170, 40, "male", 480, "cefazolin",
+                          target = 2, n = 3, creatinine = 0.9)
+  at <- function(t) pta[match(t, pta$Time), ]
+  pre <- at(192.25 - TARGET_ATTAINMENT_BEFORE_DOSE)
+  post <- at(192.25)
+  expect_false(anyNA(c(pre$Time, post$Time)))
+  expect_equal(nrow(pta), TARGET_ATTAINMENT_TIMES + 2L)
+  # the redose is 2000 mg into every sampled patient's central volume: the
+  # lowest of them after it is above the highest of them before it
+  expect_gt(post$p05, pre$p95)
+  # and the instant before it is what one dose alone gives at that instant
+  alone <- targetAttainment(cefazolinDose(0), noEvents, 70, 170, 40, "male", 480,
+                            "cefazolin", target = 2, n = 3, creatinine = 0.9,
+                            times = pre$Time)
+  expect_equal(pre$p50, alone$p50, tolerance = 1e-10)
+  expect_equal(pre$probability, alone$probability)
+  # only this drug's doses are read for it, whatever else the table holds
+  both <- rbind(dose, data.frame(Drug = "propofol", Time = 77, Dose = 100, Units = "mg",
+                                 stringsAsFactors = FALSE))
+  expect_equal(targetAttainment(both, noEvents, 70, 170, 40, "male", 480, "cefazolin",
+                                target = 2, n = 3, creatinine = 0.9)$Time, pta$Time)
+  # times of the caller's own are read as given, and no others
+  expect_equal(targetAttainment(dose, noEvents, 70, 170, 40, "male", 480, "cefazolin",
+                                target = 2, n = 3, times = c(0, 100, 200))$Time,
+               c(0, 100, 200))
+})
+
 test_that("Komatsu's own finding is reproduced: 4 hours fails at high clearance", {
   # The source paper's Monte Carlo (its Fig 4 and Discussion) concluded, for
   # 1 g doses, that "in the case of the 4 h dosing regimen, the MIC of 1.0 was

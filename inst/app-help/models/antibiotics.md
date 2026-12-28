@@ -91,6 +91,18 @@ variability its source published, and simulating each. Unlike every other derive
 which is read off the curve already drawn, this one is a calculation of its own, so it
 takes a few seconds and is off by default.
 
+**What the panel reads.** The share is computed at 120 evenly spaced times across the
+plot, and at each dose's own time and the instant before it. Those two are there because
+the share is not smooth at a dose. A bolus raises every sampled patient's concentration
+at once, and a dose's own time shows the share *after* the dose, so the lowest share of a
+regimen of boluses is the one just before each redose, which the evenly spaced times hold
+only by chance. The panel therefore falls to the share at the instant before a redose and
+then rises straight up at the redose, as the drug's own curve does at a bolus. The redose
+prompt is read from the same table: the first time the share is below 95% after it was
+first reached, rounded down to five minutes, because the time of the crossing is far less
+certain than the share itself. So a shortfall that begins only minutes before a redose is
+still drawn and still prompted, at the time it begins and not at the next one.
+
 **What it leaves out, and why.**
 
 - **The measurement error is deliberately not in it.** A residual error is the error of
