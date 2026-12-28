@@ -65,34 +65,64 @@ test_that("above term there is no band at all", {
   }
 })
 
-test_that("below term the fat-free-mass path is used whatever the switch says", {
-  v <- function(ffm) caffeine(1.1, 38, 14 / 365.25, "male", adjustToFFM = ffm,
-                              gestationalAge = 28)$PK$default$v1
-  # the switch off gave this neonate the adult study's 50.5 L, 53 times the
-  # retired caffeineNeonatal's 0.952 L
-  expect_equal(v(TRUE), v(FALSE))
-  expect_lt(v(FALSE), 2)
+test_that("the fat-free-mass switch does nothing, at any age", {
+  set <- function(w, h, a, ffm, ga = NULL)
+    caffeine(w, h, a, "male", adjustToFFM = ffm, gestationalAge = ga)$PK$default
+  for (who in list(list(1.1, 38, 14 / 365.25, 28), list(3, 48, 0, 40),
+                   list(14, 95, 3, NULL), list(70, 170, 35, NULL),
+                   list(110, 185, 25, NULL))) {
+    on <- set(who[[1]], who[[2]], who[[3]], TRUE, who[[4]])
+    off <- set(who[[1]], who[[2]], who[[3]], FALSE, who[[4]])
+    expect_equal(c(off$cl1, off$v1), c(on$cl1, on$v1))
+  }
+  # the preterm neonate the switch used to break: 50.5 L, 53 times the retired
+  # caffeineNeonatal's 0.952 L, where the right figure is under one litre
+  v <- set(1.1, 38, 14 / 365.25, FALSE, 28)$v1
+  expect_lt(v, 2)
   retired <- caffeineNeonatal(1.1, 38, 14 / 365.25, "male",
                               adjustToFFM = FALSE)$PK$default$v1
-  expect_equal(v(FALSE) / retired, 0.9, tolerance = 0.05)
-  # and the clearance with it: the maturation was estimated against caffeine()
-  # run with the switch ON (data-raw/caffeineMaturation.R), so the factor
-  # belongs only on that path
-  cl <- function(ffm) caffeine(1.1, 38, 14 / 365.25, "male", adjustToFFM = ffm,
-                               gestationalAge = 28)$PK$default$cl1
-  expect_equal(cl(TRUE), cl(FALSE))
+  expect_equal(v / retired, 0.9, tolerance = 0.05)
 })
 
-test_that("an adult keeps the published values with the switch off, at any weight", {
-  # this is what the Blanchard and Sawers check rests on: that study printed no
-  # height, so the comparison runs at its own 79.5 kg with the switch off.
-  # Scaling legacy mode by weight was tried and rejected because it took the
-  # model from 0.85 to 0.75 of their measured area.
-  for (p in list(c(70, 170, 35), c(50, 160, 60), c(110, 185, 25), c(79.5, 180, 21.8))) {
-    set <- caffeine(p[1], p[2], p[3], "male", adjustToFFM = FALSE)$PK$default
-    m <- caffeineMaturation(p[3], NULL)
-    expect_equal(c(set$cl1 * 60 / m, set$v1), c(6.67, 50.5))
+test_that("nothing jumps at term, whatever the switch", {
+  # the version shipped for an hour between PR #1470 and this one forced the
+  # fat-free-mass path below term only, so with the switch off a 3 kg newborn
+  # took 2.05 L at 39.5 weeks and 50.5 L at 40.0 -- a 24.6-fold jump from half
+  # a week of gestational age, and the boundary was the cutoff for DISPLAYING
+  # the band (Devin's review of PR #1477).  A size rule and a display rule must
+  # not share a cutoff.
+  v <- function(ga, ffm) caffeine(3, 48, 0, "male", adjustToFFM = ffm,
+                                  gestationalAge = ga)$PK$default$v1
+  for (ffm in c(TRUE, FALSE)) {
+    expect_equal(v(39.5, ffm), v(40, ffm))
+    expect_equal(v(40, ffm), v(40.5, ffm))
+    expect_lt(v(40, ffm), 3)
   }
+  # the band's cutoff is still at term: the DISPLAY rule is unchanged, only
+  # the size rule stopped borrowing its boundary
+  band <- function(ga) {
+    p <- getDrugPK("caffeine", weight = 3, height = 48, age = 0, sex = "male",
+                   gestationalAge = ga, drugDefaults = getDrugDefaults("caffeine"))
+    p$typical
+  }
+  expect_equal(band(39.5), 12.5)
+  expect_equal(band(40), 0)
+})
+
+test_that("the published values are Lammers' own cohort man's", {
+  # they came from that man (80 kg, 186 cm, 23 years), and the Blanchard and
+  # Sawers check survives the drug always scaling by fat-free mass because
+  # those ten men ARE that cohort, 79.5 kg against 80: they take 6.51 L/h
+  # against the published 6.67, where anchoring the size at the reference man
+  # -- by weight or by fat-free mass -- gave 7.5 and took both measured areas
+  # from about 0.86 to 0.75.
+  for (ffm in c(TRUE, FALSE)) {
+    set <- caffeine(80, 186, 23, "male", adjustToFFM = ffm)$PK$default
+    expect_equal(c(set$cl1 * 60 / caffeineMaturation(23, NULL), set$v1), c(6.67, 50.5))
+  }
+  blanchard <- caffeine(79.5, 180, 21.8, "male", adjustToFFM = FALSE)$PK$default
+  expect_equal(round(blanchard$cl1 * 60, 2), 6.51)
+  expect_gt(blanchard$cl1 * 60 / 6.67, 0.97)
 })
 
 test_that("a level saved under the retired drug is restored with its doses", {
