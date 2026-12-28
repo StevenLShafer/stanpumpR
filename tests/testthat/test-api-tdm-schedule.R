@@ -310,6 +310,164 @@ test_that("the schedule API refuses what it cannot schedule, before the engine i
   expect_equal(asked, 2)
 })
 
+# ---- Devin's review of PR 1469: six findings, each reproduced first ---------
+
+test_that("the drug's range gives a target only for the reading the range is", {
+  # amiodarone's range is a concentration, 1.5 within 1 to 2.5 mcg/mL
+  target <- function(...) scheduleCaptured(scheduleRequest(schedule = list(target = list(...))))$target
+  # no reading named, or the range's own: the range's numbers
+  for (own in list(target(), target(metric = "concentration"))) {
+    expect_equal(own$metric, "curve")
+    expect_equal(c(own$value, own$lower, own$upper), c(1.5, 1, 2.5))
+  }
+  # a value alone keeps the range's band, which is for that reading
+  expect_equal(unlist(target(value = 2)[c("value", "lower", "upper")]),
+               c(value = 2, lower = 1, upper = 2.5))
+  # another reading takes none of them: the concentration band is no band
+  # for an area, nor the concentration a target for one
+  area <- target(metric = "auc24", value = 40)
+  expect_equal(area$metric, "auc24")
+  expect_equal(area$value, 40)
+  expect_true(is.na(area$lower)); expect_true(is.na(area$upper))
+  e <- scheduleRefused(scheduleRequest(schedule = list(target = list(metric = "auc24"))),
+                       "`schedule.target.value` is required")
+  expect_match(conditionMessage(e), 'read as "concentration"', fixed = TRUE)
+  expect_match(conditionMessage(e), 'no target read as "auc24"', fixed = TRUE)
+  # nor for another reading of a concentration: a band for the whole curve is
+  # not a band for the troughs
+  trough <- target(metric = "trough", value = 1.2)
+  expect_true(is.na(trough$lower)); expect_true(is.na(trough$upper))
+  scheduleRefused(scheduleRequest(schedule = list(target = list(metric = "trough"))),
+                  "`schedule.target.value` is required")
+  # what the request gives is what is used, whatever the reading
+  given <- target(metric = "average", value = 2, lower = 1.5, upper = 3)
+  expect_equal(c(given$value, given$lower, given$upper), c(2, 1.5, 3))
+  # A range read a time after each dose is a range for that time alone
+  testthat::local_mocked_bindings(tdmScheduleTargetDefault = function(...)
+    list(metric = "after", after = 720, value = 10, lower = 5, upper = 15, source = NULL))
+  same <- target(metric = "after")
+  expect_equal(c(same$value, same$lower, same$upper, same$after), c(10, 5, 15, 720))
+  same <- target(metric = "after", after = 0.5)          # days: the range's own 12 hours
+  expect_equal(c(same$value, same$lower, same$upper, same$after), c(10, 5, 15, 720))
+  other <- target(metric = "after", after = 2 / 24, value = 30)
+  expect_equal(other$after, 120)
+  expect_equal(other$value, 30)
+  expect_true(is.na(other$lower)); expect_true(is.na(other$upper))
+  e <- scheduleRefused(scheduleRequest(schedule = list(target = list(metric = "after", after = 2 / 24))),
+                       "`schedule.target.value` is required")
+  expect_match(conditionMessage(e), "720 minutes after a dose", fixed = TRUE)
+})
+
+test_that("a target with no band is scheduled, and says it has none", {
+  out <- scheduled(schedule = list(target = list(metric = "average", value = 1.5)))
+  expect_equal(out$schedule$target$metric, "average")
+  expect_true(is.na(out$schedule$target$lower)); expect_true(is.na(out$schedule$target$upper))
+  expect_gt(nrow(out$rows), 0)
+  expect_match(apiEngineJson(out), '"lower":null,"upper":null', fixed = TRUE)
+})
+
+test_that("a dose after `duration` is refused, not ignored", {
+  # the scenario's last rows are at day 56: with 28 days they were said to be
+  # ignored while the default start moved to day 56
+  asked <- 0
+  testthat::local_mocked_bindings(tdmEngineFit = function(...) { asked <<- asked + 1; stop("fitted") })
+  e <- scheduleRefused(scheduleRequest(duration = 28, levels = NULL), "a dose after `duration`")
+  expect_match(conditionMessage(e), "raise `duration`", fixed = TRUE)
+  scheduleRefused(scheduleRequest(duration = 55.9), "a dose after `duration`")
+  expect_equal(asked, 0)
+})
+
+# vancomycin twice a day, with one level: a repeated unit
+scheduleVancomycin <- function(...)
+  list(patient = list(weight = 70, height = 170, age = 40, sex = "male", creatinine = 1),
+       duration = 2, timeUnit = "days",
+       doses = list(list(Drug = "vancomycin", Time = 0, Dose = 1000, Units = "mg bid")),
+       levels = list(list(Time = 1.4, Concentration = 12)),
+       schedule = c(list(units = "mg bid", step = 250,
+                         target = list(metric = "auc24", value = 500, lower = 400, upper = 600)),
+                    list(...)))
+
+test_that("the deadlines are counted in the time between levels as the engine uses it", {
+  hour <- MINS_PER_HOUR
+  # a level every 18 hours of a drug given every 12 is a level a day
+  out <- suppressMessages(apiTdmSchedule(scheduleParsed(scheduleVancomycin(levelEvery = 0.75))))
+  expect_equal(out$schedule$levelEvery, 24 * hour)
+  expect_equal(out$schedule$reachBy - out$schedule$start, 3 * 24 * hour)
+  expect_match(paste(out$notes, collapse = " "), "the nearest whole number of mg bid doses")
+  got <- scheduleCaptured(scheduleVancomycin(levelEvery = 0.75))
+  expect_equal(got$change, 18 * hour)               # as chosen: the engine says what it took it to
+  expect_equal(got$reachBy - got$start, 3 * 24 * hour)
+  expect_equal((got$maintenance - got$start) %% (24 * hour), 0)
+  day <- scheduleCaptured(scheduleVancomycin(levelEvery = 1))
+  expect_equal(got[c("start", "reachBy", "holdTo", "maintenance")],
+               day[c("start", "reachBy", "holdTo", "maintenance")])
+  # the dialogs' defaults are as they were: their user sees the reach-by time
+  fit <- suppressMessages(tdmEngineFit(
+    "vancomycin", list(age = 40, weight = 70, height = 170, sex = "male", creatinine = 1),
+    data.frame(Drug = "vancomycin", Time = 0, Dose = 1000, Units = "mg bid"), ET = NULL,
+    observations = data.frame(Drug = "vancomycin", Time = 1.4 * MINS_PER_DAY, Concentration = 12),
+    maximum = 2 * MINS_PER_DAY))
+  seed <- function(...) tdmEngineScheduleDefaults(
+    fit, "vancomycin", data.frame(Drug = "vancomycin", Time = 0, Dose = 1000, Units = "mg bid"),
+    data.frame(Drug = "vancomycin", Time = 1.4 * MINS_PER_DAY, Concentration = 12),
+    2 * MINS_PER_DAY, given = list(units = "mg bid", levels = 18 * hour), ...)
+  dialog <- seed()
+  expect_equal(dialog$reachBy - dialog$start, 3 * 18 * hour)
+  used <- seed(levelsAsUsed = TRUE)
+  expect_equal(used$reachBy - used$start, 3 * 24 * hour)
+  expect_equal(used$levels, 18 * hour)
+})
+
+test_that("a course that ends in another unit keeps the unit chosen, and takes no step from the other", {
+  course <- function(...) list(
+    patient = list(weight = 70, height = 170, age = 40, sex = "male"),
+    duration = 2, timeUnit = "days",
+    doses = list(list(Drug = "methotrexate", Time = 0, Dose = 1000, Units = "mg/hr"),
+                 list(Drug = "methotrexate", Time = 1, Dose = 0, Units = "mg/hr")),
+    levels = list(list(Time = 0.25, Concentration = 30)),
+    schedule = c(list(target = list(value = 30, lower = 20, upper = 40)), list(...)))
+  # in the course's own unit: its step, from the 1,000 mg/hr given
+  own <- scheduleCaptured(course())
+  expect_equal(own$units, "mg/hr")
+  expect_equal(own$step, 250)
+  expect_true(own$course)
+  expect_equal(own$holdTo, MINS_PER_DAY)
+  # asked for per m2: still a course that ends with the stop, in the unit
+  # chosen, and no step, no dose having been given in it
+  other <- scheduleCaptured(course(units = "mg/m2/hr"))
+  expect_equal(other$units, "mg/m2/hr")
+  expect_true(is.na(other$step))
+  expect_true(other$course)
+  expect_equal(other$holdTo, MINS_PER_DAY)
+  expect_equal(other[c("start", "reachBy", "maintenance")], own[c("start", "reachBy", "maintenance")])
+  # a step given is the step
+  expect_equal(scheduleCaptured(course(units = "mg/m2/hr", step = 10))$step, 10)
+})
+
+test_that("a time between levels too short to count is refused before the segments are built", {
+  built <- 0
+  real <- tdmScheduleSegments
+  testthat::local_mocked_bindings(tdmScheduleSegments = function(...) { built <<- built + 1; real(...) })
+  far <- list(maintenance = 200, reachBy = 100, holdTo = 300)
+  # a level every millionth of a day, to a maintenance 172 days on: hundreds
+  # of millions of times, which were a vector of that length before the count
+  # was looked at (16 s and 8.9 GB)
+  e <- scheduleRefused(scheduleRequest(schedule = c(list(levelEvery = 1e-6), far)),
+                       "The schedule was refused: The schedule would have [0-9,]+ segments or more", 422L)
+  expect_match(conditionMessage(e), "[0-9]{3},[0-9]{3},[0-9]{3} segments", perl = TRUE)
+  expect_match(conditionMessage(e), "draw levels less often", fixed = TRUE)
+  # the engine itself, for a time too short to divide by
+  expect_error(scheduleDirect(levels = 1e-320), "more segments than can be counted",
+               class = "tdmScheduleRefused")
+  expect_equal(built, 0)
+  # one past the limit is still counted exactly, by what was built
+  start <- scheduleBaseline()$schedule$start / MINS_PER_DAY
+  scheduleRefused(scheduleRequest(schedule = list(levelEvery = 1, maintenance = start + 17,
+                                                  reachBy = start + 20, holdTo = start + 40)),
+                  "would have 18 segments, more than the 16", 422L)
+  expect_equal(built, 1)
+})
+
 test_that("a target read once a dose is scheduled on a step (fewer readings than dose changes)", {
   # Vancomycin twice a day to an area over 24 hours of 500, rounded to 250 mg:
   # the dialog's defaults give a level, and so a change of dose, at every

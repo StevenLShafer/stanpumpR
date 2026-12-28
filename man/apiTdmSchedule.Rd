@@ -9,10 +9,14 @@ apiTdmSchedule(request)
 \arguments{
 \item{request}{the request as a list (a parsed JSON object): \code{patient},
 \code{doses} (of one drug), \code{levels}, \code{duration}, \code{timeUnit} and \code{variability}
-as \code{\link[=apiTdmFit]{apiTdmFit()}} takes them, and optionally \code{schedule}, an object of
-\code{start}, \code{units}, \code{levelEvery}, \code{maintenance}, \code{reachBy}, \code{holdTo} (times
-in \code{timeUnit}), \code{target} (\code{metric}, \code{value}, \code{lower}, \code{upper}, \code{after},
-\code{from}), \code{course}, \code{step}, \code{maxDose}, \code{changeMiss} and \code{nextLevel}.}
+as \code{\link[=apiTdmFit]{apiTdmFit()}} takes them, except that a dose after \code{duration} is
+refused, and optionally \code{schedule}, an object of \code{start}, \code{units},
+\code{levelEvery}, \code{maintenance}, \code{reachBy}, \code{holdTo} (times in \code{timeUnit}),
+\code{target} (\code{metric}, \code{value}, \code{lower}, \code{upper}, \code{after}, \code{from}),
+\code{course}, \code{step}, \code{maxDose}, \code{changeMiss} and \code{nextLevel}.  The drug's
+therapeutic range gives the target's \code{value}, \code{lower} and \code{upper} only
+for the reading the range itself is; another \code{metric} needs its own
+\code{value} and has no band unless one is given.}
 }
 \value{
 a list: \code{meta}, \code{patient}, \code{drug}, \code{estimate} (the fit's),

@@ -700,6 +700,13 @@ TDM_ATTAINMENT_PROBABILITY <- c(0.5, 0.99)
 # TARGET_ATTAINMENT_ROUNDING minutes (more for a run too long for this many
 # points), so that it does not move with the times a request asks to read
 TDM_ATTAINMENT_MAX_GRID <- 2000L
+# The instant before each dose is on that grid too, this many minutes before
+# it.  A dose's own time is read after the dose, so the lowest share of a
+# regimen of boluses, the one just before a redose, is at no time a regular
+# grid holds: with a redose at 200 minutes the share was 0.95 at 195, 0.94 at
+# 199 and 1 at 200, and the crossing was reported as held (Devin's review of
+# PR 1469).  What a redose restores is not what was held.
+TDM_ATTAINMENT_BEFORE_DOSE <- 0.01
 TDM_ATTAINMENT_MAX_TIMES <- 2000L
 # the level of the Monte-Carlo interval
 TDM_ATTAINMENT_LEVEL <- 0.95
@@ -741,6 +748,18 @@ apiAttainmentInterval <- function(p, n, level = TDM_ATTAINMENT_LEVEL)
   centre <- (p + z^2 / (2 * n)) / (1 + z^2 / n)
   half <- z * sqrt(p * (1 - p) / n + z^2 / (4 * n^2)) / (1 + z^2 / n)
   list(lower = pmax(0, centre - half), upper = pmin(1, centre + half))
+}
+
+# The times a regimen's doses are given at, minutes, within the run: the rows'
+# own and what the scheduled rows repeat to
+apiAttainmentDoseTimes <- function(DT, maximum)
+{
+  times <- suppressWarnings(as.numeric(DT$Time))
+  sequences <- scheduledSequences(DT)$sequences
+  for (i in seq_len(nrow(sequences)))
+    times <- c(times, sequenceRepeats(sequences$start[i], sequences$stop[i],
+                                      sequences$interval[i], maximum))
+  sort(unique(times[is.finite(times) & times > 0 & times <= maximum]))
 }
 
 # The crossing a redose belongs at, and how well the samples place it.
@@ -892,7 +911,9 @@ apiTdmAttainment <- function(request)
                           pointsName = "times at most", native = FALSE)
   step <- TARGET_ATTAINMENT_ROUNDING *
     max(1, ceiling(maximum / (TARGET_ATTAINMENT_ROUNDING * (TDM_ATTAINMENT_MAX_GRID - 1))))
-  grid <- unique(c(seq(0, maximum, by = step), maximum))
+  given <- apiAttainmentDoseTimes(DT, maximum)
+  before <- given[given > TDM_ATTAINMENT_BEFORE_DOSE] - TDM_ATTAINMENT_BEFORE_DOSE
+  grid <- sort(unique(c(seq(0, maximum, by = step), maximum, given, before)))
 
   doses <- nrow(DT) + scheduledDoseCount(DT, maximum)
   if (samples * doses > TDM_ATTAINMENT_MAX_WORK)
@@ -1040,10 +1061,14 @@ apiRefuseUnknownFields <- function(x, known, where)
 #'
 #' @param request the request as a list (a parsed JSON object): `patient`,
 #'   `doses` (of one drug), `levels`, `duration`, `timeUnit` and `variability`
-#'   as [apiTdmFit()] takes them, and optionally `schedule`, an object of
-#'   `start`, `units`, `levelEvery`, `maintenance`, `reachBy`, `holdTo` (times
-#'   in `timeUnit`), `target` (`metric`, `value`, `lower`, `upper`, `after`,
-#'   `from`), `course`, `step`, `maxDose`, `changeMiss` and `nextLevel`.
+#'   as [apiTdmFit()] takes them, except that a dose after `duration` is
+#'   refused, and optionally `schedule`, an object of `start`, `units`,
+#'   `levelEvery`, `maintenance`, `reachBy`, `holdTo` (times in `timeUnit`),
+#'   `target` (`metric`, `value`, `lower`, `upper`, `after`, `from`),
+#'   `course`, `step`, `maxDose`, `changeMiss` and `nextLevel`.  The drug's
+#'   therapeutic range gives the target's `value`, `lower` and `upper` only
+#'   for the reading the range itself is; another `metric` needs its own
+#'   `value` and has no band unless one is given.
 #' @returns a list: `meta`, `patient`, `drug`, `estimate` (the fit's),
 #'   `schedule` (every entry as used), `rows` (the dose rows the schedule
 #'   writes), `doses` (the request's doses with the schedule in them),
@@ -1064,6 +1089,16 @@ apiTdmSchedule <- function(request)
   patient <- apiPatient(rawPatient)
   DT <- apiTdmDoses(request, unit, maximum, "a schedule")
   drug <- unique(DT$Drug)
+  # A dose after `duration` is no part of the fit, which /tdm/v1/fit says and
+  # ignores.  Here it would also be a row of the plan the schedule keeps or
+  # replaces, and of what its defaults are worked out from: one at day 56 of
+  # a request of 28 days moved the default start to day 56 under a warning
+  # that it was ignored (Devin's review of PR 1469).  So it is refused, a
+  # schedule not being something to change unseen.
+  if (any(DT$Time > maximum))
+    apiError("`doses` has a dose after `duration`. A schedule keeps the doses before its start ",
+             "and replaces the ones from it, so every dose it is given has to be inside the ",
+             "simulation: raise `duration` to include that dose, or leave it out.")
   levels <- apiTdmLevels(request, drug, unit)
   variability <- apiObject(apiField(request, "variability"), "variability")
   cv <- apiTdmVariability(variability)
@@ -1101,9 +1136,7 @@ apiTdmSchedule <- function(request)
     apiUnknownFields(request, TDM_API_SCHEDULE_REQUEST_FIELDS, "the request"),
     apiUnknownFields(rawPatient, API_PATIENT_FIELDS, "`patient`"),
     apiUnknownFields(variability, TDM_API_VARIABILITY_FIELDS, "`variability`"),
-    apiUnknownFields(apiTableFields(apiField(request, "levels")), TDM_API_LEVEL_FIELDS, "`levels`"),
-    if (any(DT$Time > maximum))
-      paste0("Doses after the end of the simulation are ignored (", drug, ").")))
+    apiUnknownFields(apiTableFields(apiField(request, "levels")), TDM_API_LEVEL_FIELDS, "`levels`")))
   collect <- function(w) {
     warnings <<- c(warnings, conditionMessage(w))
     invokeRestart("muffleWarning")
@@ -1133,7 +1166,8 @@ apiTdmSchedule <- function(request)
   # The dialog's defaults, from what the request gave
   seed <- tdmEngineScheduleDefaults(
     fit, drug, DT, levels, maximum,
-    given = Filter(Negate(is.null), list(units = units, start = start, levels = every)))
+    given = Filter(Negate(is.null), list(units = units, start = start, levels = every)),
+    levelsAsUsed = TRUE)
   or <- function(value, default) if (is.null(value)) default else value
   units <- or(units, seed$units)
   start <- or(start, seed$start)
@@ -1144,10 +1178,29 @@ apiTdmSchedule <- function(request)
     apiError("`schedule.target.metric` \"auc\" is the area under the curve of a course: set ",
              "`schedule.course` to true, so that the drug stops at `schedule.holdTo`. For a ",
              "maintenance regimen's area over 24 hours the metric is \"auc24\".")
-  value <- or(number(target, "value", "schedule.target.value"), seed$target$value)
+  # A target is a number and what it is read as, together.  The drug's range
+  # gives the number and the band only for the reading the range is itself
+  # (a trough, a level 12 hours after a dose): asked for another reading with
+  # no numbers, tacrolimus's trough of 7.5 ng/mL, 4 to 11, became an area
+  # over 24 hours of 7.5 ng/mL x h, and the schedule written for it stopped
+  # the drug; with a value of 180 the band's top of 11 refused it (Devin's
+  # review of PR 1469).
+  after <- minutes(target, "after", "schedule.target.after")
+  ranged <- identical(metricCode, seed$target$metric) &&
+    (metricCode != "after" || is.null(after) ||
+       isTRUE(abs(after - seed$target$after) < 1e-6))
+  fromRange <- function(x) if (ranged) x else NA_real_
+  value <- or(number(target, "value", "schedule.target.value"), fromRange(seed$target$value))
   if (length(value) != 1 || !is.finite(value) || value <= 0)
-    apiError("`schedule.target.value` is required and must be above 0: ", drug,
-             " has no therapeutic range drawn to take a target from.")
+    apiError("`schedule.target.value` is required and must be above 0: ",
+             if (ranged || !isTRUE(is.finite(seed$target$value)))
+               paste0(drug, " has no therapeutic range drawn to take a target from.")
+             else paste0(drug, "'s therapeutic range is read as \"",
+                         names(TDM_API_METRICS)[match(seed$target$metric, TDM_API_METRICS)],
+                         "\"", if (identical(seed$target$metric, "after"))
+                           paste0(" (", seed$target$after, " minutes after a dose)"),
+                         ", so it gives no target read as \"", metric, "\"",
+                         if (identical(metricCode, "after")) " at that time", "."))
   plan <- list(
     start = start, units = units, levelEvery = every,
     maintenance = or(minutes(given, "maintenance", "schedule.maintenance"), seed$maintenance),
@@ -1160,9 +1213,10 @@ apiTdmSchedule <- function(request)
     target = list(
       metric = names(TDM_API_METRICS)[match(metricCode, TDM_API_METRICS)],
       value = value,
-      lower = or(number(target, "lower", "schedule.target.lower"), seed$target$lower),
-      upper = or(number(target, "upper", "schedule.target.upper"), seed$target$upper),
-      after = or(minutes(target, "after", "schedule.target.after"), seed$target$after),
+      lower = or(number(target, "lower", "schedule.target.lower"), fromRange(seed$target$lower)),
+      upper = or(number(target, "upper", "schedule.target.upper"), fromRange(seed$target$upper)),
+      after = or(after, if (identical(metricCode, seed$target$metric)) seed$target$after
+                        else NA_real_),
       from = or(minutes(target, "from", "schedule.target.from"), seed$aucFrom)))
   if (isTRUE(plan$maxDose <= 0)) apiError("`schedule.maxDose` must be above 0.")
   wantNext <- flag("nextLevel", FALSE)

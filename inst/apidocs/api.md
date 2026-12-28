@@ -911,7 +911,12 @@ The response:
   first reaching it, which is where a redose belongs, **rounded down to 5
   minutes**. It is looked for every `crossing.step` minutes (5; more for a
   run longer than 6.9 days, which `step` then says) whatever times
-  `output` asks for.
+  `output` asks for, so the share fell below `probability` at some time in
+  the `step` minutes before the time it is first found below. **The instant
+  before each dose is looked at as well** (0.01 minute before it): a dose's
+  own time is read after the dose, so the lowest share of a regimen of
+  boluses, the one just before a redose, is at no time a regular grid
+  holds, and a shortfall that the redose ends is a shortfall, not `"held"`.
 - `crossing.earliest` and `crossing.latest` are the ends of the stretch of
   time about the crossing in which the Monte-Carlo interval of the share
   includes `probability`: there the samples cannot say on which side of it
@@ -1001,8 +1006,12 @@ after a model is corrected. `meta.build` says which code answered.
 The request:
 
 - `patient`, `doses`, `levels`, `duration`, `timeUnit` and `variability`
-  are the fit's, with the same limits. There is no `output`: the response
-  carries the schedule's own series.
+  are the fit's, with the same limits, and one difference: **a dose after
+  `duration` is refused** (400), where the fit ignores it with a warning. A
+  schedule keeps the doses before its start and replaces the ones from it,
+  so every dose it is given has to be inside the simulation; raise
+  `duration` to include the dose, or leave it out. There is no `output`:
+  the response carries the schedule's own series.
 - **The drug** must be one whose concentration is in proportion to its dose
   and that has a rate unit or a repeated-dose unit to be scheduled in.
   Refused (400, with the reason): a drug with saturable elimination or
@@ -1027,9 +1036,9 @@ The request:
 | `units` | The dose unit the schedule is written in: one of the drug's rate units or repeated-dose units (`mg/day PO`, `mg/hr`, `mg PO bid`) | The unit of the drug's latest dose it can be scheduled in |
 | `levelEvery` | The time between levels. The dose changes only where a level is drawn. A repeated dose takes the nearest whole number of its doses | 12 hours for an intravenous unit, a week for an oral one, and never less than a repeated dose's interval |
 | `maintenance` | When the last dose of the schedule, the maintenance, starts | About midway between the reach-by and hold-to times, and no more than 15 levels after the start |
-| `reachBy` | When the target should be reached | Three levels after the start |
+| `reachBy` | When the target should be reached | Three levels after the start, counted in the time between levels as it is used (a level every 18 hours of a dose given twice a day is a level a day, so three days) |
 | `holdTo` | The time the target is held to | `duration`, or four levels after `reachBy` if later |
-| `course` | `true` for a course that ends: the drug is stopped at `holdTo` and no steady state is judged | `true` where the doses already end in a stop |
+| `course` | `true` for a course that ends: the drug is stopped at `holdTo` and no steady state is judged | `true` where the doses already end in a stop, which then also gives `holdTo` (the stop's time) and, where `units` is left out, the unit |
 | `step` | The step doses are rounded to, in the dose unit; `0` for no rounding | 2.5 in the place below the first digit of the dose in force in that unit (25 for 400 mg/day); **no rounding where no dose has been given in that unit**, so give one |
 | `maxDose` | The largest dose allowed | None |
 | `changeMiss` | Fewer changes or closer to the target: the steady miss, in per cent of the target, that a change of dose must be worth. From 1 (closer) to 20 (fewer changes) | 5 |
@@ -1047,6 +1056,16 @@ The request:
   - `value` is the target, and `lower` and `upper` the band it should stay
     in, in the drug's plotted units (times hours for the two areas). A drug
     with no therapeutic range drawn has no default and needs `value`.
+  - **The range gives these only for the reading the range itself is.** A
+    target is a number and what it is read as, together: tacrolimus's range,
+    4 to 11 ng/mL, is a range for troughs, and is no band for an area over
+    24 hours nor for the whole curve. So with `metric` left out, or the same
+    as the range's (for `"after"`, at the range's own time after the dose),
+    `value`, `lower` and `upper` default to the range's; with any other
+    `metric`, `value` is required (400 without it) and a bound left out is
+    no bound (`null` in the response), the schedule then being judged by its
+    distance from `value` alone. The response's `schedule.target` shows what
+    was used.
 
 The response:
 
@@ -1108,8 +1127,10 @@ The response:
 
 What the engine itself refuses is a 422 whose message gives its reason:
 for example a start before the last level, a maintenance before the start,
-or more than 16 times at which the dose may change. The fit and the search each
-have a time limit; a typical request takes two to five seconds.
+a band whose top is below the target, or more than 16 times at which the
+dose may change (the times from `start` to `maintenance`, one every
+`levelEvery`). The fit and the search each have a time limit; a typical
+request takes two to five seconds.
 
 ---
 

@@ -213,6 +213,48 @@ test_that("the crossing does not move with the times a request reads", {
   expect_equal(long$crossing$time %% 5, 0)
 })
 
+test_that("a shortfall that a redose ends is not reported as held", {
+  # Devin's review of PR 1469.  A dose's own time is read after the dose, so
+  # the share just before a redose is at no time a regular grid holds: it was
+  # 0.95 at 195 minutes, 0.94 at 199 and 1 at 200, and the crossing was "held".
+  asked <- NULL
+  share <- function(t) ifelse(t >= 197 & t < 200, 0.9, 1)
+  testthat::local_mocked_bindings(targetAttainment = function(..., times, n, seed) {
+    asked <<- times
+    structure(data.frame(Time = times, probability = share(times), p05 = 1, p50 = 2, p95 = 3),
+              target = 2, samples = n, omega = pkVariabilityOmega("cefazolin"))
+  })
+  redose <- function(at) attainment(
+    duration = 300, timeUnit = "minutes", output = list(times = c(0, 195, 200)),
+    doses = list(list(Drug = "cefazolin", Time = 0, Dose = 2000, Units = "mg"),
+                 list(Drug = "cefazolin", Time = at, Dose = 2000, Units = "mg")))
+  out <- redose(200)
+  expect_true((200 - TDM_ATTAINMENT_BEFORE_DOSE) %in% asked)
+  expect_true(200 %in% asked)
+  expect_equal(out$crossing$status, "falls")
+  expect_equal(out$crossing$time, 195)          # rounded down from the instant before the dose
+  expect_equal(out$crossing$time %% 5, 0)
+  # what is read is still only what was asked for
+  expect_equal(out$timeseries$Time, c(0, 195, 200))
+  expect_equal(out$timeseries$Probability, c(1, 1, 1))
+  # a dose between two marks: the instant before it, and its own time, are looked at too
+  share <- function(t) ifelse(t >= 201 & t < 202, 0.9, 1)
+  out <- redose(202)
+  expect_true(all(c(202 - TDM_ATTAINMENT_BEFORE_DOSE, 202) %in% asked))
+  expect_equal(c(out$crossing$status, out$crossing$time), c("falls", "200"))
+  # and before each repeat of a scheduled dose
+  share <- function(t) ifelse(t >= 957 & t < 960, 0.9, 1)
+  out <- attainment(duration = 1, timeUnit = "days", output = list(interval = 12),
+                    doses = list(list(Drug = "cefazolin", Time = 0, Dose = 2000, Units = "mg tid")))
+  expect_true(all((c(480, 960) - TDM_ATTAINMENT_BEFORE_DOSE) %in% asked))
+  expect_equal(c(out$crossing$status, out$crossing$time), c("falls", "955"))
+  # the times doses are given at: the rows' own and the repeats, inside the run
+  doses <- data.frame(Drug = "cefazolin", Time = c(0, 100, 30), Dose = c(1, 1, 1),
+                      Units = c("mg tid", "mg", "mg"))
+  expect_equal(apiAttainmentDoseTimes(doses, 1000), c(30, 100, 480, 960))
+  expect_equal(apiAttainmentDoseTimes(doses, 400), c(30, 100))
+})
+
 test_that("a target, a free-drug MIC, or the drug's own threshold", {
   # cefazolin is plotted unbound, so its MIC is its target
   mic <- attainment(mic = 1)

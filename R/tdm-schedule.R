@@ -735,6 +735,21 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
     refuse("The target is read ", formatMinutes(after), " after each dose, longer than ",
            units, "'s interval of ", formatMinutes(interval), ": read it within the ",
            "interval, or choose a unit given less often.")
+  # Counted before they are built: the times are a vector of the count's
+  # length, and the count is the caller's to set (a level every millionth of
+  # a day to a maintenance 200 days on is 288 million, which took 16 s and
+  # 8.9 GB here before the refusal below was reached; Devin's review of
+  # PR 1469, the HTTP endpoint having put these entries in a request).  The
+  # segments are that many or one fewer (tdmScheduleSegments()), so past the
+  # limit by more than one is past it whichever.
+  most <- (maintenance - start) / every
+  if (!is.finite(most) || most > TDM_SCHEDULE_MAX_SEGMENTS + 1)
+    refuse("The schedule would have ",
+           if (is.finite(most)) paste(format(ceiling(most), big.mark = ",", scientific = FALSE),
+                                      "segments or more")
+           else "more segments than can be counted",
+           ", more than the ", TDM_SCHEDULE_MAX_SEGMENTS,
+           " it can fit: draw levels less often, or start the maintenance sooner.")
   segments <- tdmScheduleSegments(start, every, maintenance)
   K <- length(segments)
   if (K > TDM_SCHEDULE_MAX_SEGMENTS)
@@ -1325,10 +1340,25 @@ tdmScheduleLevelsDefault <- function(units, halfLife)
 #   the maintenance, the dose step) follow from what was chosen.  The dialogs
 #   give none: their user sees every entry and changes it there.  The HTTP
 #   API gives what its request names (apiTdmSchedule(), R/api-engines.R),
-#   whose caller sees no form.
+#   whose caller sees no form.  A unit given is kept where the drug's plan is
+#   a course that ends in another unit: the stop row says that the course
+#   ends and when, and gives the unit only where none was chosen (a course
+#   recorded in mg/hr and a schedule asked for in mg/m2/hr took its dose
+#   step, 250, from the 1,000 mg/hr given, and rounded mg/m2/hr to it;
+#   Devin's review of PR 1469).
+# @param levelsAsUsed TRUE: the reach-by and hold-to times and the
+#   maintenance follow from the time between levels as the engine will use
+#   it, which for a repeated unit is the nearest whole number of its doses
+#   (tdmScheduleChangeMinutes(): a level every 18 hours of a drug given twice
+#   a day is a level a day, and the target was to be reached 54 hours on, not
+#   three levels on; the same review).  `levels` is returned as chosen, so
+#   that the engine still says what it took it to.  FALSE for the dialogs,
+#   whose user sees the reach-by time beside the slider and whose defaults
+#   are as they were.
 tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaximum,
-                                given = list())
+                                given = list(), levelsAsUsed = FALSE)
 {
+  chosenUnits <- given[["units", exact = TRUE]]
   rows <- if (is.null(DT)) NULL else DT[as.character(DT$Drug) == drug, , drop = FALSE]
   time <- if (is.null(rows)) numeric(0) else suppressWarnings(as.numeric(rows$Time))
   dose <- if (is.null(rows)) numeric(0) else suppressWarnings(as.numeric(rows$Dose))
@@ -1342,7 +1372,7 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
     default <- entry$drugDefaults$Default.Units
     if (isTRUE(default %in% offered)) default else if (length(offered)) offered[1] else NA_character_
   }
-  if (!is.null(given[["units", exact = TRUE]])) units <- given[["units", exact = TRUE]]
+  if (!is.null(chosenUnits)) units <- chosenUnits
 
   # From the last level, at the next dose of a schedule running then; with no
   # level, from the drug's latest row (0 for a drug not yet given).  A dose
@@ -1375,14 +1405,20 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
   halfLife <- tdmScheduleHalfLife(entry)
   every <- tdmScheduleLevelsDefault(units, halfLife)
   if (!is.null(given[["levels", exact = TRUE]])) every <- given[["levels", exact = TRUE]]
-  reachBy <- start + 3 * every
-  holdTo <- min(max(plotMaximum, reachBy + 4 * every), BAYES_MAX_TIME)
+  # the time between levels the deadlines are counted in
+  used <- every
+  if (isTRUE(levelsAsUsed)) {
+    whole <- tdmScheduleChangeMinutes(every, units)
+    if (is.finite(whole)) used <- whole
+  }
+  reachBy <- start + 3 * used
+  holdTo <- min(max(plotMaximum, reachBy + 4 * used), BAYES_MAX_TIME)
   # Near the year's end the hold-to time is held to it: the reach-by time is
   # then the same share of what is left (a weekly schedule from day 350 was
   # to be reached by day 371 and held to day 365; CodeRabbit on PR 1267)
   if (reachBy >= holdTo && holdTo > start) reachBy <- start + (holdTo - start) * 3 / 7
-  middle <- ceiling(((reachBy + holdTo) / 2 - start) / every)
-  maintenance <- min(start + every * min(max(middle, 1), TDM_SCHEDULE_MAX_SEGMENTS - 1), holdTo)
+  middle <- ceiling(((reachBy + holdTo) / 2 - start) / used)
+  maintenance <- min(start + used * min(max(middle, 1), TDM_SCHEDULE_MAX_SEGMENTS - 1), holdTo)
   if (isTRUE(isScheduledUnit(units))) {
     interval <- scheduleInterval(units)
     maintenance <- start + interval * floor((maintenance - start) / interval + 1e-9)
@@ -1399,7 +1435,7 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
     last <- last[length(last)]
     if (is.finite(dose[last]) && dose[last] == 0 && as.character(rows$Units[last]) %in% offered) {
       course <- TRUE
-      units <- as.character(rows$Units[last])
+      if (is.null(chosenUnits)) units <- as.character(rows$Units[last])
       holdTo <- time[last]
       maintenance <- start
       reachBy <- start + (holdTo - start) / 4
@@ -1422,11 +1458,11 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
   inUnit <- is.finite(time) & is.finite(dose) & dose > 0 & as.character(rows$Units) %in% units
   before <- inUnit & time <= start + 1e-6
   pick <- if (any(before)) before else inUnit
-  given <- if (any(pick)) dose[pick][which.max(time[pick])] else numeric(0)
+  inForce <- if (any(pick)) dose[pick][which.max(time[pick])] else numeric(0)
   list(start = start, units = units, levels = every, maintenance = maintenance,
        reachBy = reachBy, holdTo = holdTo,
        target = tdmScheduleTargetDefault(drug, drugDefaults),
-       step = tdmScheduleStep(given), maxDose = NA_real_, lastLevel = lastLevel,
+       step = tdmScheduleStep(inForce), maxDose = NA_real_, lastLevel = lastLevel,
        halfLife = halfLife, course = course, aucFrom = aucFrom)
 }
 
