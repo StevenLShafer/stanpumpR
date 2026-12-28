@@ -51,7 +51,8 @@ test_that("each row is well formed", {
     # its notes, which therapeuticRangeSummary() prints
     if (!r$band_status %in% c("drawn", "drawn_on_metabolite"))
       expect_true(nzchar(r$notes) || nzchar(r$source), info = r$drug)
-    if (r$band_status %in% c("not_applicable", "band_differs", "library_band"))
+    if (r$band_status %in% c("not_applicable", "band_differs", "library_band",
+                             "library_band_in_population"))
       expect_true(!is.na(r$notes) && nzchar(r$notes), info = r$drug)
   }
 })
@@ -74,6 +75,16 @@ test_that("the band columns are the registry's range, or zero when it is not dra
       # No range is established, so the band is the library's own
       expect_true(all(band > 0) && row$Typical >= row$Lower && row$Typical <= row$Upper,
                   info = r$drug)
+    } else if (r$band_status == "library_band_in_population") {
+      # The band is the library's own and applies to only part of the drug's
+      # population, so the library row carries NO band -- an adult must not be
+      # shown it -- and the model returns one for the patients it applies to
+      # (getDrugPK()'s `band`).  caffeine, 2026-12-27: apnea of prematurity's
+      # window below term postmenstrual age.  The registry still records the
+      # window, which is what this checks, and the notes say whom it is for.
+      expect_equal(c(band, row$Typical), c(0, 0, 0), info = r$drug)
+      expect_true(all(c(r$lower, r$upper) > 0) &&
+                    r$typical >= r$lower && r$typical <= r$upper, info = r$drug)
     } else if (r$band_status == "drawn_on_metabolite") {
       expect_equal(band, c(0, 0), info = r$drug)
       target <- tr[tr$drug == r$band_drug, ]

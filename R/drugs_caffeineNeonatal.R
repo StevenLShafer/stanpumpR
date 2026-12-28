@@ -76,8 +76,9 @@ CAFFEINE_NEO_CL_SLOPE     <- 0.004248   # L/h per kg
 CAFFEINE_NEO_CL_INTERCEPT <- 0.00154    # L/h
 CAFFEINE_NEO_V_SLOPE      <- 0.6299     # L per kg
 CAFFEINE_NEO_V_INTERCEPT  <- 0.259      # L
-# Mass of caffeine base per mass of caffeine citrate (label)
-CAFFEINE_BASE_PER_CITRATE <- 0.5
+# CAFFEINE_BASE_PER_CITRATE moved to R/constants.R on 2026-12-27, when this
+# model was retired: `caffeine` reads it too, so leaving it in a retired
+# model's file made deleting that file break the drug that replaced it.
 
 #' Caffeine in preterm neonates (Lee 2002)
 #'

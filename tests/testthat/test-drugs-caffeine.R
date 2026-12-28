@@ -138,14 +138,17 @@ test_that("caffeine citrate and caffeine and sodium benzoate are half caffeine",
   expect_false(isRateUnit(caffeineSodiumBenzoateUnits))
 })
 
-test_that("caffeine is offered by mouth and by vein, in mg of caffeine or a named salt, with no band", {
+test_that("caffeine is offered by mouth and by vein, in mg of caffeine or a named salt", {
   dd <- getDrugDefaultsGlobal()
   row <- dd[dd$Drug == "caffeine", ]
   expect_equal(row$Category, "Stimulants")
   u <- unlist(row$Units)
   expect_setequal(unique(doseRoute(u)), c(ROUTE_IV, ROUTE_PO))
   iv <- u[doseRoute(u) == ROUTE_IV]
+  # the citrate units include the once-daily forms, which caffeineNeonatal
+  # offered until it was retired: the Cafcit maintenance dose (2026-12-27)
   expect_setequal(iv, c("mg", "mg/kg", "mg/hr", "mg/kg/hr", caffeineCitrateUnits,
+                        paste(caffeineCitrateUnits, "qd"),
                         caffeineSodiumBenzoateUnits))
   # an oral salt is not offered: oral caffeine is labelled as caffeine
   expect_false(any(grepl("citrate|benzoate", u[doseRoute(u) == ROUTE_PO])))
@@ -313,4 +316,96 @@ test_that("the help page describes a model that spans every age", {
   # and what is weak in it, which is the part a clinician needs
   expect_true(grepl("60 to 85 weeks if Pons is left out", text, fixed = TRUE))
   expect_true(grepl("reports no body weights", text, fixed = TRUE))
+})
+
+# -----------------------------------------------------------------------------
+# caffeineNeonatal's retirement (Steven L. Shafer, 2026-12-27)
+# -----------------------------------------------------------------------------
+
+test_that("caffeineNeonatal is retired, on the piperacillin pattern", {
+  dd <- getDrugDefaultsGlobal()
+  # no longer offered anywhere a user could dose it
+  expect_false(isDosableDrug("caffeineNeonatal", dd))
+  for (illicit in c(FALSE, TRUE))
+    expect_false("caffeineNeonatal" %in% visibleDrugNames(illicit, dd))
+  expect_false("caffeineNeonatal" %in% startupDrugChoices()$Drug)
+  expect_false("caffeineNeonatal" %in% apiDrugCatalog(allowIllicit = TRUE)$Drug)
+  # but the model, its row and its page stay, as piperacillin's do
+  expect_true("caffeineNeonatal" %in% dd$Drug)
+  expect_true(is.function(caffeineNeonatal))
+  expect_true(file.exists(system.file("app-help", "drugs", "caffeineNeonatal.md",
+                                      package = "stanpumpR")))
+  # and caffeine took over its units, so a saved case can be re-entered
+  units <- as.character(unlist(dd$Units[dd$Drug == "caffeine"]))
+  expect_true(all(c("mg citrate", "mg/kg citrate",
+                    "mg citrate qd", "mg/kg citrate qd") %in% units))
+})
+
+test_that("a link naming caffeineNeonatal opens as caffeine, unchanged and said", {
+  dd <- getDrugDefaultsGlobal()
+  r <- restoredDoseTable(list(Drug = c("caffeineNeonatal", "caffeineNeonatal"),
+                              Time = c("0", "1440"), Dose = c("20", "5"),
+                              Units = c("mg/kg citrate", "mg/kg citrate qd")), dd)
+  kept <- nzchar(r$table$Drug)
+  expect_identical(unique(r$table$Drug[kept]), "caffeine")
+  # the dose basis is the same (CAFFEINE_BASE_PER_CITRATE for both), so neither
+  # the number nor the unit moves -- unlike piperacillin, which converts at 9/8
+  expect_identical(r$table$Dose[kept], c("20", "5"))
+  expect_identical(r$table$Units[kept], c("mg/kg citrate", "mg/kg citrate qd"))
+  expect_true(any(grepl("caffeineNeonatal has been retired", r$notes)))
+  # a clinician reopening a saved case is told the curve is not identical
+  expect_true(any(grepl("1.10", r$notes, fixed = TRUE)))
+})
+
+test_that("the band is apnea of prematurity's below term, and none above", {
+  band <- function(...) {
+    X <- getDrugPK("caffeine", ...)
+    c(X$lowerTypical, X$typical, X$upperTypical)
+  }
+  apnea <- unlist(CAFFEINE_APNEA_BAND[c("lower", "typical", "upper")],
+                  use.names = FALSE)
+  expect_equal(apnea, c(5, 12.5, 20))
+  # below term postmenstrual age
+  expect_equal(band(1.1, 38, 14 / 365.25, "male", gestationalAge = 28), apnea)
+  expect_equal(band(2.0, 45, 56 / 365.25, "male", gestationalAge = 28), apnea)
+  expect_equal(band(0.6, 32, 0, "female", gestationalAge = MIN_GESTATIONAL_AGE), apnea)
+  # at or above it, nothing: an adult must not be shown an apnea target
+  for (p in list(list(3.5, 50, 0, "male", gestationalAge = GESTATIONAL_AGE_TERM),
+                 list(7.5, 67, 0.5, "male"),
+                 list(15, 95, 3, "female"),
+                 list(70, 170, 35, "male")))
+    expect_equal(do.call(band, p), c(0, 0, 0))
+  # the registry records the window and says whom it is for
+  r <- therapeuticRange("caffeine")
+  expect_identical(r$band_status, "library_band_in_population")
+  expect_equal(c(r$lower, r$typical, r$upper), c(5, 12.5, 20))
+  expect_true(grepl("below term postmenstrual age", r$notes, fixed = TRUE))
+})
+
+test_that("the model's band overrides the library row for caffeine and nothing else", {
+  # getDrugPK() reads a model's `band` in place of the library row.  It is a
+  # field of its own BECAUSE most models already return lowerTypical/
+  # upperTypical/typical as dead values and four have gone stale against the
+  # row they shadow: reading those would have drawn hydromorphone's band a
+  # thousandfold low (0.0012-0.003 against 1.2-3) and wiped oliceridine's and
+  # remimazolam's.  This holds the override to caffeine alone.
+  dd <- getDrugDefaultsGlobal()
+  drugs <- dd$Drug[!is.na(dd$Category) & nzchar(dd$Category)]
+  moved <- character(0)
+  for (d in drugs) {
+    X <- try(suppressWarnings(getDrugPK(d, 70, 170, 35, "male")), silent = TRUE)
+    if (inherits(X, "try-error")) next
+    row <- dd[dd$Drug == d, ]
+    got <- suppressWarnings(as.numeric(c(X$lowerTypical, X$upperTypical, X$typical)))
+    csv <- suppressWarnings(as.numeric(c(row$Lower, row$Upper, row$Typical)))
+    if (!isTRUE(all.equal(got, csv))) moved <- c(moved, d)
+  }
+  # at the reference adult, caffeine's own band is the row's too (none), so no
+  # drug at all should differ from its library row here
+  expect_identical(moved, character(0))
+  # the stale returned values are still there, and still dead
+  hydro <- hydromorphone(70, 170, 35, "male")
+  expect_equal(hydro$lowerTypical, 0.0012)
+  expect_equal(as.numeric(dd$Lower[dd$Drug == "hydromorphone"]), 1.2)
+  expect_equal(as.numeric(getDrugPK("hydromorphone", 70, 170, 35, "male")$lowerTypical), 1.2)
 })

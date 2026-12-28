@@ -296,22 +296,42 @@
 # Absorption.  ka and F stay the adult's at every age, and a preterm neonate's
 # orogastric absorption is slower than that: Charles fitted ka 1.48 /h against
 # this model's 3.84 /h, and Engbers fixed 4.0 /h from Falcao 1997.  An oral
-# dose in a neonate is a tube feed, not a tablet.  [decision] Whether the oral
-# route should carry a maturing ka is for Shafer; no source here fitted one
-# against age, and the intravenous route, which is how the drug is given to
-# neonates, is unaffected.
+# dose in a neonate is a tube feed, not a tablet.  Steven L. Shafer decided on
+# 2026-12-27 NOT to add a maturing ka, for the reason the question was put
+# with: no source here fitted one against age, so any value would be invented,
+# and the intravenous route, which is how the drug is given to neonates, is
+# unaffected.  Do not add one without a source that fitted absorption against
+# age in this population.
 #
-# caffeineNeonatal (Lee 2002) IS LEFT AS IT IS
-# ============================================
-# It stays a dosable drug named for its population, as dobutamineNeonatal is.
-# Making `caffeine` continuous does not retire it: it has its own library row,
-# test, help page, pregnancy row, therapeutic-range row and FDA label, and a
-# link naming it must keep working.  What changed is that the two no longer
-# contradict each other -- they differed 42-fold at 1.1 kg and 34-fold at 3
-# months, and `caffeine` now runs 1.10 times caffeineNeonatal over Lee's own
-# patients (geometric mean; 0.94 to 1.29 across them).  [decision] Whether to
-# retire caffeineNeonatal, now that `caffeine` covers its population, is for
-# Shafer; it is a dosable drug, so removing it is a breaking change.
+# caffeineNeonatal (Lee 2002) IS RETIRED
+# ======================================
+# Steven L. Shafer retired it on 2026-12-27, `caffeine` now covering its
+# population: the two had differed 42-fold at 1.1 kg and 34-fold at 3 months,
+# and `caffeine` runs 1.10 times it over Lee's own patients (geometric mean;
+# 0.94 to 1.29 across them).  Retired on the piperacillin pattern, not
+# deleted: its library row keeps its colour and concentration units with an
+# empty Category and Units, so it is no longer offered anywhere, and its
+# model, test, help page, pregnancy row, therapeutic-range row and FDA label
+# stay.  A link or grid row naming it is read as `caffeine` by
+# renamedDoseRow(), its units being a subset of caffeine's, which is why
+# caffeine gained `mg/kg citrate qd` and `mg citrate qd` (the Cafcit regimen,
+# 20 mg/kg then 5 mg/kg daily; units are inclusive of the label and of
+# clinical practice).  Its test stays and is what holds `caffeine` to Lee's
+# patients, so the retired model goes on checking the one that replaced it.
+#
+# THE BAND BELOW TERM IS APNEA OF PREMATURITY'S
+# =============================================
+# Retiring it would have taken its 5-20 mg/L band with it, and no therapeutic
+# range is established for caffeine otherwise, so the population that actually
+# takes the drug therapeutically would have lost the window it is titrated to.
+# Shafer's decision of 2026-12-27 was "Band below term PMA": this model
+# returns CAFFEINE_APNEA_BAND while the patient is below term postmenstrual
+# age (GESTATIONAL_AGE_TERM, 40 weeks) and nothing above it, so an adult
+# drinking coffee is not shown an apnea-of-prematurity target.  getDrugPK()
+# prefers a model's band over the library row for this; it was a no-op for
+# every other drug (see its comment).  The window itself is unchanged -- it is
+# the library band caffeineNeonatal drew, from Lee 2002 and the Cafcit label,
+# and the label's 50 mg/L alert level is recorded in therapeuticRanges.csv.
 #
 # WHAT IS NOT IN THE MODEL
 # ========================
@@ -368,6 +388,16 @@ CAFFEINE_KA <- 0.064   # /min
 # three figures changes the weighted RMS from 38.82% to 38.83%.
 CAFFEINE_MATURATION_PMA50 <- 60.1    # weeks postmenstrual
 CAFFEINE_MATURATION_HILL  <- 5.41
+
+# The band below term postmenstrual age: apnea of prematurity's conventional
+# 5-20 mg/L window, which caffeineNeonatal drew until it was retired on
+# 2026-12-27 (Lee 2002 quotes it and its patients' mean concentrations stayed
+# within it; the Cafcit label establishes no range and puts its alert level at
+# 50 mg/L).  A library band, not a published reference range, recorded as such
+# in therapeuticRanges.csv.  Above term there is no band: no therapeutic range
+# is established for caffeine otherwise, and an adult drinking coffee must not
+# be shown an apnea-of-prematurity target (Shafer, 2026-12-27).
+CAFFEINE_APNEA_BAND <- list(lower = 5, typical = 12.5, upper = 20)
 
 # Recorded and not applied (header): Lammers' 36-hour fast on CL and V;
 # Csajka's own apparent CL/F and V/F, the fall in CL/F with oral
@@ -460,9 +490,16 @@ caffeine <- function(weight, height, age, sex, adjustToFFM = TRUE,
     PK = PK,
     tPeak = 0,          # no effect site
     MEAC = 0,
+    # Dead values, as in every other model: getDrugPK() reads the library row,
+    # or `band` below.  Kept so this model has the shape the others have.
     typical = 0,
     upperTypical = 0,
     lowerTypical = 0,
+    # The band getDrugPK() actually draws: apnea of prematurity's window while
+    # the patient is below term postmenstrual age, and the library row's
+    # nothing above it.  See THE BAND BELOW TERM IS APNEA OF PREMATURITY'S.
+    band = if (postmenstrualAge(age, gestationalAge) < GESTATIONAL_AGE_TERM)
+             CAFFEINE_APNEA_BAND else NULL,
     reference = reference,
     doseProducts = c(stats::setNames(CAFFEINE_BASE_PER_CITRATE, CAFFEINE_SALT),
                      stats::setNames(CAFFEINE_PER_SODIUM_BENZOATE,

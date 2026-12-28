@@ -42,9 +42,30 @@ test_that("the labelled regimen holds the concentration in Lee 2002's 10-20 mg/L
   expect_true(all(later > 8 & later < 21))
 })
 
-test_that("the defaults row offers only the labelled salt", {
+test_that("the row is retired: no Category, no Units, the rest kept", {
+  # Steven L. Shafer retired this model on 2026-12-27, caffeine having gained
+  # a clearance maturation that covers preterm neonates (R/drugs_caffeine.R).
+  # Retired on the piperacillin pattern: the row stays, with its colour and
+  # concentration units, and carries no Category and no Units, so nothing
+  # offers it.  caffeine took over its citrate units, including the once-daily
+  # forms, and a link naming it opens as caffeine (renamedDoseRow()).
   dd <- getDrugDefaultsGlobal()
   row <- dd[dd$Drug == "caffeineNeonatal", ]
-  expect_true(all(grepl("citrate", unlist(row$Units))))
-  expect_equal(c(row$Lower, row$Upper, row$Typical), c(5, 20, 12.5))
+  expect_equal(nrow(row), 1L)
+  # read.csv gives an empty trailing Category as NA, and nzchar(NA) is TRUE,
+  # so test the library's own notion of offered rather than the cell's text
+  expect_false(isDosableDrug("caffeineNeonatal", dd))
+  expect_true(is.na(row$Category))
+  expect_true(all(is.na(unlist(row$Units))))
+  # exactly piperacillin's shape, the pattern this follows
+  pip <- dd[dd$Drug == "piperacillin", ]
+  expect_identical(is.na(row$Category), is.na(pip$Category))
+  expect_identical(is.na(unlist(row$Units)), is.na(unlist(pip$Units)))
+  # and the rest of the row is kept, as piperacillin keeps its band
+  expect_equal(row$Concentration.Units, "mcg")
+  expect_equal(c(row$Lower, row$Typical, row$Upper), c(5, 12.5, 20))
+  # the model itself is untouched, and is what holds caffeine to Lee's patients
+  expect_true(is.function(caffeineNeonatal))
+  set <- caffeineNeonatal(1.1, 38, 14 / 365.25, "male")$PK$default
+  expect_true(is.finite(set$cl1) && set$cl1 > 0)
 })

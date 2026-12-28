@@ -50,9 +50,13 @@ over four hours, where a 30-hour half-life falls by only 9%. Aranda reports no g
 its own table does not cohere. Engbers sits 37% below the factor across its whole range. The studies
 disagree among themselves from 0.63 to 1.46 times the fitted curve, which is the spread between
 studies and not the factor's own error. Treat an infant's curve as the shape of the maturation rather
-than a number to dose on, and in a premature neonate prefer
-[caffeine in preterm neonates](help:drugs/caffeineNeonatal), fitted in that population; the two now
-agree to within about 10% where they overlap, having differed 42-fold before this was added.
+than a number to dose on.
+
+Until 2026-12-27 the library also held a separate model fitted in preterm neonates
+([caffeine in preterm neonates](help:drugs/caffeineNeonatal), Lee 2002), and a premature neonate was
+better served by it. It has been retired, because this model now covers that population: the two
+agree to within about 10% where they overlap, having differed 42-fold before the maturation was
+added. A saved link that names it opens as caffeine, in the same units and doses, and says so.
 
 **Absorption does not mature.** The absorption rate and bioavailability stay the adult's at every
 age, and a preterm neonate's orogastric absorption is slower than that. Caffeine is given to
@@ -66,7 +70,7 @@ By vein, enter whichever form is given; stanpumpR converts it to caffeine:
 
 - **mg**, **mg/kg**, **mg/hr** and **mg/kg/hr** are caffeine itself.
 - **mg caffeine and sodium benzoate** is the US injection for adults, ordered by the weight of the pair: each mL holds 250 mg of caffeine and sodium benzoate, 125 mg of it caffeine. So 500 mg caffeine and sodium benzoate is 250 mg of caffeine. Its label says to give it by slow intravenous injection, and that the product has not been approved by the FDA.
-- **mg citrate** and **mg/kg citrate** are caffeine citrate, which is half caffeine (20 mg of caffeine citrate is 10 mg of caffeine). It is the form given to premature infants (see [caffeine in preterm neonates](help:drugs/caffeineNeonatal)).
+- **mg citrate** and **mg/kg citrate** are caffeine citrate, which is half caffeine (20 mg of caffeine citrate is 10 mg of caffeine), the form given to premature infants. **mg citrate qd** and **mg/kg citrate qd** give it once daily, which is how the Cafcit regimen runs: 20 mg/kg of caffeine citrate as a loading dose, then 5 mg/kg daily.
 
 ### Checked against a study neither source saw
 
@@ -98,4 +102,4 @@ Lammers' study found no size covariate and printed its subjects' medians, so the
 
 ### The band
 
-None. No therapeutic range is established for caffeine in adults. The AGNP guideline (Hart 2026) has no caffeine range. Adult caffeine by mouth is sold over the counter, without prescribing information, and the label of the injection states no range. The 5 to 20 mg/L window drawn for premature infants is for apnea of prematurity.
+Below term postmenstrual age, **5 to 20 mg/L**: the conventional window for apnea of prematurity, which the retired preterm model drew, quoted by Lee 2002 and the window its patients' mean concentrations stayed within. It is a band of the library's own, not a published reference range; the Cafcit label establishes none and puts its alert level at 50 mg/L, above which serious toxicity has been reported. At or above term there is no band, because an apnea-of-prematurity target does not belong on an adult's plot. No therapeutic range is established for caffeine in adults: the AGNP guideline (Hart 2026) has no caffeine range, adult caffeine by mouth is sold over the counter without prescribing information, and the label of the injection states no range.
