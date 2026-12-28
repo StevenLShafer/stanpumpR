@@ -21,3 +21,9 @@ What a redose prompt fires on: the earliest time at which fewer than
 first peak is skipped, because every regimen starts below its target before
 any drug has been given.
 }
+\details{
+It reads only the times the table holds.  A dose's own time is read after
+the dose, so the share just before a redose is in the table only if that
+instant was asked for: \code{targetAttainment()}'s default times include
+it, and a table computed at times of the caller's own may not.
+}
