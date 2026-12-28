@@ -37,7 +37,9 @@ targetAttainment(
 \item{target}{the concentration to stay at or above, in the drug's own
 plotted units}
 
-\item{times}{the times to report, minutes; by default 200 even steps}
+\item{times}{the times to report, minutes; by default 200 even steps and,
+so that the share just before a redose is among them, each dose's own
+time and the instant before it (a dose's own time is read after the dose)}
 
 \item{n}{how many patients to sample}
 

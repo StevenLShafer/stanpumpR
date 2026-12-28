@@ -118,6 +118,134 @@ test_that("the panel is computed once and reused, and the prompt names the redos
   })
 })
 
+test_that("a shortfall that a redose ends is drawn and prompted", {
+  # A dose's own time is read AFTER the dose, so the lowest share of a regimen
+  # of boluses, the one just before a redose, is at none of the panel's even
+  # steps unless one happens to fall there.  Where the share first falls below
+  # the probability held to between the last even step before a redose and the
+  # redose itself, the panel drew no dip and the prompt named the fall after
+  # the NEXT dose (found 2026-12-28: cefazolin 2000 mg at 0 and at 192.25 min,
+  # 400 samples, the share 0.95 at the even step 189.58, 0.9475 at 192.24 and
+  # 1 at 192.25, the shortfall reported at 403 min).  Built here from the
+  # app's own run of one dose, so that it stays such a regimen whatever the
+  # model and the samples are: the redose is put a few hundredths of a minute
+  # before the even step at which one dose first falls short.
+  local_mocked_bindings(TARGET_ATTAINMENT_SAMPLES = 4L)
+  runsMade <- 0L
+  realAttainment <- targetAttainment
+  local_mocked_bindings(targetAttainment = function(...) {
+    runsMade <<- runsMade + 1L
+    realAttainment(...)
+  })
+  # the same patient and regimen from a script, with no app behind it
+  noEvents <- data.frame(Time = numeric(0), Event = character(0))
+  fromScript <- function(doses, times)
+    realAttainment(
+      dose = data.frame(Drug = "cefazolin", Time = doses, Dose = 2000, Units = "mg",
+                        stringsAsFactors = FALSE),
+      events = noEvents, weight = 70, height = 170, age = 40, sex = "male",
+      maximum = 480, drug = "cefazolin", target = 2, times = times, n = 4L,
+      creatinine = 0.9)
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, ptaInputs)
+    even <- seq(0, 480, length.out = TARGET_ATTAINMENT_PANEL_TIMES)
+
+    # One dose: the even step at which the share is first below the
+    # probability held to.  The dose at 0 is an even step itself and nothing
+    # is read before the start, so this table is the even steps alone.
+    setDoseTable(cefazolinTable(0), timeFormat("minutes", "relative"))
+    session$flushReact()
+    one <- targetAttainmentRuns()[["cefazolin"]]
+    expect_equal(one$Time, even)
+    falls <- targetAttainmentShortfall(one)
+    expect_true(is.finite(falls) && falls > even[2] && falls < 400)
+    before <- even[match(falls, even) - 1]
+
+    # The redose: 0.02 to 0.03 min before that step, so the step is read after
+    # it and the step before is still at or above the probability.  What the
+    # construction needs: the share is already short at the instant before
+    # the redose (it is, unless the crossing lies in the step's last 0.04 min)
+    redose <- as.numeric(sprintf("%.2f", falls - 0.025))
+    instant <- redose - TARGET_ATTAINMENT_BEFORE_DOSE
+    expect_gt(instant, before)
+    expect_lt(redose, falls)
+    expect_lt(fromScript(0, instant)$probability, TARGET_ATTAINMENT_PROBABILITY)
+
+    made <- runsMade
+    setDoseTable(cefazolinTable(c(0, redose)), timeFormat("minutes", "relative"))
+    session$flushReact()
+    two <- targetAttainmentRuns()[["cefazolin"]]
+    expect_equal(runsMade, made + 1L)
+
+    # The table holds the redose's own time and the instant before it, beside
+    # the even steps
+    expect_equal(two$Time, sort(c(even, instant, redose)))
+    share <- function(t) two$probability[match(t, two$Time)]
+    expect_lt(share(instant), TARGET_ATTAINMENT_PROBABILITY)   # what the redose ends
+    expect_equal(share(redose), 1)                            # what it restores
+    # and the even steps alone do not show it: at or above the probability
+    # before the redose, 1 after it, so that read alone they name a later
+    # fall, or none, which is the defect
+    expect_gte(share(before), TARGET_ATTAINMENT_PROBABILITY)
+    expect_equal(share(falls), 1)
+    onEven <- targetAttainmentShortfall(two[two$Time %in% even, ])
+    expect_true(is.na(onEven) || onEven > redose + 60)
+
+    # The first shortfall is the instant before the redose
+    expect_equal(targetAttainmentShortfall(two), instant)
+
+    # The app's own path reads that instant BEFORE the dose and the dose's own
+    # time AFTER it, as a script's path does: the same shares and the same
+    # concentrations at every time, and at that instant the one-dose curve
+    plain <- fromScript(c(0, redose), two$Time)
+    expect_equal(two$probability, plain$probability)
+    expect_equal(two$p50, plain$p50, tolerance = 1e-8)
+    expect_equal(two$p05, plain$p05, tolerance = 1e-8)
+    at <- match(c(instant, redose), two$Time)
+    expect_equal(two$p50[at[1]], fromScript(0, instant)$p50, tolerance = 1e-8)
+    expect_gt(two$p05[at[2]], two$p95[at[1]])   # every sampled patient jumps
+
+    # The prompt names it, rounded down
+    notice <- targetAttainmentNotice()
+    expect_length(notice, 1)
+    rounded <- floor(instant / TARGET_ATTAINMENT_ROUNDING) * TARGET_ATTAINMENT_ROUNDING
+    expect_match(notice, paste0("Redose cefazolin: by ", rounded, " minutes "), fixed = TRUE)
+
+    # The panel draws it: down to the share at the instant before the redose,
+    # then straight up at the redose
+    drawn <- simulationPlotRetval()$plotResults
+    panel <- drawn[grepl("target attainment", drawn$Wrap), ]
+    expect_equal(panel$Y[match(c(instant, redose), panel$Time)],
+                 100 * c(share(instant), 1))
+    expect_equal(nrow(panel), nrow(two))
+
+    # The cache.  The times are part of its key, and they follow this drug's
+    # doses and the window, which the key already held: a change that moves
+    # neither reuses the run.  A line type is one, and so is ANOTHER drug's
+    # dose, whose time is no time of this drug's.
+    made <- runsMade
+    session$setInputs(plasmaLinetype = "dashed")
+    session$flushReact()
+    expect_identical(targetAttainmentRuns()[["cefazolin"]], two)
+    both <- cefazolinTable(c(0, redose))
+    both[3, ] <- list("propofol", "77", "100", "mg")
+    setDoseTable(both, timeFormat("minutes", "relative"))
+    session$flushReact()
+    expect_named(drugs(), c("cefazolin", "propofol"), ignore.order = TRUE)
+    expect_identical(targetAttainmentRuns()[["cefazolin"]], two)
+    expect_false(77 %in% targetAttainmentRuns()[["cefazolin"]]$Time)
+    expect_equal(runsMade, made)
+    # moving the redose is a new run, read at the new times
+    later <- as.numeric(sprintf("%.2f", redose + 30))   # as the table will read it
+    setDoseTable(cefazolinTable(c(0, later)), timeFormat("minutes", "relative"))
+    session$flushReact()
+    moved <- targetAttainmentRuns()[["cefazolin"]]
+    expect_equal(runsMade, made + 1L)
+    expect_true(all(c(later - TARGET_ATTAINMENT_BEFORE_DOSE, later) %in% moved$Time))
+    expect_false(any(c(instant, redose) %in% moved$Time))
+  })
+})
+
 test_that("normalization and an ineligible drug leave the panel out", {
   local_mocked_bindings(TARGET_ATTAINMENT_SAMPLES = 4L)
   shiny::testServer(app_server, {

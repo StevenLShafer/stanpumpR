@@ -120,6 +120,8 @@ targetAttainmentShortfall(pta)   # the first time fewer than 95% are still above
 
 It returns the probability at each time with the 5th, 50th and 95th percentiles of the concentration. `targetAttainmentShortfall()` gives the first time the probability falls below 95% after first reaching it, which is where a redose belongs.
 
+With no `times` given, the times are 200 even steps from 0 to `maximum` and, for each dose, its own time and the instant before it (0.01 minute). A dose's own time is read after the dose, so the lowest probability of a regimen of boluses, the one just before a redose, is at none of the even steps unless one happens to fall there. If you pass `times` of your own, the result holds those times and no others, and `targetAttainmentShortfall()` reads only what the result holds: include each dose's time and the instant before it if a shortfall that a redose ends must not be missed.
+
 Three things to know before using it.
 
 - **It uses no measured concentration.** This is the *a priori* probability, from the patient's covariates and the published model, which is what a clinician choosing a prophylactic redose interval actually has. Fitting a measured level is a different calculation (Therapeutic Drug Monitoring).

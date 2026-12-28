@@ -3328,8 +3328,6 @@ app_server <- function(input, output, session) {
       ET <- eventTableClean()
       maximum <- simulationMaximum()
       minimum <- max(0, min(plotMinimum(), maximum))
-      times <- sort(unique(seq(minimum, maximum,
-                               length.out = TARGET_ATTAINMENT_PANEL_TIMES)))
       # One sample's concentration, through the app's own PK path, so that the
       # panel is computed from the drug the plot draws rather than from a model
       # re-derived beside it (the `simulate` hook, see R/targetAttainment.R).
@@ -3338,8 +3336,15 @@ app_server <- function(input, output, session) {
       # A function of its own, not a closure written inside the loop below,
       # so that every value it reads is forced as an argument rather than
       # captured from a variable the loop goes on changing.
-      sampler <- function(drug, DTsub) {
-        force(drug); force(DTsub)
+      #
+      # Every one of `times` is a point of the sample's own time line
+      # (withOutputTimes()), so match() finds each: the instant before a dose
+      # is the engine's own pre-dose point and comes back as the value before
+      # the dose, and the dose's own time as the value after it
+      # (test-target-attainment-server.R holds this path to a script's at
+      # every time).  approx() is only for a time the line does not hold.
+      sampler <- function(drug, DTsub, times) {
+        force(drug); force(DTsub); force(times)
         function(multipliers) {
           candidate <- drugPK(
             DTsub,
@@ -3364,6 +3369,17 @@ app_server <- function(input, output, session) {
         target <- targetAttainmentTarget(entry)
         if (is.null(target)) next
         DTsub <- DT[DT$Drug == drug, , drop = FALSE]
+        # The times the panel and the prompt read: even steps across the
+        # window, and each of THIS drug's doses at its own time and the instant
+        # before it (targetAttainmentTimes()).  A dose's own time is read after
+        # the dose, so without the instant before it the share a redose ends
+        # is at none of the even steps, and a shortfall that begins within a
+        # step of a redose was neither drawn nor prompted.  From this drug's
+        # rows alone, which simulationKey() below already holds with the
+        # window, so the times change only when the key already does: a dose
+        # of ANOTHER drug moves neither, and this drug's run is still reused.
+        times <- targetAttainmentTimes(DTsub, maximum, minimum,
+                                       TARGET_ATTAINMENT_PANEL_TIMES)
         key <- list(key = simulationKey(entry, DTsub, ET, maximum, FALSE, minimum),
                     target = target, times = times, n = TARGET_ATTAINMENT_SAMPLES,
                     omega = pkVariabilityOmega(drug))
@@ -3376,7 +3392,7 @@ app_server <- function(input, output, session) {
           targetAttainment(dose = DTsub, events = ET, weight = weight(),
                            height = height(), age = age(), sex = sex(),
                            maximum = maximum, drug = drug, target = target,
-                           times = times, simulate = sampler(drug, DTsub)),
+                           times = times, simulate = sampler(drug, DTsub, times)),
           error = function(e) NULL)
         if (is.null(pta)) next
         targetAttainmentCache[[drug]] <<- list(key = key, pta = pta)
