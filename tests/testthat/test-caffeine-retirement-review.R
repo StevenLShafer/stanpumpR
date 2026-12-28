@@ -168,3 +168,35 @@ test_that("a renamed level is converted where the two rows differ in units", {
   # an unknown drug changes nothing rather than erroring
   expect_equal(renameConcentrationScale("absent", "new", made), 1)
 })
+
+test_that("a link's factor is keyed by the name the level was saved under", {
+  # CodeRabbit on PR #1477, reproduced: restoredLinkFactors() converts a link's
+  # levels for a drug whose saved library row could not be applied, keyed under
+  # the name in the link.  The rename above happens first, so looking that
+  # factor up under the NEW name found nothing and a caffeineNeonatal level
+  # saved in ng stayed 12000 where it should read 12 -- the third thousandfold
+  # error of this class in one piece of work.  Keyed under the new name instead
+  # it would be wrong the other way, a rejected caffeine row in ng scaling a
+  # renamed level that is already mcg/mL.
+  dd <- getDrugDefaultsGlobal()
+  out <- restoredBayesObservations(
+    data.frame(Drug = "caffeineNeonatal", Time = 60, Concentration = 12000,
+               stringsAsFactors = FALSE), dd$Drug, dd)
+  expect_equal(out$table$Drug, "caffeine")
+  expect_equal(out$savedDrug, "caffeineNeonatal")
+  # what app_server() then does with it
+  linkFactors <- c(caffeineNeonatal = 0.001)
+  moved <- out$savedDrug %in% names(linkFactors)
+  expect_true(all(moved))
+  conc <- out$table$Concentration
+  conc[moved] <- conc[moved] * linkFactors[out$savedDrug[moved]]
+  expect_equal(conc, 12)
+  # the table the Bayesian panel receives keeps its own three columns
+  expect_equal(names(out$table), c("Drug", "Time", "Concentration"))
+  # and a drug that is not renamed is its own saved name, so an ordinary
+  # link's factor still matches
+  plain <- restoredBayesObservations(
+    data.frame(Drug = "propofol", Time = 60, Concentration = 3,
+               stringsAsFactors = FALSE), dd$Drug, dd)
+  expect_equal(plain$savedDrug, "propofol")
+})
