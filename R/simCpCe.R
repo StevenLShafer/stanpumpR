@@ -119,7 +119,7 @@ finishDrugSeries <- function(wide, PK, maximum, plotRecovery)
     Ce = maxCe
   )
   if (!plotRecovery) results$Recovery <- NULL
-  results <- tidyr::gather(results, "Site", "Y", -Time)
+  results <- stackSeries(results)
   results$Drug <- PK$drug
   results <- results[, c(4, 1, 2, 3)]
   # Structure of results
@@ -132,6 +132,57 @@ finishDrugSeries <- function(wide, PK, maximum, plotRecovery)
     equiSpace = equiSpace,
     max = max
   )
+}
+
+
+#' Stack a drug's series, one row per time and site
+#'
+#' What \code{tidyr::gather(wide, "Site", "Y", -Time)} returned, and exactly
+#' that: the columns \code{Time}, \code{Site} and \code{Y}, the sites stacked
+#' in the order of their columns and each site's rows in the order they came
+#' in, \code{Site} as character, a plain data frame with automatic row names.
+#' \code{test-stack-series.R} holds the two to \code{identical()} on the
+#' frames the simulations really pass.
+#'
+#' It replaced that call on 2026-12-28 because the call is on every
+#' simulation's path and cost far more than the simulation's own arithmetic
+#' wherever simulations are repeated by the hundred (the probability of target
+#' attainment, the Bayesian search, Suggest a schedule): about 2 ms a call
+#' from a script and 7 to 9 ms under Shiny, against 0.015 ms for this.  Its
+#' column selection (tidyselect) walks the call stack, so its cost grew with
+#' the stack's depth, and a reactive that draws the plot is some three hundred
+#' frames down: \code{sys.calls()} and \code{sys.frames()} alone were a
+#' quarter of a profile of the app's target-attainment run.  This looks at no
+#' stack.  The measurements are in R/targetAttainment.R, \emph{WHAT IT COSTS}.
+#'
+#' The columns are taken as plain vectors, which is what every engine and
+#' \code{mergeMetaboliteSeries()} return: \code{gather()} also carried a
+#' class or other attributes of the \code{Time} column and of site columns
+#' that shared them, and returned a tibble for a tibble, none of which this
+#' does.
+#'
+#' @param wide a data frame with a \code{Time} column and one column per site
+#'
+#' @returns a data frame of \code{Time}, \code{Site} and \code{Y}
+#' @keywords internal
+stackSeries <- function(wide)
+{
+  # as a plain list: `[[` on a data frame dispatches, and costs more than the
+  # whole of the rest
+  columns <- unclass(wide)
+  time <- columns[["Time"]]
+  sites <- names(columns)[names(columns) != "Time"]
+  if (is.null(time) || length(sites) == 0)
+    stop("stackSeries() needs a Time column and at least one site.")
+  n <- length(time)
+  out <- list(
+    Time = rep(time, times = length(sites)),
+    Site = rep(sites, each = n),
+    Y    = unlist(columns[sites], use.names = FALSE)
+  )
+  attr(out, "row.names") <- .set_row_names(n * length(sites))
+  class(out) <- "data.frame"
+  out
 }
 
 

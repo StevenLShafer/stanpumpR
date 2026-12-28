@@ -45,7 +45,6 @@ Imports:
     shinyjs,
     shinyWidgets,
     stats,
-    tidyr,
     tools,
     undomanager,
     utils
@@ -59,6 +58,7 @@ Suggests:
     rmarkdown,
     rsconnect,
     testthat (>= 3.1.7), 
+    tidyr,
     withr,
     xml2,
     yaml
