@@ -19,8 +19,10 @@ patient.}
 }
 \value{
 a list: \code{meta}, \code{patient}, \code{drug}, \code{target}, \code{variability} (the
-published between-patient variability sampled), \code{attainment} (what was
-computed and the Monte-Carlo error that goes with the number of
+published between-patient variability sampled), \code{correlations} (the
+pairs of parameters sampled together with a covariance the drug's source
+prints; no rows where each was sampled on its own), \code{attainment} (what
+was computed and the Monte-Carlo error that goes with the number of
 samples), \code{crossing} (when the share falls below the probability, rounded
 down to 5 minutes, and the times between which the samples cannot place
 it), \code{caveats}, \code{timeseries} (the share with its Monte-Carlo interval

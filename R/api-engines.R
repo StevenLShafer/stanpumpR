@@ -711,25 +711,71 @@ TDM_ATTAINMENT_MAX_TIMES <- 2000L
 # the level of the Monte-Carlo interval
 TDM_ATTAINMENT_LEVEL <- 0.95
 
+# The pairs of parameters that were drawn with a published covariance: one row
+# for each, read off the matrix the samples were drawn from (the result's
+# `omegaMatrix`, pkVariabilityOmegaMatrix() in R/pkVariability.R), so that the
+# response says what was done.  No row for a drug whose record holds each
+# parameter's variability alone, which is every drug but gentamicin today
+# (Smit 2020's clearance and central volume, drawn together since pull request
+# 1471 of 2026-12-28).
+apiAttainmentCorrelations <- function(drug, Omega)
+{
+  registry <- pkVariabilityTable()
+  registry <- registry[registry$drug == drug & registry$scale == PK_VARIABILITY_COVARIANCE_SCALE, ,
+                       drop = FALSE]
+  none <- data.frame(Parameters = character(0), Correlation = numeric(0), Covariance = numeric(0),
+                     Source = registry$source[0], PMID = registry$pmid[0], stringsAsFactors = FALSE)
+  if (!is.matrix(Omega) || nrow(Omega) < 2) return(none)
+  pairs <- which(upper.tri(Omega) & Omega != 0, arr.ind = TRUE)
+  if (nrow(pairs) == 0) return(none)
+  key <- function(pair) paste(sort(pair), collapse = ":")
+  known <- vapply(strsplit(registry$parameter, ":", fixed = TRUE), key, "")
+  parameters <- rownames(Omega)
+  rows <- lapply(seq_len(nrow(pairs)), function(k) {
+    a <- parameters[pairs[k, 1]]
+    b <- parameters[pairs[k, 2]]
+    at <- match(key(c(a, b)), known)
+    data.frame(Parameters = paste(toupper(a), toupper(b), sep = ":"),
+               Correlation = Omega[a, b] / sqrt(Omega[a, a] * Omega[b, b]),
+               Covariance = Omega[a, b],
+               Source = registry$source[at], PMID = registry$pmid[at], stringsAsFactors = FALSE)
+  })
+  do.call(rbind, rows)
+}
+
+# How the parameters were sampled, in one sentence for THIS drug.  It says
+# what was done, never what the sources print: the first wording said the
+# sources print no covariance, which gentamicin's does (CodeRabbit on PR
+# 1469), and the second that none is used, which stopped being true for
+# gentamicin a day later.  `sampled` is the number of parameters sampled.
+apiAttainmentSampling <- function(correlations, sampled)
+{
+  alone <- paste("A correlation between clearance and volume would move the probability by a few",
+                 "points, up or down by its sign.")
+  if (is.null(correlations) || nrow(correlations) == 0)
+    return(paste("Each parameter is sampled on its own: the record of this drug's published",
+                 "variability holds no covariance between them.", alone))
+  pairs <- paste0(sub(":", " and ", correlations$Parameters, fixed = TRUE), " (correlation ",
+                  formatC(correlations$Correlation, digits = 2, format = "f"), ")")
+  drawn <- paste0("Sampled with the covariance this drug's source prints between ",
+                  paste(pairs, collapse = ", "), ".")
+  if (nrow(correlations) >= sampled * (sampled - 1) / 2) return(drawn)
+  paste(drawn, "Every other pair of parameters is sampled on its own.", alone)
+}
+
 # What a caller acting on the number needs to know, said in every response
-# (a function, this file being read before R/constants.R).  The independence
-# of the sampled parameters is said apart from the optimism: leaving out
+# (a function, this file being read before R/constants.R).  How the
+# parameters were sampled is said apart from the optimism: leaving out
 # between-occasion variability can only flatter a regimen, while a
 # correlation between clearance and volume moves the share either way
-# (R/targetAttainment.R: 87% to 93% or to 82% at +/-0.7).  The sentence says
-# what is done, not what the sources print: the record of published
-# variability holds each parameter's alone, and one source does print a
-# covariance that is not yet used (gentamicin's, Smit 2020; the first wording
-# said the sources print none, CodeRabbit on PR 1469).
-apiAttainmentCaveats <- function() c(
+# (R/targetAttainment.R: 87% to 93% or to 82% at +/-0.7).
+apiAttainmentCaveats <- function(correlations = NULL, sampled = 2L) c(
   paste("A priori: the probability is computed from the patient's covariates and the drug's",
         "published between-patient variability. No measured concentration is used, and it",
         "cannot be combined with an individualized fit (POST /tdm/v1/fit)."),
   paste("A little optimistic: between-occasion variability is not included, because almost no",
         "source publishes it."),
-  paste("Each parameter is sampled on its own: no covariance between them is used, even where",
-        "a source prints one. A correlation between clearance and volume would move the",
-        "probability by a few points, up or down by its sign."),
+  apiAttainmentSampling(correlations, sampled),
   paste("The crossing time is far noisier than the probability. It is rounded down to",
         TARGET_ATTAINMENT_ROUNDING, "minutes and must not be reported to the minute;",
         "`earliest` and `latest` are the times between which the samples cannot place it."))
@@ -816,8 +862,10 @@ apiAttainmentCrossing <- function(pta, probability, n)
 #'   refused: the calculation cannot be combined with an individualized
 #'   patient.
 #' @returns a list: `meta`, `patient`, `drug`, `target`, `variability` (the
-#'   published between-patient variability sampled), `attainment` (what was
-#'   computed and the Monte-Carlo error that goes with the number of
+#'   published between-patient variability sampled), `correlations` (the
+#'   pairs of parameters sampled together with a covariance the drug's source
+#'   prints; no rows where each was sampled on its own), `attainment` (what
+#'   was computed and the Monte-Carlo error that goes with the number of
 #'   samples), `crossing` (when the share falls below the probability, rounded
 #'   down to 5 minutes, and the times between which the samples cannot place
 #'   it), `caveats`, `timeseries` (the share with its Monte-Carlo interval
@@ -969,6 +1017,7 @@ apiTdmAttainment <- function(request)
   omega <- attr(pta, "omega")
   registry <- pkVariabilityTable()
   registry <- registry[match(paste(drug, names(omega)), paste(registry$drug, registry$parameter)), ]
+  correlations <- apiAttainmentCorrelations(drug, attr(pta, "omegaMatrix"))
   list(
     meta = apiMeta(TDM_API_VERSION, duration = maximum, reference = "https://stanpumpr.io"),
     patient = patient[c("weight", "height", "age", "sex")],
@@ -979,11 +1028,12 @@ apiTdmAttainment <- function(request)
                              LogSD = as.numeric(omega),
                              Source = registry$source, PMID = registry$pmid,
                              stringsAsFactors = FALSE),
+    correlations = correlations,
     attainment = list(
       basis = "a priori",
       measuredConcentrations = "not used",
       betweenOccasionVariability = "not included",
-      parameterCorrelation = "not included",
+      parameterCorrelation = if (nrow(correlations) > 0) "as published" else "not included",
       residualError = "not included",
       bias = "optimistic",
       probability = probability,
@@ -992,7 +1042,7 @@ apiTdmAttainment <- function(request)
       standardError = sqrt(probability * (1 - probability) / samples),
       intervalLevel = TDM_ATTAINMENT_LEVEL),
     crossing = c(crossing, list(roundedDownTo = TARGET_ATTAINMENT_ROUNDING, step = step)),
-    caveats = I(apiAttainmentCaveats()),
+    caveats = I(apiAttainmentCaveats(correlations, length(omega))),
     timeseries = series,
     warnings = unique(warnings))
 }

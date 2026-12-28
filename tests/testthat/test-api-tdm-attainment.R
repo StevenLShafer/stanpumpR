@@ -78,6 +78,85 @@ test_that("the attainment API returns what targetAttainment() returns", {
   expect_identical(again$crossing, out$crossing)
 })
 
+test_that("a drug drawn with a published covariance says so, and is the R function's answer", {
+  # Gentamicin's clearance and central volume are drawn together, with Smit
+  # 2020's covariance (pkVariabilityOmegaMatrix()).  The response has to say
+  # so: "sampled on its own" would be untrue of this drug.
+  doses <- data.frame(Drug = "gentamicin", Time = 0, Dose = 350, Units = "mg", stringsAsFactors = FALSE)
+  out <- attainment(doses = list(list(Drug = "gentamicin", Time = 0, Dose = 350, Units = "mg")),
+                    duration = 24, output = list(interval = 4), target = 1)
+  Omega <- pkVariabilityOmegaMatrix("gentamicin")
+  expect_gt(abs(Omega["cl1", "v1"]), 0)
+  expect_equal(out$attainment$parameterCorrelation, "as published")
+  expect_equal(nrow(out$correlations), 1)
+  expect_equal(out$correlations$Parameters, "CL1:V1")
+  expect_equal(out$correlations$Covariance, Omega["cl1", "v1"])
+  expect_equal(out$correlations$Correlation,
+               Omega["cl1", "v1"] / sqrt(Omega["cl1", "cl1"] * Omega["v1", "v1"]))
+  expect_equal(out$correlations$Correlation, 0.67, tolerance = 0.01)
+  expect_equal(out$correlations$PMID, 32785707)
+  expect_match(out$correlations$Source, "Smit 2020", fixed = TRUE)
+  expect_match(out$caveats[3],
+               "Sampled with the covariance this drug's source prints between CL1 and V1 (correlation 0.67).",
+               fixed = TRUE)
+  # both of its sampled parameters are in the pair, so nothing is on its own
+  expect_no_match(out$caveats[3], "on its own", fixed = TRUE)
+  expect_no_match(out$caveats[3], "optimistic", fixed = TRUE)
+  # the other three statements are the same for every drug
+  expect_identical(out$caveats[c(1, 2, 4)], attainmentBaseline()$caveats[c(1, 2, 4)])
+  # and the numbers are the correlated draw's, as the R function gives them
+  direct <- suppressMessages(targetAttainment(
+    doses, noEvents, 70, 170, 40, "male", 1440, "gentamicin", target = 1,
+    times = out$timeseries$Time, n = 100, creatinine = 0.9))
+  expect_equal(out$timeseries$Probability, direct$probability, tolerance = 1e-12)
+  expect_equal(out$timeseries$P50, direct$p50, tolerance = 1e-8)
+  expect_true(any(out$timeseries$Probability > 0 & out$timeseries$Probability < 1))
+})
+
+test_that("the sentence on sampling follows the pairs drawn together", {
+  one <- data.frame(Parameters = "CL1:V1", Correlation = 0.5, stringsAsFactors = FALSE)
+  # two parameters, one pair: all of them
+  expect_equal(apiAttainmentSampling(one, 2),
+               "Sampled with the covariance this drug's source prints between CL1 and V1 (correlation 0.50).")
+  # four parameters, one pair: the others are still on their own, and said so
+  mixed <- apiAttainmentSampling(one, 4)
+  expect_match(mixed, "between CL1 and V1 (correlation 0.50).", fixed = TRUE)
+  expect_match(mixed, "Every other pair of parameters is sampled on its own.", fixed = TRUE)
+  expect_match(mixed, "up or down by its sign", fixed = TRUE)
+  two <- rbind(one, data.frame(Parameters = "CL2:V2", Correlation = -0.25, stringsAsFactors = FALSE))
+  expect_match(apiAttainmentSampling(two, 4),
+               "between CL1 and V1 (correlation 0.50), CL2 and V2 (correlation -0.25).", fixed = TRUE)
+  # none: by an empty table or by none at all
+  expect_match(apiAttainmentSampling(one[0, ], 2), "Each parameter is sampled on its own", fixed = TRUE)
+  expect_match(apiAttainmentSampling(NULL, 2), "Each parameter is sampled on its own", fixed = TRUE)
+
+  # the pairs are read off the matrix the samples were drawn from
+  Omega <- matrix(c(0.04, 0.012, 0, 0.012, 0.09, 0, 0, 0, 0.01), 3,
+                  dimnames = list(c("cl1", "v1", "cl2"), c("cl1", "v1", "cl2")))
+  got <- apiAttainmentCorrelations("gentamicin", Omega)
+  expect_equal(got$Parameters, "CL1:V1")
+  expect_equal(got$Correlation, 0.012 / sqrt(0.04 * 0.09))
+  expect_equal(got$Covariance, 0.012)
+  expect_equal(got$PMID, 32785707)
+  # a diagonal matrix, one parameter, or a result that carries no matrix: none
+  expect_equal(nrow(apiAttainmentCorrelations("cefazolin", diag(c(0.04, 0.09)))), 0)
+  expect_equal(nrow(apiAttainmentCorrelations("cefazolin", matrix(0.04, 1, 1))), 0)
+  expect_equal(nrow(apiAttainmentCorrelations("cefazolin", NULL)), 0)
+  # a pair the record has no row for is still listed, without a source
+  lone <- apiAttainmentCorrelations("cefazolin", Omega)
+  expect_equal(lone$Parameters, "CL1:V1")
+  expect_true(is.na(lone$Source))
+  # the record may name a pair in either order (pkVariabilityOmegaMatrix()
+  # fills both halves), and its source is found either way
+  testthat::local_mocked_bindings(pkVariabilityTable = function() data.frame(
+    drug = "adrug", parameter = "v1:cl1", scale = PK_VARIABILITY_COVARIANCE_SCALE,
+    source = "A source", pmid = 1L, stringsAsFactors = FALSE))
+  turned <- apiAttainmentCorrelations("adrug", Omega)
+  expect_equal(turned$Parameters, "CL1:V1")
+  expect_equal(turned$Source, "A source")
+  expect_equal(turned$PMID, 1L)
+})
+
 test_that("the defaults are the app's: its samples, its seed, its 95%", {
   asked <- NULL
   testthat::local_mocked_bindings(targetAttainment = function(..., n, seed) {
@@ -100,8 +179,10 @@ test_that("every response says what the number is and is not", {
   expect_equal(out$attainment$betweenOccasionVariability, "not included")
   expect_equal(out$attainment$bias, "optimistic")
   # each parameter sampled on its own, which is not part of that optimism:
-  # its direction is not known
+  # its direction is not known.  Cefazolin's record holds no covariance.
   expect_equal(out$attainment$parameterCorrelation, "not included")
+  expect_equal(nrow(out$correlations), 0)
+  expect_named(out$correlations, c("Parameters", "Correlation", "Covariance", "Source", "PMID"))
   # the residual is a measurement's error, and is not in it either
   expect_equal(out$attainment$residualError, "not included")
   # the crossing is rounded down to 5 minutes, never to the minute
@@ -117,10 +198,12 @@ test_that("every response says what the number is and is not", {
   # the independence is not called optimistic, its direction being unrecorded
   expect_no_match(out$caveats[2], "sampled on its own", fixed = TRUE)
   expect_match(out$caveats[3], "sampled on its own", fixed = TRUE)
-  expect_match(out$caveats[3], "no covariance between them is used", fixed = TRUE)
-  # said of what is done, not of what the sources print: gentamicin's prints one
-  expect_match(out$caveats[3], "even where a source prints one", fixed = TRUE)
+  # said of this drug's record, never of what sources print or of every drug:
+  # gentamicin's source prints a covariance, and it is used
+  expect_match(out$caveats[3], "the record of this drug's published variability holds no covariance",
+               fixed = TRUE)
   expect_no_match(out$caveats[3], "sources print the variability of each and no", fixed = TRUE)
+  expect_no_match(out$caveats[3], "even where a source prints one", fixed = TRUE)
   expect_match(out$caveats[3], "up or down by its sign", fixed = TRUE)
   expect_no_match(out$caveats[3], "optimistic", fixed = TRUE)
   expect_match(out$caveats[4], "rounded down to 5 minutes", fixed = TRUE)

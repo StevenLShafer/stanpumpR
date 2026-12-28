@@ -824,15 +824,22 @@ number needs them:
    share before the second dose by about five points. The residual error of
    a measurement is deliberately not included: it does not change the
    patient's true concentration.
-3. **Each parameter is sampled on its own.** No covariance between the
-   parameters is used. Most sources print the variability of each parameter
-   and no covariance between them; where one does (gentamicin's), it is not
-   yet used. So part of the spread is that assumption and not the drug. This
+3. **Each parameter is sampled on its own, unless the drug's source prints
+   a covariance.** Most sources print the variability of each parameter and
+   no covariance between them, and for those drugs each parameter is sampled
+   alone, so part of the spread is that assumption and not the drug. This
    is not an optimism: a correlation moves the share up or down by its sign.
    For the request above a correlation of 0.7
    between clearance and central volume would raise the share before the
    second dose by about six points, and one of -0.7 would lower it by about
-   five.
+   five. Where a covariance has been read in the drug's source, the two
+   parameters are sampled together with it: gentamicin's clearance and
+   central volume are, at a correlation of 0.67. The response says which
+   was done for the drug asked about: `correlations` lists each pair sampled
+   together (`Parameters`, `Correlation`, `Covariance`, `Source`, `PMID`)
+   and is empty when there is none, `attainment.parameterCorrelation` is
+   `"as published"` or `"not included"`, and the third of the `caveats`
+   says it in a sentence.
 4. **The crossing time is far noisier than the probability**, the share
    being nearly flat where it crosses. It is rounded down to 5 minutes and
    must not be reported to the minute. `crossing.earliest` and
@@ -880,6 +887,7 @@ The response:
     {"Parameter": "CL1", "CV": 25.6, "LogSD": 0.252, "Source": "Komatsu 2024 Table 3 (version corrected 30 May 2024)", "PMID": 38771029},
     {"Parameter": "V1", "CV": 44.2, "LogSD": 0.422, "Source": "...", "PMID": 38771029}
   ],
+  "correlations": [],
   "attainment": {"basis": "a priori", "measuredConcentrations": "not used",
                  "betweenOccasionVariability": "not included", "parameterCorrelation": "not included",
                  "residualError": "not included", "bias": "optimistic",
