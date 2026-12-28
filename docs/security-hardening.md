@@ -383,6 +383,7 @@ request that adds one of the following is merged:
 | A message between windows | Check its origin and its source, and carry a token. |
 | A line in the log | No table contents, no address, nothing of a manuscript. |
 | A secret | In the host's environment or the workflow's secrets. Never as a string in R source. |
+| A dependency | Its lockfile's change runs the advisory check on the pull request. For a package that draws in the browser, also look up by hand the JavaScript library it bundles and that library's version: the check cannot see it. |
 
 Then add a test for the hostile case to `test-security-app-hardening.R`, and
 update this page.
@@ -445,9 +446,20 @@ Tests: `test-security-hardening.R`, `test-api-engines.R`, `test-api.R`,
    app answers, never by a 200.
 7. **Who can change the code.** Two people can change it directly. Anyone
    may propose a change as a pull request (`README.md`).
+8. **Every pinned dependency is looked up weekly for a published advisory**
+   (`.github/workflows/dependency-advisories.yaml`, since 2026-12-28): each
+   package and version in `renv.lock` and in the two npm lockfiles, against
+   OSV (osv.dev), which gathers GitHub's advisories and the R Consortium's
+   for CRAN and Bioconductor. It also runs on a pull request that changes a
+   lockfile, and fails when it could not ask. An advisory judged not to
+   apply is recorded with its reason in
+   `.github/dependency-advisories-accepted.csv`, which is a security
+   decision and Steven L. Shafer's to make. The script,
+   `data-raw/dependencyAdvisories.R`, says what a green run does not show;
+   section 6 repeats it.
 
-Tests: `test-workflow-security.R`, run from the checkout by
-`.github/workflows/check-standard.yaml`.
+Tests: `test-workflow-security.R` and `test-dependency-advisories.R`, run
+from the checkout by `.github/workflows/check-standard.yaml`.
 
 ## 6. What is not done, and what is accepted
 
@@ -474,6 +486,16 @@ here so that the list of defenses above is not read as complete.
   requests can occupy the four instances for the time limit.
 - **The API container's base image is named by a tag, not a digest**, and
   the API guide page carries no response headers of its own.
+- **The weekly dependency check is not a malware scan**, and four things are
+  outside it. It lists advisories somebody has published, so a package
+  nobody has reported on is absent, not cleared. It cannot see a JavaScript
+  library bundled inside an R package, which is the Handsontable case
+  itself: the advisory was against Handsontable on npm, not against
+  rhandsontable on CRAN. It does not say whether a package is still
+  maintained. And it reads the lockfiles only, so the API container's
+  packages (current CRAN binaries, not `renv.lock`'s), the pinned GitHub
+  Actions and R itself are not looked up. For R packages the advisory
+  database is young and small, so a clean answer there is weak evidence.
 - **The email limit is per worker**, so a host that runs several workers
   multiplies it. The mail provider's quota is the last line.
 - **A hand-made Visualizer run file with implausible values is drawn**, and
@@ -501,6 +523,7 @@ anything is changed, and each fix given a test that fails without it.
 - `test-security-app-hardening.R`: the app, in the order of section 2.
 - `test-security-hardening.R`: the Simulation API's bounds and strictness.
 - `test-workflow-security.R`: the deployment workflows.
+- `test-dependency-advisories.R`: the weekly advisory check, with no network.
 - `test-session-restore.R`: the kept case and the notice.
 - `test-bookmark-input-restore.R`: a link's inputs on a host that withholds
   the query string.

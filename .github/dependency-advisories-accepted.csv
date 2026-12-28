@@ -1,0 +1,14 @@
+# Advisories that stand against a pinned dependency and have been judged not to
+# apply to how stanpumpR uses it (data-raw/dependencyAdvisories.R).  A row here
+# keeps the weekly check green for that advisory and that package, so it is a
+# security decision: it is Steven L. Shafer's to make, with the reason written
+# so that somebody else can check it.  Never add a row to get a run to pass.
+#
+# id:         the advisory's id as OSV gives it, or one of its aliases (a CVE)
+# package:    the package it stands against, as the lockfile names it
+# reason:     why it does not apply here, in a sentence
+# decided_by: the person who decided
+# date:       when (YYYY-MM-DD)
+#
+# A row that no longer matches anything is reported by the check and can go.
+id,package,reason,decided_by,date
