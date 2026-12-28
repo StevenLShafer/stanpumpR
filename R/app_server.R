@@ -1220,7 +1220,8 @@ app_server <- function(input, output, session) {
       }
       # The Bayesian update's measured concentrations, read as untrusted
       # input like the tables, into the table in the format now shown
-      restoredBayes <- restoredBayesObservations(state$values$bayes, drugDefaults()$Drug)
+      restoredBayes <- restoredBayesObservations(state$values$bayes, drugDefaults()$Drug,
+                                                    drugDefaults())
       if (length(linkFactors) > 0 && nrow(restoredBayes$table) > 0) {
         moved <- restoredBayes$table$Drug %in% names(linkFactors)
         restoredBayes$table$Concentration[moved] <- restoredBayes$table$Concentration[moved] *

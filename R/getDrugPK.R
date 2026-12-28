@@ -1415,6 +1415,11 @@ getDrugPK <- function(
     }
   }
 
+  # The band the model supplies for THIS patient, in the units the library row
+  # is showing, or NULL where the row's own band governs; see the long comment
+  # on `upperTypical` below.
+  modelBand <- modelBandForRow(X$band, drugDefaults)
+
   #  thisDrug <- which(drugDefaults$Drug == drug)
   out <-
     list(
@@ -1453,9 +1458,21 @@ getDrugPK <- function(
       # teicoplaninKim's returned band does equal their row, by construction
       # in antibioticMbcBand() and held by test-antibiotic-mbc.R, but that is
       # a consistency device and not a reason to trust the other 392.)
-      upperTypical        = if (is.null(X$band)) drugDefaults$Upper   else X$band$upper,
-      lowerTypical        = if (is.null(X$band)) drugDefaults$Lower   else X$band$lower,
-      typical             = if (is.null(X$band)) drugDefaults$Typical else X$band$typical,
+      #
+      # Two rules hold it to the row, both from Devin's review of PR #1470,
+      # which landed two minutes AFTER that pull request was merged and so
+      # reached master unread (R/drugs_caffeine.R, THE BAND BELOW TERM):
+      # modelBandForRow() converts the band from the basis the model states to
+      # the units the row is SHOWING, and it yields to a row the user has
+      # edited.  Without the first, switching caffeine to ng/mL left the band
+      # at 5-20 while simCpCe() scaled the curve by 1,000 -- the same
+      # thousandfold error this field was written to avoid, reintroduced
+      # through the field itself.  Without the second, a band typed into the
+      # Drug Library was silently ignored for the patients the model's band
+      # covers.
+      upperTypical        = if (is.null(modelBand)) drugDefaults$Upper   else modelBand$upper,
+      lowerTypical        = if (is.null(modelBand)) drugDefaults$Lower   else modelBand$lower,
+      typical             = if (is.null(modelBand)) drugDefaults$Typical else modelBand$typical,
       MEAC                = drugDefaults$MEAC,
       Concentration.Units = drugDefaults$Concentration.Units,
       Bolus.Units         = drugDefaults$Bolus.Units,

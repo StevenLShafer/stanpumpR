@@ -79,7 +79,7 @@ bayesObservationsToRows <- function(observations, format, reference) {
 # only the drugs of the library, complete rows, at most
 # MAX_BAYES_OBSERVATIONS of them.  `changed` says whether anything was left
 # out.
-restoredBayesObservations <- function(x, drugNames) {
+restoredBayesObservations <- function(x, drugNames, defaults = NULL) {
   if (is.null(x)) return(list(table = bayesianObservations(NULL), changed = FALSE))
   table <- tryCatch({
     if (is.list(x) && !is.data.frame(x)) x <- as.data.frame(x, stringsAsFactors = FALSE)
@@ -88,6 +88,22 @@ restoredBayesObservations <- function(x, drugNames) {
   }, error = function(e) NULL)
   if (is.null(table)) return(list(table = bayesianObservations(NULL), changed = TRUE))
   n <- if (is.data.frame(x)) nrow(x) else 0
+  # A level saved under a drug that has since been retired moves with the
+  # link's dose rows (renamedObservationDrug(), which says why the two renames
+  # differ), and its value is converted where the two rows show different
+  # concentration units.  Both pairs share units today, so the conversion is a
+  # no-op; it is here because the next rename may not, and a level read on the
+  # wrong basis is a thousandfold error of the kind PR #1470 already had.
+  saved <- table$Drug
+  table$Drug <- vapply(saved, function(d) {
+    to <- renamedObservationDrug(d)
+    if (is.null(to)) d else to
+  }, character(1), USE.NAMES = FALSE)
+  moved <- which(saved != table$Drug)
+  if (length(moved) > 0 && !is.null(defaults))
+    for (i in moved)
+      table$Concentration[i] <- table$Concentration[i] *
+        renameConcentrationScale(saved[i], table$Drug[i], defaults)
   # No later than the longest plot (BAYES_MAX_TIME): a link opened with a
   # level at 1e12 minutes, and no click, held the worker in the fit (Carbon's
   # UI audit, 2026-11-14, F1)

@@ -354,9 +354,34 @@
 # (80 kg, 186 cm, 23 years, 12 men), so with the switch on the disposition is
 # anchored at that man (cohortSizeFactors(), as metoprolol from the same
 # paper is): the reference man's volume is the published one divided by
-# 1.166, his clearance divided by 1.122 (43.3 L and 5.94 L/h).  With the
-# switch off the published values hold for everyone (legacyVolume =
-# legacyClearance = 1).  ka and F are not scaled.
+# 1.166, his clearance divided by 1.122 (43.3 L and 5.94 L/h).  ka and F are
+# not scaled.
+#
+# WITH THE SWITCH OFF the published values hold for every ADULT (legacyVolume =
+# legacyClearance = 1), which is faithful to a fit with no size covariate and
+# is what the Blanchard and Sawers check rests on: that study printed no
+# height, so the comparison runs at its own 79.5 kg with the switch off, and
+# the model reaches 0.85 of its measured area there.
+#
+# BELOW TERM POSTMENSTRUAL AGE THE FAT-FREE-MASS PATH IS USED WHATEVER THE
+# SWITCH SAYS.  Until 2026-12-28 the switch off gave a 1.1 kg neonate the adult
+# study's 50.5 L in place of about 0.95 L, so the concentration after a bolus
+# read 53 times too low -- a regression the retirement introduced, since
+# caffeineNeonatal scaled by weight with the switch off and gave 0.952 L
+# (Devin's review of PR #1470, reproduced 2026-12-28, whose own figure was
+# "about 53 times"; the exposure is wider than the migrated bookmarks it named,
+# since any preterm case with the box unticked met it).  Two fixes were
+# measured.  Scaling legacy mode by weight, pkSizeFactors()'s own default, was
+# tried first and REJECTED: it fixes the neonate (0.794 L) but moves every
+# adult who is not 70 kg, and it takes the model from 0.85 to 0.75 of
+# Blanchard's measured area -- a change that makes the drug agree WORSE with
+# the one source it was never fitted to.  Forcing the fat-free-mass path below
+# term leaves every adult exactly as published, and it is the self-consistent
+# choice besides: the maturation was estimated against caffeine() run with the
+# switch ON (data-raw/caffeineMaturation.R), so the factor only belongs on that
+# path.  The cost is that the switch does nothing below term, which is said
+# here and on the help page; a user who unticks it for a neonate is told what
+# the program does rather than shown a 53-fold error.
 #
 # PREGNANCY
 # =========
@@ -397,7 +422,11 @@ CAFFEINE_MATURATION_HILL  <- 5.41
 # in therapeuticRanges.csv.  Above term there is no band: no therapeutic range
 # is established for caffeine otherwise, and an adult drinking coffee must not
 # be shown an apnea-of-prematurity target (Shafer, 2026-12-27).
-CAFFEINE_APNEA_BAND <- list(lower = 5, typical = 12.5, upper = 20)
+# `units` is the basis the three values are stated on, which getDrugPK()
+# converts to the units the library row is showing (modelBandForRow()): mg/L is
+# numerically mcg/mL, and without the declaration a Drug Library switch to
+# ng/mL left the band a thousandfold below the curve.
+CAFFEINE_APNEA_BAND <- list(lower = 5, typical = 12.5, upper = 20, units = "mcg")
 
 # Recorded and not applied (header): Lammers' 36-hour fast on CL and V;
 # Csajka's own apparent CL/F and V/F, the fall in CL/F with oral
@@ -451,7 +480,11 @@ caffeineMaturation <- function(age, gestationalAge = NULL)
 caffeine <- function(weight, height, age, sex, adjustToFFM = TRUE,
                      gestationalAge = NULL)
 {
-  size <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
+  # Below term postmenstrual age the fat-free-mass path is used WHATEVER the
+  # switch says (see the header, WITH THE SWITCH OFF).
+  sizeFromFFM <- isTRUE(adjustToFFM) ||
+    postmenstrualAge(age, gestationalAge) < GESTATIONAL_AGE_TERM
+  size <- pkSizeFactors(weight, height, age, sex, sizeFromFFM,
                         legacyVolume = 1, legacyClearance = 1,
                         cohort = do.call(cohortSizeFactors, CAFFEINE_COHORT))
 
