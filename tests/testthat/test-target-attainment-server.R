@@ -33,8 +33,8 @@ cefazolinTable <- function(doses = c(0, 240)) {
 
 test_that("the panel is computed once and reused, and the prompt names the redose", {
   # Four samples, not TARGET_ATTAINMENT_SAMPLES: the default is 400 and would
-  # take about half a minute here.  Mocking the constant is the whole point of
-  # its being one.
+  # take about eight seconds here for each run (half a minute until
+  # 2026-12-27).  Mocking the constant is the whole point of its being one.
   local_mocked_bindings(TARGET_ATTAINMENT_SAMPLES = 4L)
   calls <- 0L
   realProcess <- processdoseTable

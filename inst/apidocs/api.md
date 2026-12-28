@@ -689,7 +689,9 @@ fail.
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/tdm/v1/fit` | The patient's own clearance and volume of one drug, from measured concentrations |
-| `GET` | `/tdm/v1/drugs` | The drugs, their dose units and concentration units; `TDMEngineR` marks those TDMEngineR's page offers |
+| `POST` | `/tdm/v1/attainment` | [The probability of target attainment](#the-probability-of-target-attainment): the share of patients like this one above a target at each time, and when that share falls below 95% |
+| `POST` | `/tdm/v1/schedule` | [Suggest a schedule](#suggest-a-schedule): the fit, then a dose schedule that holds a target for the patient the levels found |
+| `GET` | `/tdm/v1/drugs` | The drugs, their dose units and concentration units; `TDMEngineR` marks those TDMEngineR's page offers, and `Attainment` those `/tdm/v1/attainment` can compute |
 | `GET` | `/tdm/v1/health` | Liveness, with the build |
 
 It is the Bayesian update of stanpumpR's Therapeutic Drug Monitoring panel
@@ -781,6 +783,364 @@ dose recommendation.
 - `patient` echoes the weight, height, age and sex the fit used, in kg, cm
   and years; the optional covariates are applied but not echoed.
   `meta.variability` holds the three CVs used.
+
+### The probability of target attainment
+
+`POST /tdm/v1/attainment` answers the question a redose interval is chosen
+by: for a patient, a regimen and a target concentration, **what share of
+patients like this one are at or above the target at each time, and when does
+that share fall below 95%?** It is the calculation behind the app's
+*Probability of target attainment* panel and its redose prompt
+(`targetAttainment()` in R), and the same sampled patients.
+
+```json
+{
+  "patient": {"weight": 70, "height": 170, "age": 40, "sex": "male", "creatinine": 0.9},
+  "timeUnit": "hours",
+  "duration": 8,
+  "doses": [
+    {"Drug": "cefazolin", "Time": 0, "Dose": 2000, "Units": "mg"},
+    {"Drug": "cefazolin", "Time": 4, "Dose": 2000, "Units": "mg"}
+  ],
+  "output": {"interval": 1}
+}
+```
+
+**What the number is, and is not.** Every response says these four things,
+in `attainment`, `crossing` and `caveats`, because a caller acting on the
+number needs them:
+
+1. **It is a priori.** The patient's covariates and the drug's published
+   between-patient variability go in, and no measured concentration does.
+   It does not combine with an individualized fit: a patient whose
+   parameters were found from levels is no longer a draw from the
+   population, and sampling the published variability about the fitted
+   patient would overstate the spread. A request with `levels` or
+   `pkMultipliers` is therefore **refused** (400, with that reason), not
+   computed without them; `/tdm/v1/fit` gives the individualized curve.
+2. **Every probability is a little optimistic.** Between-occasion
+   variability is not included, because almost no source publishes it. For
+   the request above a 20% between-occasion CV on clearance would lower the
+   share before the second dose by about five points. The residual error of
+   a measurement is deliberately not included: it does not change the
+   patient's true concentration.
+3. **Each parameter is sampled on its own, unless the drug's source prints
+   a covariance.** Most sources print the variability of each parameter and
+   no covariance between them, and for those drugs each parameter is sampled
+   alone, so part of the spread is that assumption and not the drug. This
+   is not an optimism: a correlation moves the share up or down by its sign.
+   For the request above a correlation of 0.7
+   between clearance and central volume would raise the share before the
+   second dose by about six points, and one of -0.7 would lower it by about
+   five. Where a covariance has been read in the drug's source, the two
+   parameters are sampled together with it: gentamicin's clearance and
+   central volume are, at a correlation of 0.67. The response says which
+   was done for the drug asked about: `correlations` lists each pair sampled
+   together (`Parameters`, `Correlation`, `Covariance`, `Source`, `PMID`)
+   and is empty when there is none, `attainment.parameterCorrelation` is
+   `"as published"` or `"not included"`, and the third of the `caveats`
+   says it in a sentence.
+4. **The crossing time is far noisier than the probability**, the share
+   being nearly flat where it crosses. It is rounded down to 5 minutes and
+   must not be reported to the minute. `crossing.earliest` and
+   `crossing.latest` say how well the samples place it.
+
+The request:
+
+- `patient`, `doses`, `duration` and `timeUnit` are as for the fit: one
+  drug, at most 365 days, a `doses` field other than Drug, Time, Dose and
+  Units refused. There are no `events`.
+- **The drug** must be one whose published between-patient variability has
+  been read in its source: `GET /tdm/v1/drugs` marks them (`Attainment`;
+  cefazolin, cefepime, tobramycin and amikacin on 2026-12-27). Any other
+  drug is refused (400) and the message says why. No generic variability is
+  ever put in a drug's place, which is the difference from the fit, whose
+  prior is generic.
+- **The target**, one of:
+  - `target`, a concentration on the drug's plotted curve, in
+    `drug.ConcentrationUnits`;
+  - `mic`, for an antibiotic: the MIC as **free** drug in mg/L, which the
+    service puts on the plotted curve as it does the drug's own threshold
+    (unchanged where the curve is unbound drug, divided by the free
+    fraction where it is total drug: 8 mg/L is 10 on cefepime's curve);
+  - neither: the drug's own threshold, for an antibiotic free drug at the
+    MIC of its main organism, which `target` in the response names.
+- `probability` is the share to hold, from 0.5 to 0.99; 0.95 if omitted.
+- `samples` is the number of patients sampled, a whole number from 100 to
+  1,000; **400 if omitted, the app's own number**. See *Time and error*
+  below. `samples` x the doses given (the rows, and what scheduled rows
+  repeat to over `duration`) is 100,000 at most.
+- `seed` is the random seed, a whole number; omitted, it is the app's, so
+  the same request always returns the same answer and the patients sampled
+  are those of the app's panel.
+- `output` takes `interval` or `times`, as the fit's does, 2,000 times at
+  most.
+
+The response:
+
+```json
+{
+  "drug": {"Drug": "cefazolin", "ConcentrationUnits": "mcg/mL"},
+  "target": {"value": 2, "units": "mcg/mL", "basis": "threshold", "mic": 2,
+             "organism": "Staphylococcus aureus, methicillin-susceptible (MSSA)", "plotted": "unbound"},
+  "variability": [
+    {"Parameter": "CL1", "CV": 25.6, "LogSD": 0.252, "Source": "Komatsu 2024 Table 3 (version corrected 30 May 2024)", "PMID": 38771029},
+    {"Parameter": "V1", "CV": 44.2, "LogSD": 0.422, "Source": "...", "PMID": 38771029}
+  ],
+  "correlations": [],
+  "attainment": {"basis": "a priori", "measuredConcentrations": "not used",
+                 "betweenOccasionVariability": "not included", "parameterCorrelation": "not included",
+                 "residualError": "not included", "bias": "optimistic",
+                 "probability": 0.95, "samples": 400, "seed": 20261217,
+                 "standardError": 0.0109, "intervalLevel": 0.95},
+  "crossing": {"status": "falls", "time": 195, "earliest": 170, "latest": 205,
+               "roundedDownTo": 5, "step": 5},
+  "caveats": ["A priori: ...", "A little optimistic: ...", "Each parameter is sampled on its own: ...",
+              "The crossing time is far noisier ..."],
+  "timeseries": [
+    {"Time": 180, "Probability": 0.9625, "ProbabilityLow": 0.9391, "ProbabilityHigh": 0.9771,
+     "P05": 2.18, "P50": 5.05, "P95": 8.11},
+    {"Time": 240, "Probability": 1, "ProbabilityLow": 0.9905, "ProbabilityHigh": 1,
+     "P05": 30.1, "P50": 55.9, "P95": 106}
+  ],
+  "warnings": []
+}
+```
+
+- Times are minutes, whatever `timeUnit` was.
+- `timeseries`: `Probability` is the share of the sampled patients at or
+  above the target (0 to 1); `ProbabilityLow` and `ProbabilityHigh` are its
+  95% Monte-Carlo interval (Wilson's score interval for that many samples);
+  `P05`, `P50` and `P95` are the 5th, 50th and 95th percentiles of the
+  sampled concentrations. `?format=csv` returns this table alone.
+- `crossing.status` is `"falls"` (the share reaches `probability` and then
+  falls below it), `"held"` (it reaches it and holds it to the end of the
+  run) or `"never reached"`. Only `"falls"` has times; the others have
+  `null`.
+- `crossing.time` is the first time the share is below `probability` after
+  first reaching it, which is where a redose belongs, **rounded down to 5
+  minutes**. It is looked for every `crossing.step` minutes (5; more for a
+  run longer than 6.9 days, which `step` then says) whatever times
+  `output` asks for, so the share fell below `probability` at some time in
+  the `step` minutes before the time it is first found below. **The instant
+  before each dose is looked at as well** (0.01 minute before it): a dose's
+  own time is read after the dose, so the lowest share of a regimen of
+  boluses, the one just before a redose, is at no time a regular grid
+  holds, and a shortfall that the redose ends is a shortfall, not `"held"`.
+- `crossing.earliest` and `crossing.latest` are the ends of the stretch of
+  time about the crossing in which the Monte-Carlo interval of the share
+  includes `probability`: there the samples cannot say on which side of it
+  the true share lies, so they cannot place the crossing more closely.
+- `target.basis` is `"target"`, `"mic"` or `"threshold"`; `target.value` is
+  always on the plotted curve.
+- `variability` is what was sampled: each parameter's published
+  between-patient variability as a coefficient of variation in per cent and
+  as the standard deviation of its logarithm, with its source.
+- `attainment.standardError` is the standard error of a share equal to
+  `probability` at this number of samples, as a fraction (0.0109 is 1.1
+  points of a per cent).
+
+**Time and error.** A sampled patient is one simulation, about 0.015 s for
+the request above and a little more for a longer regimen (0.022 s for
+ninety doses over thirty days; the number of output times hardly matters),
+so the request is answered in line: there is no job to poll and nothing is
+kept between requests. The number of samples sets both the time and the
+Monte-Carlo error, and the error is in the response beside every number it
+qualifies. For the request above:
+
+| `samples` | Time, about | Standard error at 95% | `crossing.time` (`earliest` to `latest`), minutes |
+|---|---|---|---|
+| 100 | 1.5 s | 2.2 points | 215 (110 to 225) |
+| 200 | 3 s | 1.5 points | 190 (155 to 210) |
+| 400 (default) | 5 s | 1.1 points | 195 (170 to 205) |
+| 1,000 | 15 s | 0.7 points | 205 (195 to 205) |
+
+Fewer than 100 samples are not taken: with every one of *n* sampled patients
+above the target, the lower bound of the share is *n* / (*n* + 3.84), which
+passes 95% only from 73 patients. A request that would take longer than the
+service gives one request is stopped (422).
+
+The probability is a statement about patients like this one under a
+published model. It is advisory, like everything stanpumpR computes; it is
+not a dosing instruction, and how it applies to a patient is a matter of
+clinical judgement.
+
+### Suggest a schedule
+
+`POST /tdm/v1/schedule` is TDMEngineR's *Suggest a schedule* in one request:
+the fit of `/tdm/v1/fit`, and then a dose schedule from a start time on that
+holds a target, for the patient the measured levels found (with no level
+used, the model's typical patient). It is the same fit and the same schedule
+engine as the page and as stanpumpR's dialog (`tdmSchedule()` in R).
+
+The request is the fit's, with one more object, `schedule`, which may be
+left out altogether:
+
+```json
+{
+  "patient": {"weight": 70, "height": 170, "age": 60, "sex": "male"},
+  "timeUnit": "days",
+  "duration": 182,
+  "doses": [
+    {"Drug": "amiodarone", "Time": 0, "Dose": 1200, "Units": "mg/day PO"},
+    {"Drug": "amiodarone", "Time": 14, "Dose": 800, "Units": "mg/day PO"},
+    {"Drug": "amiodarone", "Time": 28, "Dose": 600, "Units": "mg/day PO"},
+    {"Drug": "amiodarone", "Time": 56, "Dose": 400, "Units": "mg/day PO"}
+  ],
+  "levels": [{"Time": 28, "Concentration": 2.8}],
+  "schedule": {"step": 100, "changeMiss": 2, "nextLevel": true}
+}
+```
+
+**What the schedule is, and is not.** Every response says these in
+`caveats`:
+
+1. **It is for the most likely patient.** The fit gives the single most
+   probable clearance and volume, and the schedule is computed for that
+   patient with no uncertainty. The next level is what corrects it.
+2. **Doses are rounded to a step**, not to the strengths the product is
+   supplied in.
+3. **It is advisory**: a suggested schedule for a clinician to judge, not a
+   prescription. stanpumpR does not control drug delivery and has not been
+   reviewed or cleared by any regulatory agency.
+
+**The rules behind the schedule are provisional.** How the schedule is
+chosen (what a change of dose costs, how the doses are rounded, where the
+next level is placed) is the first version of stanpumpR's own rules and
+will be revised; rounding to a step will become rounding to the strengths a
+product comes in. What this version fixes is the shape of the request and
+the response and what each field means. The same request may return a
+better schedule after such a revision, as it returns a different curve
+after a model is corrected. `meta.build` says which code answered.
+
+The request:
+
+- `patient`, `doses`, `levels`, `duration`, `timeUnit` and `variability`
+  are the fit's, with the same limits, and one difference: **a dose after
+  `duration` is refused** (400), where the fit ignores it with a warning. A
+  schedule keeps the doses before its start and replaces the ones from it,
+  so every dose it is given has to be inside the simulation; raise
+  `duration` to include the dose, or leave it out. There is no `output`:
+  the response carries the schedule's own series.
+- **The drug** must be one whose concentration is in proportion to its dose
+  and that has a rate unit or a repeated-dose unit to be scheduled in.
+  Refused (400, with the reason): a drug with saturable elimination or
+  dose-dependent absorption, a drug plotted as an INR or a clotting time
+  (warfarin, `heparinCPB`), an osmotic agent (mannitol), and a drug that
+  induces its own clearance (carbamazepine, 422). Warfarin and phenytoin
+  can be fitted by `/tdm/v1/fit` and not yet scheduled.
+- **The doses at or after `schedule.start` are the plan the schedule
+  replaces**; those before it are kept. The schedule may not start before
+  the last level, nor change a dose given at the last level's time.
+- `schedule`: every field is optional, and one left out takes the default
+  the page's dialog would show for this drug, these doses and these levels.
+  The defaults follow what the request does give: with a `start`, `units`
+  or `levelEvery` of its own, the reach-by and hold-to times, the
+  maintenance and the dose step are worked out from it. A field `schedule`
+  does not take is **refused** (400), not ignored, because it would change
+  what is prescribed without saying so. Times are in `timeUnit`.
+
+| Field | Meaning | Default |
+|---|---|---|
+| `start` | When the schedule starts | The last level (the next dose after it, for a repeated dose); with no level, the latest dose |
+| `units` | The dose unit the schedule is written in: one of the drug's rate units or repeated-dose units (`mg/day PO`, `mg/hr`, `mg PO bid`) | The unit of the drug's latest dose it can be scheduled in |
+| `levelEvery` | The time between levels. The dose changes only where a level is drawn. A repeated dose takes the nearest whole number of its doses | 12 hours for an intravenous unit, a week for an oral one, and never less than a repeated dose's interval |
+| `maintenance` | When the last dose of the schedule, the maintenance, starts | About midway between the reach-by and hold-to times, and no more than 15 levels after the start |
+| `reachBy` | When the target should be reached. An `"auc"` target, one number read at the course's end, has none: the response then gives the start | Three levels after the start, counted in the time between levels as it is used (a level every 18 hours of a dose given twice a day is a level a day, so three days) |
+| `holdTo` | The time the target is held to | `duration`, or four levels after `reachBy` if later |
+| `course` | `true` for a course that ends: the drug is stopped at `holdTo` and no steady state is judged | `true` where the doses already end in a stop, which then also gives `holdTo` (the stop's time) and, where `units` is left out, the unit |
+| `step` | The step doses are rounded to, in the dose unit; `0` for no rounding | 2.5 in the place below the first digit of the dose in force in that unit (25 for 400 mg/day); **no rounding where no dose has been given in that unit**, so give one |
+| `maxDose` | The largest dose allowed | None |
+| `changeMiss` | Fewer changes or closer to the target: the steady miss, in per cent of the target, that a change of dose must be worth. From 1 (closer) to 20 (fewer changes) | 5 |
+| `nextLevel` | `true` to be told when to take the next level | `false` |
+| `target` | An object, below | The drug's therapeutic range, where one is drawn |
+
+- `schedule.target`:
+  - `metric` is what the target is read as: `"concentration"` (at every
+    time), `"trough"` (before each dose), `"after"` (a stated time after
+    each dose, `after`, in `timeUnit`), `"average"` (over each dosing
+    interval), `"auc24"` (a maintenance regimen's area under the curve over
+    24 hours at steady state) or `"auc"` (the area under the curve of a
+    course, which needs `course` true; `from` is the time the course's area
+    starts).
+  - `value` is the target, and `lower` and `upper` the band it should stay
+    in, in the drug's plotted units (times hours for the two areas). A drug
+    with no therapeutic range drawn has no default and needs `value`.
+  - **The range gives these only for the reading the range itself is.** A
+    target is a number and what it is read as, together: tacrolimus's range,
+    4 to 11 ng/mL, is a range for troughs, and is no band for an area over
+    24 hours nor for the whole curve. So with `metric` left out, or the same
+    as the range's (for `"after"`, at the range's own time after the dose),
+    `value`, `lower` and `upper` default to the range's; with any other
+    `metric`, `value` is required (400 without it) and a bound left out is
+    no bound (`null` in the response), the schedule then being judged by its
+    distance from `value` alone. The response's `schedule.target` shows what
+    was used.
+
+The response:
+
+```json
+{
+  "estimate": {"updated": true, "clearance": 0.808, "volume": 0.782, "levelsUsed": 1},
+  "schedule": {"start": 40320, "units": "mg/day PO", "levelEvery": 10080, "maintenance": 171360,
+               "reachBy": 70560, "holdTo": 262080, "course": false, "step": 100, "maxDose": null,
+               "changeMiss": 2,
+               "target": {"metric": "concentration", "value": 1.5, "lower": 1, "upper": 2.5, "units": "mcg/mL"}},
+  "rows": [
+    {"Drug": "amiodarone", "Time": 40320, "Dose": 0, "Units": "mg/day PO"},
+    {"Drug": "amiodarone", "Time": 60480, "Dose": 300, "Units": "mg/day PO"}
+  ],
+  "doses": [
+    {"Drug": "amiodarone", "Time": 0, "Dose": 1200, "Units": "mg/day PO"},
+    {"Drug": "amiodarone", "Time": 20160, "Dose": 800, "Units": "mg/day PO"},
+    {"Drug": "amiodarone", "Time": 40320, "Dose": 0, "Units": "mg/day PO"},
+    {"Drug": "amiodarone", "Time": 60480, "Dose": 300, "Units": "mg/day PO"}
+  ],
+  "summary": {"inBand": 1, "highest": 1.75, "steady": 1.59, "steadyTime": 525600,
+              "halfLife": 78267, "courseEnds": null, "replaced": 2},
+  "nextLevel": {"time": 48960, "value": 1.07, "rule": "beforeChange", "change": 50400, "dose": 0},
+  "notes": ["The maintenance is judged at 1 year, still short of its steady state."],
+  "caveats": ["For the most likely patient: ...", "Doses are rounded to a step ...", "Advisory: ..."],
+  "warnings": []
+}
+```
+
+- Times are minutes, whatever `timeUnit` was.
+- `estimate` is the fit's: which patient the schedule is for.
+  `estimate.updated` false means no level was used and the schedule is the
+  typical patient's.
+- `schedule` is every entry as it was used, the defaults filled in.
+- `rows` are the dose rows the schedule writes: a stop of anything running
+  at the start that it replaces, then each dose where it changes (equal
+  neighbors joined), and for a course its stop. `doses` is the request's
+  dose table with the schedule in it, ready to send to `/simulate` or back
+  to `/tdm/v1/fit` with the next level. `summary.replaced` is how many of
+  the request's rows the schedule took the place of.
+- `segments` has one row per time the dose could change: `Dose`, as
+  rounded, and `Unrounded`, the dose before rounding.
+- `summary.inBand` is the share (0 to 1) of the target's readings between
+  `reachBy` and `holdTo` that lie in the band; `highest` is its highest
+  reading from the start on; `steady` is the maintenance's reading at
+  `steadyTime`, five half-lives after it starts (or at one year where that
+  is sooner, which `notes` then says), or `null` for a course;
+  `halfLife` is the terminal half-life in minutes.
+- `metric` (`Time`, `Value`) is the target's reading as simulated, to
+  `holdTo`. `timeseries` (`Time`, `Concentration`) is the concentration the
+  schedule predicts, from time 0; `?format=csv` returns it alone.
+- `nextLevel` is `null` unless asked for. Its `time` is when to draw the
+  level and `value` what the schedule predicts it will read; `rule` is
+  `"beforeChange"` (the last reading in time to change the dose at
+  `change`), `"steady"` or `"holdTo"`.
+- `notes` are the engine's remarks on this schedule, for example that the
+  rounding is the closest found in the time allowed rather than proven the
+  closest.
+
+What the engine itself refuses is a 422 whose message gives its reason:
+for example a start before the last level, a maintenance before the start,
+a band whose top is below the target, or more than 16 times at which the
+dose may change (the times from `start` to `maintenance`, one every
+`levelEvery`). The fit and the search each have a time limit; a typical
+request takes two to five seconds.
 
 ---
 

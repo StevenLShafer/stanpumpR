@@ -78,14 +78,39 @@
 #
 # WHAT IT COSTS
 # =============
-# One sample is a PK rebuild and a simulation: measured here on 2026-12-17,
-# 0.067 s for cefazolin over an 8-hour plot at 200 output times, of which the
-# getDrugPK() rebuild is 0.028 s and the rest is the simulation and the dose
-# table.  TARGET_ATTAINMENT_SAMPLES (400) is therefore about 27 s, which is why
-# no reactive output calls this on every redraw.  A caller that wants it on the
-# plot must cache it on a key, as processdoseTable() caches a simulation; the
-# app does (targetAttainmentRuns() in app_server.R), and the page's Working
-# cover carries the wait.
+# One sample is a PK rebuild and a simulation: 0.012 to 0.022 s here since
+# 2026-12-27 (cefazolin, cefepime, tobramycin and amikacin, from an 8-hour run
+# with two doses to a 30-day run with ninety; the number of output times
+# hardly moves it), so TARGET_ATTAINMENT_SAMPLES (400) is 5 to 9 s from a
+# script or the HTTP endpoint (cefazolin's reference regimen 5.7 s, the same
+# called directly and through the router).  That is still why no reactive
+# output calls this on every redraw.  A caller that wants it on the plot must
+# cache it on a key, as processdoseTable() caches a simulation; the app does
+# (targetAttainmentRuns() in app_server.R), and the page's Working cover
+# carries the wait.
+#
+# THE APP'S OWN PATH COSTS MORE, and each drug drawn pays its own: through
+# drugPK() and processdoseTable() under the reactive stack, 400 samples were
+# 7.8 s for cefazolin, 5.6 s for cefepime and 7.1 s for gentamicin here
+# (2026-12-27), and a redraw that recomputes all three took about 30 s on the
+# pull request's shinyapps.io preview (Devin's browser QA of PR 1469).  A
+# profile of cefazolin's on that path: the simulation 60% and the model build
+# 31%, and 36% of the whole is one line, the tidyr::gather() that makes a
+# drug's series long (finishDrugSeries() in R/simCpCe.R), whose column
+# selection walks the call stack, which under Shiny is deep (it is 20% of a
+# sample from a script).  Not changed here, that line being on every
+# simulation's path; it is where the next saving is.
+#
+# Until that day it was 0.067 s a sample and 27 s for the 400, as measured on
+# 2026-12-17 for cefazolin, and five sixths of it was not this calculation at
+# all: the model reads its band from antibioticMbcTable(), as twelve
+# antibiotics' models do, which rebuilt its constant table of some ninety rows
+# on every call (R/antibioticMbc.R, where it is now built once per process;
+# on the app's path cefazolin fell from 20.7 s to 7.8 s and gentamicin from
+# 15.6 s to 7.1 s, and cefepime, whose model does not read the table, did not
+# move).  Found by profiling a sample while the HTTP endpoint was designed
+# (apiTdmAttainment() in R/api-engines.R), whose first question was how to
+# live with 27 s.  MEASURE WHERE A COST LIES BEFORE DESIGNING AROUND IT.
 #
 # The crossing time is much noisier than the probability, because near the
 # crossing the probability curve is nearly flat: at n = 50, 100, 200 and 400 the

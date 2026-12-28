@@ -136,14 +136,28 @@ Three caveats, all stated on the help page:
 
 ### Cost, and the rule that follows from it
 
-One sample is a PK rebuild plus a simulation: 0.067 s for cefazolin over an
-8-hour plot at 200 output times, of which the `getDrugPK()` rebuild is 0.028 s.
-`TARGET_ATTAINMENT_SAMPLES` is 400, so about 27 s.
+One sample is a PK rebuild plus a simulation: 0.012 to 0.022 s since 2026-12-27,
+so `TARGET_ATTAINMENT_SAMPLES` (400) is 5 to 9 s from a script or the HTTP
+endpoint. Until that day it was 0.067 s and 27 s for cefazolin, five sixths of it
+`antibioticMbcTable()` rebuilding a constant table inside the model; the table is
+now built once per process (`R/antibioticMbc.R`), which makes every simulation of
+the twelve antibiotics whose models read their band from it cheaper (cefazolin,
+gentamicin, tobramycin and amikacin among the registry's drugs; cefepime's model
+does not read it and did not move).
+
+**The app's own path costs more, and each drug drawn pays its own.** Through
+`drugPK()` and `processdoseTable()` under the reactive stack, 400 samples were
+7.8 s for cefazolin, 5.6 s for cefepime and 7.1 s for gentamicin in a cloud
+container (20.7, 5.0 and 15.6 s before the table was kept), and a redraw that
+recomputed all three took about 30 s on a pull request's shinyapps.io preview.
+A profile of that path is in `R/targetAttainment.R` (*WHAT IT COSTS*): a third of
+a sample there is the one `tidyr::gather()` in `finishDrugSeries()`, which is
+where the next saving is.
 
 > **No reactive output may call it on every redraw.** A caller that puts it on
 > the plot must cache it on a key, as `processdoseTable()` caches a simulation.
 > `targetAttainmentRuns()` does this in `targetAttainmentCache`. Without that
-> cache a change of line type would pay 27 s again.
+> cache a change of line type would pay those seconds again, for every drug drawn.
 
 The seed is fixed (`TARGET_ATTAINMENT_SEED`) so two identical redraws cannot
 give two different probabilities. **The crossing time is much noisier than the

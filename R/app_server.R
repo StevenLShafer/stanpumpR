@@ -3313,8 +3313,10 @@ app_server <- function(input, output, session) {
   # The runs of the last draw, reused for any drug whose inputs have not
   # changed.  A plain variable, as bayesFitCache and ivSimulationCache are.
   # THIS CACHE IS NOT OPTIONAL: one run is TARGET_ATTAINMENT_SAMPLES
-  # simulations, measured at 27 s for cefazolin, so without it every redraw --
-  # a line type, the Log Y box, a hover -- would pay for it again.
+  # simulations, about 8 s for cefazolin on this path here (21 s until
+  # 2026-12-27; R/targetAttainment.R, WHAT IT COSTS), and each drug drawn pays
+  # its own, so without it every redraw -- a line type, the Log Y box, a
+  # hover -- would pay for it again.
   targetAttainmentCache <- list()
 
   targetAttainmentRuns <- reactive({

@@ -224,6 +224,60 @@ test_that("with a fixed cost per change the rounding still finds the closest, an
   expect_equal(objective(as.numeric(out)), 0.1)
 })
 
+test_that("the rounding takes fewer readings than segments", {
+  # A trough, or an interval's area, is read once for each dose, and with a
+  # level drawn at every dose there is a segment for each: the bound then has
+  # fewer rows than segments.  Its triangle had no row for the last of them
+  # and the search stopped on R's own error (found 2026-12-27 with vancomycin
+  # twice a day to an area over 24 hours, on the dialog's defaults).  Against
+  # every schedule on the step that the caps allow.
+  set.seed(3)
+  for (trial in 1:60) {
+    K <- sample(3:4, 1)
+    n <- sample(seq_len(K - 1), 1)
+    A <- matrix(runif(n * K, 0.8, 1.6), n, K)
+    target <- runif(n, 2, 5)
+    cost <- runif(1, 0.01, 0.3)
+    objective <- function(D) {
+      D <- as.matrix(D)
+      colSums((A %*% D - target)^2) + cost * tdmScheduleChanges(D)
+    }
+    limit <- function(B) vapply(seq_len(K), function(k) {
+      f <- function(d) sum(pmax(A[, k] * d - target, 0)^2) - B
+      stats::uniroot(f, c(0, 1e6), extendInt = "upX")$root
+    }, numeric(1))
+    quadratic <- list(M = A, y = target, limit = limit)
+    expect_lt(nrow(quadratic$M), K)
+    fit <- pmax(drop(solve(crossprod(A) + diag(1e-6, K), crossprod(A, target))), 0)
+    step <- runif(1, 0.8, 1.5)
+    found <- tdmScheduleRoundClosest(fit, step, NA, objective, quadratic, changeCost = cost)
+    expect_true(attr(found, "proven"))
+    # no dose can pass the cap of a schedule as close as a constant one
+    constant <- min(objective(t(matrix(rep(0:12, K), ncol = K)) * step))
+    top <- ceiling(max(limit(constant)) / step)
+    all <- t(as.matrix(expand.grid(rep(list(0:top), K)))) * step
+    expect_lte(objective(as.numeric(found)), min(objective(all)) * (1 + 1e-9) + 1e-12)
+  }
+  # One reading, three segments, nothing charged for a change.  Doses that
+  # sum to 6 are exact, which is its own proof: nothing can be closer.
+  A <- matrix(1, 1, 3)
+  exact <- function(D) colSums((A %*% as.matrix(D) - 6)^2)
+  out <- tdmScheduleRoundClosest(c(2.2, 2.2, 2.2), 1, NA, exact, list(M = A, y = 6))
+  expect_equal(sum(out), 6)
+  expect_true(attr(out, "proven"))
+  # To sum to 6.5 on whole steps, 6 and 7 are equally close and neither is
+  # exact: with a cap on each dose that is proven, and with none the search
+  # says it is not, as for any segment the bound cannot see
+  between <- function(D) colSums((A %*% as.matrix(D) - 6.5)^2)
+  capped <- list(M = A, y = 6.5, limit = function(B) rep(6.5 + sqrt(B), 3))
+  out <- tdmScheduleRoundClosest(c(2.2, 2.2, 2.2), 1, NA, between, capped)
+  expect_equal(between(as.numeric(out)), 0.25)
+  expect_true(attr(out, "proven"))
+  out <- tdmScheduleRoundClosest(c(2.2, 2.2, 2.2), 1, NA, between, list(M = A, y = 6.5))
+  expect_equal(between(as.numeric(out)), 0.25)
+  expect_false(attr(out, "proven"))
+})
+
 test_that("a slider sets the cost of a change, from fewer changes to closer to the target", {
   # Steven L. Shafer, 2026-12-14: "clinicians would welcome the choice
   # between simpler schedule (everyone's preference) and target precision".
