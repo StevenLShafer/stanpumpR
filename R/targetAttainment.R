@@ -127,16 +127,20 @@
 # other figure here was measured in, so READ A TIMING HERE AGAINST THE ONE
 # MEASURED BESIDE IT, NEVER AGAINST ANOTHER DAY'S.
 #
-# ON SHINYAPPS.IO a redraw that recomputes all three has been timed twice, by
-# Devin's browser QA of a pull request's preview, and never with both
-# changes: about 30 s on PR 1469's (the table built once, gather() still
-# there) and 57 to 58 s on PR 1474's (gather() gone, and the table still
-# rebuilt, that preview being built on master).  Here those two builds take
-# 17.3 s and 33.0 s (master with neither, 40.5 s), so that host was
-# about 1.7 times this container both times, and with both changes the
-# redraw should be about 16 s there.  That is an estimate, not a
-# measurement: A NUMBER FROM A PREVIEW IS A NUMBER FOR THE BRANCH THE PREVIEW
-# WAS BUILT FROM.
+# ON SHINYAPPS.IO a redraw that recomputes all three has been timed three
+# times, by Devin's browser QA of a pull request's preview: about 30 s on PR
+# 1469's (the table built once, gather() still there), 57 to 58 s on PR
+# 1474's (gather() gone, and the table still rebuilt, that preview being
+# built on master), and 18 to 19 s on PR 1475's, the first with both changes
+# (18.4 s when the panels were first drawn and 19.1 s after a change of
+# serum creatinine, from the input to the plot in the browser).  Here those
+# three builds take 17.3 s, 33.0 s and 9.2 s (master with neither, 40.5 s),
+# so that host was about 1.7 times this container the first two times and
+# about twice it the third: 16 s was the estimate made from the first two
+# before the third was timed.  What the browser times is the whole redraw,
+# the plot's own drawing and the round trip with it, which the figures here
+# leave out.  The 57 s was no regression: A NUMBER FROM A PREVIEW IS A NUMBER
+# FOR THE BRANCH THE PREVIEW WAS BUILT FROM.
 #
 # A profile of cefazolin's run on the app's path now: the model build 46% and
 # the simulation 44%, and no one line of either stands out as that one did.

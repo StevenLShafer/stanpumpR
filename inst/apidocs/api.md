@@ -951,7 +951,7 @@ qualifies. For the request above:
 | `samples` | Time, about | Standard error at 95% | `crossing.time` (`earliest` to `latest`), minutes |
 |---|---|---|---|
 | 100 | 1.2 s | 2.2 points | 215 (110 to 225) |
-| 200 | 3 s | 1.5 points | 190 (155 to 210) |
+| 200 | 2 s | 1.5 points | 190 (155 to 210) |
 | 400 (default) | 4 s | 1.1 points | 195 (170 to 205) |
 | 1,000 | 11 s | 0.7 points | 205 (195 to 205) |
 
