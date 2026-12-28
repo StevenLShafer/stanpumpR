@@ -83,8 +83,10 @@
 # with two doses to a 30-day run with ninety; the number of output times
 # hardly moves it), so TARGET_ATTAINMENT_SAMPLES (400) is 3 to 7 s from a
 # script or the HTTP endpoint (cefazolin's reference regimen 4.3 s, from a
-# script as from the endpoint, called directly or through the router).  That
-# is still why no reactive output calls this on every redraw.  A caller that
+# script as from the endpoint, called directly or through the router; a tenth
+# to a seventh less for a model that reads its band, since the MIC table too
+# is built once, below).  That is still why no reactive output calls this on
+# every redraw.  A caller that
 # wants it on the plot must cache it on a key, as processdoseTable() caches a
 # simulation; the app does (targetAttainmentRuns() in app_server.R), and the
 # page's Working cover carries the wait.
@@ -142,15 +144,34 @@
 # leave out.  The 57 s was no regression: A NUMBER FROM A PREVIEW IS A NUMBER
 # FOR THE BRANCH THE PREVIEW WAS BUILT FROM.
 #
-# A profile of cefazolin's run on the app's path now: the model build 46% and
-# the simulation 44%, and no one line of either stands out as that one did.
-# What is left to save is smaller and of one kind, a data frame built where
-# none is needed: antibioticMicTable() is 11% of the whole, a constant table
+# A profile of cefazolin's run on the app's path then: the model build 46% and
+# the simulation 44%, and no one line of either stood out as that one had.
+# What was left to save was smaller and of one kind, a data frame built where
+# none is needed: antibioticMicTable() was 11% of the whole, a constant table
 # rebuilt on every getDrugPK() of an antibiotic whose model reads its band
 # (antibioticMbcBand(), 16% with it), as antibioticMbcTable() was until
 # 2026-12-27; and data.frame() is another 13%, in the engine's result
 # (advanceClosedForm0(), 7%) and in finishDrugSeries()'s equiSpace and max
-# (6%).  Not changed here.
+# (6%), which is not changed.
+#
+# THE MIC TABLE IS BUILT ONCE PER PROCESS TOO, since later that day
+# (antibioticMicTableOnce in R/antibioticThresholds.R).  One build is 0.5 to
+# 0.9 ms, and a sampled patient asked for one on the app's path and for two
+# from a script or the endpoint, where simulateDrugsWithCovariates() builds a
+# patient with multipliers of their own twice: the patient's model, and the
+# population's for a TCI pump to plan on (PK$tciModel), whether or not the
+# dose table holds a target.  Measured in one process with the two by turns,
+# medians of eight runs of 400 samples: on the app's path with three drugs
+# drawn, cefazolin 2.83 s to 2.55 s and gentamicin 2.96 s to 2.77 s, and
+# cefepime, whose model does not read the table, 2.29 s and 2.35 s, so 8.1 s
+# to 7.7 s together; cefazolin's reference regimen from a script 4.44 s to
+# 3.77 s.  The tables the two give are identical.  By turns, because that
+# container's speed wandered by up to a second from one run to the next, and
+# three runs of each side by side could not see a third of a second through
+# it: A SAVING SMALLER THAN THE RUN-TO-RUN SPREAD IS MEASURED BY TURNS IN ONE
+# PROCESS.  The figures above this paragraph are from before it and were not
+# measured again.  Shipping the built table as a data file instead was
+# weighed and not done (R/antibioticThresholds.R says why).
 #
 # Until 2026-12-27 it was 0.067 s a sample and 27 s for the 400, as measured on
 # 2026-12-17 for cefazolin, and five sixths of it was not this calculation at

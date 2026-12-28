@@ -56,7 +56,27 @@
 #'   NA otherwise), \code{Threshold}, \code{MicSource} and
 #'   \code{BindingSource}
 #' @keywords internal
-antibioticMicTable <- function()
+antibioticMicTable <- function() antibioticMicTableOnce()
+
+# The table is a constant, and it is built once per process, as
+# antibioticMbcTable() is (R/antibioticMbc.R).  The values and their sources
+# stay written below, the one place they are read and reviewed.  Shipping the
+# built table as a data file instead was weighed and not done (Steven L.
+# Shafer's question of 2026-12-28, and his agreement): it would be a second
+# copy of clinical numbers to regenerate at every edit, one a pull request
+# cannot show the changes of, to save the one build a process still makes.
+# One build is 0.5 to 0.9 ms (29 rows of 11 columns), and it was made on every
+# call: a model that reads its band (antibioticMbcBand(), through
+# antibioticPlottedConcentration()) asks once on every getDrugPK(), and a
+# sampled patient of the probability of target attainment is one getDrugPK()
+# on the app's path and two from a script or the HTTP endpoint.  Measured that
+# day in one process, the two by turns, 400 samples of cefazolin went from
+# 2.83 s to 2.55 s on the app's path and from 4.44 s to 3.77 s from a script
+# (R/targetAttainment.R, WHAT IT COSTS).  test-antibiotic-thresholds.R holds
+# the kept table to a fresh build.
+antibioticMicTableOnce <- memoise::memoise(function() antibioticMicTableBuild())
+
+antibioticMicTableBuild <- function()
 {
   # The sources are written by name, so that each is checked to land on its
   # own drug.
