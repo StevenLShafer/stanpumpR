@@ -716,16 +716,20 @@ TDM_ATTAINMENT_LEVEL <- 0.95
 # of the sampled parameters is said apart from the optimism: leaving out
 # between-occasion variability can only flatter a regimen, while a
 # correlation between clearance and volume moves the share either way
-# (R/targetAttainment.R: 87% to 93% or to 82% at +/-0.7, the sign unrecorded).
+# (R/targetAttainment.R: 87% to 93% or to 82% at +/-0.7).  The sentence says
+# what is done, not what the sources print: the record of published
+# variability holds each parameter's alone, and one source does print a
+# covariance that is not yet used (gentamicin's, Smit 2020; the first wording
+# said the sources print none, CodeRabbit on PR 1469).
 apiAttainmentCaveats <- function() c(
   paste("A priori: the probability is computed from the patient's covariates and the drug's",
         "published between-patient variability. No measured concentration is used, and it",
         "cannot be combined with an individualized fit (POST /tdm/v1/fit)."),
   paste("A little optimistic: between-occasion variability is not included, because almost no",
         "source publishes it."),
-  paste("Each parameter is sampled on its own: the sources print the variability of each and no",
-        "covariance between them, and a correlation between clearance and volume would move",
-        "the probability by a few points, in a direction the sources do not report."),
+  paste("Each parameter is sampled on its own: no covariance between them is used, even where",
+        "a source prints one. A correlation between clearance and volume would move the",
+        "probability by a few points, up or down by its sign."),
   paste("The crossing time is far noisier than the probability. It is rounded down to",
         TARGET_ATTAINMENT_ROUNDING, "minutes and must not be reported to the minute;",
         "`earliest` and `latest` are the times between which the samples cannot place it."))
@@ -1219,6 +1223,10 @@ apiTdmSchedule <- function(request)
                         else NA_real_),
       from = or(minutes(target, "from", "schedule.target.from"), seed$aucFrom)))
   if (isTRUE(plan$maxDose <= 0)) apiError("`schedule.maxDose` must be above 0.")
+  # A course's area is one number, read at the course's end, and has no time
+  # to be reached by: tdmSchedule() takes the start, so `schedule`, which is
+  # every entry as used, says the start (CodeRabbit on PR 1469)
+  if (metricCode == "auc") plan$reachBy <- plan$start
   wantNext <- flag("nextLevel", FALSE)
 
   # The search, in what the service's time limit leaves after the fit

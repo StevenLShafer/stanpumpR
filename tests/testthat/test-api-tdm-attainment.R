@@ -117,8 +117,11 @@ test_that("every response says what the number is and is not", {
   # the independence is not called optimistic, its direction being unrecorded
   expect_no_match(out$caveats[2], "sampled on its own", fixed = TRUE)
   expect_match(out$caveats[3], "sampled on its own", fixed = TRUE)
-  expect_match(out$caveats[3], "no covariance", fixed = TRUE)
-  expect_match(out$caveats[3], "direction the sources do not report", fixed = TRUE)
+  expect_match(out$caveats[3], "no covariance between them is used", fixed = TRUE)
+  # said of what is done, not of what the sources print: gentamicin's prints one
+  expect_match(out$caveats[3], "even where a source prints one", fixed = TRUE)
+  expect_no_match(out$caveats[3], "sources print the variability of each and no", fixed = TRUE)
+  expect_match(out$caveats[3], "up or down by its sign", fixed = TRUE)
   expect_no_match(out$caveats[3], "optimistic", fixed = TRUE)
   expect_match(out$caveats[4], "rounded down to 5 minutes", fixed = TRUE)
   expect_match(out$caveats[4], "must not be reported to the minute", fixed = TRUE)

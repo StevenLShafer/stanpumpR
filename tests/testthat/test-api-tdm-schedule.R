@@ -168,7 +168,8 @@ test_that("each field reaches the engine as the dialog would pass it", {
   expect_equal(got$units, "mg/day PO")
   expect_equal(got$change, 14 * day)
   expect_equal(got$maintenance, 100 * day)
-  expect_equal(got$reachBy, 60 * day)
+  # a course's area has no time to be reached by: the start, as the engine takes it
+  expect_equal(got$reachBy, 30 * day)
   expect_equal(got$holdTo, 150 * day)
   expect_true(got$course)
   expect_equal(got$step, 50)
@@ -185,6 +186,9 @@ test_that("each field reaches the engine as the dialog would pass it", {
   # the fit's own drugs: the patient the level found
   expect_equal(got[[2]]$amiodarone$bayesian$clearance,
                schedulePage()$fit$drugs$amiodarone$bayesian$clearance, tolerance = 1e-8)
+  # any other reading is reached by the time given
+  got <- scheduleCaptured(scheduleRequest(schedule = list(start = 30, reachBy = 60, holdTo = 150)))
+  expect_equal(got$reachBy, 60 * day)
   # each of the API's names for what a target is read as
   for (metric in names(TDM_API_METRICS)) {
     got <- scheduleCaptured(scheduleRequest(schedule = list(
@@ -442,6 +446,28 @@ test_that("a course that ends in another unit keeps the unit chosen, and takes n
   expect_equal(other[c("start", "reachBy", "maintenance")], own[c("start", "reachBy", "maintenance")])
   # a step given is the step
   expect_equal(scheduleCaptured(course(units = "mg/m2/hr", step = 10))$step, 10)
+})
+
+test_that("a course's area has no time to be reached by, and the response says the start", {
+  # CodeRabbit on PR 1469: tdmSchedule() takes the start for an "auc" target,
+  # and `schedule` is every entry as used
+  course <- function(...) list(
+    patient = list(weight = 70, height = 170, age = 40, sex = "male"),
+    duration = 2, timeUnit = "days",
+    doses = list(list(Drug = "methotrexate", Time = 0, Dose = 1000, Units = "mg/hr"),
+                 list(Drug = "methotrexate", Time = 1, Dose = 0, Units = "mg/hr")),
+    levels = list(list(Time = 0.25, Concentration = 30)),
+    schedule = list(...))
+  area <- list(metric = "auc", value = 700, lower = 580, upper = 950)
+  out <- suppressMessages(apiTdmSchedule(scheduleParsed(course(target = area))))
+  expect_equal(out$schedule$target$metric, "auc")
+  expect_equal(out$schedule$reachBy, out$schedule$start)
+  out <- suppressMessages(apiTdmSchedule(scheduleParsed(course(target = area, reachBy = 0.75))))
+  expect_equal(out$schedule$reachBy, out$schedule$start)
+  # any other reading keeps the time chosen
+  kept <- suppressMessages(apiTdmSchedule(scheduleParsed(course(
+    target = list(value = 30, lower = 20, upper = 40), reachBy = 0.75))))
+  expect_equal(kept$schedule$reachBy, 0.75 * MINS_PER_DAY)
 })
 
 test_that("a time between levels too short to count is refused before the segments are built", {

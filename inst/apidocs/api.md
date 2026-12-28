@@ -824,10 +824,12 @@ number needs them:
    share before the second dose by about five points. The residual error of
    a measurement is deliberately not included: it does not change the
    patient's true concentration.
-3. **Each parameter is sampled on its own.** The sources print the
-   variability of each parameter and no covariance between them, so part of
-   the spread is that assumption and not the drug. This is not an optimism:
-   its direction is not known. For the request above a correlation of 0.7
+3. **Each parameter is sampled on its own.** No covariance between the
+   parameters is used. Most sources print the variability of each parameter
+   and no covariance between them; where one does (gentamicin's), it is not
+   yet used. So part of the spread is that assumption and not the drug. This
+   is not an optimism: a correlation moves the share up or down by its sign.
+   For the request above a correlation of 0.7
    between clearance and central volume would raise the share before the
    second dose by about six points, and one of -0.7 would lower it by about
    five.
@@ -1036,7 +1038,7 @@ The request:
 | `units` | The dose unit the schedule is written in: one of the drug's rate units or repeated-dose units (`mg/day PO`, `mg/hr`, `mg PO bid`) | The unit of the drug's latest dose it can be scheduled in |
 | `levelEvery` | The time between levels. The dose changes only where a level is drawn. A repeated dose takes the nearest whole number of its doses | 12 hours for an intravenous unit, a week for an oral one, and never less than a repeated dose's interval |
 | `maintenance` | When the last dose of the schedule, the maintenance, starts | About midway between the reach-by and hold-to times, and no more than 15 levels after the start |
-| `reachBy` | When the target should be reached | Three levels after the start, counted in the time between levels as it is used (a level every 18 hours of a dose given twice a day is a level a day, so three days) |
+| `reachBy` | When the target should be reached. An `"auc"` target, one number read at the course's end, has none: the response then gives the start | Three levels after the start, counted in the time between levels as it is used (a level every 18 hours of a dose given twice a day is a level a day, so three days) |
 | `holdTo` | The time the target is held to | `duration`, or four levels after `reachBy` if later |
 | `course` | `true` for a course that ends: the drug is stopped at `holdTo` and no steady state is judged | `true` where the doses already end in a stop, which then also gives `holdTo` (the stop's time) and, where `units` is left out, the unit |
 | `step` | The step doses are rounded to, in the dose unit; `0` for no rounding | 2.5 in the place below the first digit of the dose in force in that unit (25 for 400 mg/day); **no rounding where no dose has been given in that unit**, so give one |
