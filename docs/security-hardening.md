@@ -13,9 +13,11 @@ of its own.
 
 **The code and its tests are the authority.** This page is an index with a
 sentence or two on each step. A limit is named by its constant so that the
-number is read from `R/constants.R`, never from here. Every function and
-file this page names is held to the code by `test-agent-docs.R`, so a rename
-that leaves this page pointing at nothing fails that test.
+number is read from `R/constants.R`, never from here. `test-agent-docs.R`
+holds this page to the code: every function written as `name()` must be
+defined, and every repository path must exist. A rename that leaves either
+pointing at nothing fails that test. A constant's name is not checked, so a
+renamed constant has to be changed here by hand.
 
 **A step that changes is changed here in the same pull request.**
 
@@ -371,7 +373,7 @@ request that adds one of the following is merged:
 | An input a link can restore | Read it with a one-value reader. A text input joins `BOOKMARK_TEXT_INPUTS`. A control taking several values joins `bookmarkMultipleInputs()`. Fuzz it: a list, a vector, a long string. |
 | A value saved in the bookmark's `_values_` | Give it a reader of its own that rebuilds it from what can be read, and call it before anything uses the value. |
 | An input that must not travel | Add it to `bookmarksToExclude`. |
-| A number typed in a drug's units | Convert it with the Drug Library's units, on load and on a unit switch. |
+| A number typed in a drug's units | Convert it on load and on a unit switch, by the right factor of two. A range, a threshold and a TCI target move by the Drug Library's factor. A measured level is held in the unit shown, so it moves by `internationalLevelFactors()`: a level shown in molar units does not move when the library's unit does. |
 | A dialog with a grid | `tableGridRead()`, then every limit again on the server, and a notification for each refusal. |
 | An observer | No error may leave it. Check, notify, return. |
 | Work that can be long | Bound it before it starts, by a named constant. |
@@ -419,7 +421,16 @@ Tests: `test-security-hardening.R`, `test-api-engines.R`, `test-api.R`,
 1. **A pull request's preview never holds production's credentials.** It
    deploys to a separate hosting account, carries no mail credential, and is
    never built from a fork.
-2. **The jobs that hold a write token run none of the pull request's code.**
+2. **The preview's jobs that hold a write token run none of the pull
+   request's code**: the jobs that comment on the pull request and wake the
+   QA reviewer. One exception is accepted and recorded in the file itself.
+   The workflow that labels a new pull request
+   (`.github/workflows/shiny-pr-1-triage.yaml`) runs on `pull_request`, where
+   the workflow file is the branch's own, with a token that can write to
+   this repository's issues and pull requests. A branch pushed to this
+   repository could therefore edit that file to read the token. A fork never
+   reaches it, and anyone who can push a branch here can already merge to
+   master. **No deploy credential may be moved into that file.**
 3. **No workflow is triggered by `pull_request_target`.** The privileged
    half of each preview workflow runs from the default branch's own file.
    The carrier a fork can trigger holds no secret and runs nothing.
@@ -454,6 +465,10 @@ here so that the list of defenses above is not read as complete.
 - **Master and production have no required reviewer** (accepted,
   Steven L. Shafer, 2026-11-02): one compromised maintainer or agent
   identity can reach production.
+- **The labelling workflow's token can be read by a branch pushed to this
+  repository** (accepted 2026-12-23, section 5). It is scoped to this
+  repository's issues and pull requests, and the hosting tokens are not
+  exposed this way.
 - **The APIs have no authentication and no rate limit at the host**
   (decided 2026-12-27, to be revisited on real use or abuse). Four slow
   requests can occupy the four instances for the time limit.

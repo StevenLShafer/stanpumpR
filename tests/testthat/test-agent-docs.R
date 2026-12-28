@@ -227,7 +227,12 @@ test_that("every repository path the orientation documents name exists", {
   root <- agentDocsRoot()
   for (doc in AGENT_DOCS) {
     code <- agentDocCode(root, doc)
-    paths <- code[grepl("^(R|inst|tests|docs|data-raw|man|vignettes|\\.github)/[^ ]+$", code)]
+    # tools/ (the Visualizer's source) and deploy/ (the API's container)
+    # joined on 2026-12-28: docs/security-hardening.md names files in both,
+    # and its claim that its paths are held to the tree was not true of them
+    # (CodeRabbit on PR 1476).  Every such path the other documents name
+    # already existed.
+    paths <- code[grepl("^(R|inst|tests|docs|data-raw|man|vignettes|tools|deploy|\\.github)/[^ ]+$", code)]
     paths <- sub("#.*$", "", paths)              # an anchor names a section
     paths <- unique(paths[!grepl("[<>*{}]", paths)])  # a pattern, not a file
     for (path in paths)
