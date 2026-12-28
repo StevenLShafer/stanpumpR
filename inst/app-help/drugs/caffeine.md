@@ -78,11 +78,11 @@ Blanchard and Sawers (*Eur J Clin Pharmacol* 1983;24:93-98) gave ten young men, 
 
 | | Measured (Blanchard and Sawers) | stanpumpR |
 |---|---|---|
-| Area under the curve by vein | 4214 mcg·min/mL | 3576 (15% lower) |
-| Area under the curve by mouth | 4188 mcg·min/mL | 3468 (17% lower) |
-| Peak by mouth | 10.0 mcg/mL at 30 minutes | 6.8 mcg/mL at 55 minutes |
+| Area under the curve by vein | 4214 mcg·min/mL | 3663 (13% lower) |
+| Area under the curve by mouth | 4188 mcg·min/mL | 3553 (15% lower) |
+| Peak by mouth | 10.0 mcg/mL at 30 minutes | 7.0 mcg/mL at 59 minutes |
 
-Both exposures are within 17%, far inside the 35% by which people's clearance differs. The peak by mouth is lower than they measured, and it is worth saying why, because the reason given here until December 2026 was wrong. It is not that this model's volume is too large. The same authors published a second study that year, in young and elderly men, which printed its subjects' heights, so this model can be scaled to exactly those men: its volume then matches the volume they measured (627 against 613 mL/kg), and the peak by mouth still falls just as far short. A volume that agrees cannot be the cause.
+Both exposures are within 15%, far inside the 35% by which people's clearance differs. The peak by mouth is lower than they measured, and it is worth saying why, because the reason given here until December 2026 was wrong. It is not that this model's volume is too large. The same authors published a second study that year, in young and elderly men, which printed its subjects' heights, so this model can be scaled to exactly those men: its volume then matches the volume they measured (627 against 613 mL/kg), and the peak by mouth still falls just as far short. A volume that agrees cannot be the cause.
 
 Two things are. Their caffeine was dissolved in water and absorbed much faster than in Csajka's study, which the model takes its absorption rate from. And part of the gap is not absorption at all: even if the whole dose appeared in the blood instantly, this model would reach 7.7 of their 9.1 mcg/mL, because they absorbed slightly more than all of it (their bioavailability was 109%) and their figure is the average of ten curves each fitted separately, which peaks higher than the average curve does. Csajka's own oral model gave 9.1 mcg/mL.
 

@@ -77,7 +77,7 @@
 # oral curve on Lammers' disposition, with Csajka's ka and F 0.97, has 0.81
 # of the area of Csajka's own oral fit (CL/F 6.13 against 4.98 L/h) and 0.86
 # of its peak, at the same time (54 against 55 min).  Against Blanchard and
-# Sawers' measurements (below) its oral area is 0.83 of theirs where
+# Sawers' measurements (below) its oral area is 0.85 of theirs where
 # Csajka's fit gave 1.14: the same size of difference, the other way, and
 # well inside either study's 35-38% between-subject variability in
 # clearance.  Its oral peak is 0.68 of theirs (Csajka's 0.92).
@@ -150,13 +150,14 @@
 # to 24 h.  Table 1, normalized to exactly 5 mg/kg: AUC 4213.8 mcg.min/mL
 # intravenously (clearance 1.19 mL/min/kg, 5.66 L/h at 79.5 kg) and 4188.2
 # by mouth; F 108.3 +/- 3.6%; oral Cmax 10.0 mcg/mL at 29.8 min.  At 79.5
-# kg and 5 mg/kg, with the published values (the switch off, there being no
-# height), this file gives:
+# kg and 5 mg/kg, taking 180 cm (no height is printed), this file gives:
 #
-#     intravenous, over 30 min    AUC 3576, 0.85 of Blanchard's (Lammers' CL
-#                                 6.67 L/h against 5.66)
-#     by mouth                    AUC 3468, 0.83 of Blanchard's; Cmax 6.8
-#                                 against 10.0, at 55 min against 29.8
+#     intravenous, over 30 min    AUC 3663, 0.87 of Blanchard's (this model's
+#                                 CL 6.51 L/h against their 5.66; these men
+#                                 are Lammers' own cohort, so they receive
+#                                 within 2.4% of its published 6.67)
+#     by mouth                    AUC 3553, 0.85 of Blanchard's; Cmax 6.98
+#                                 against 10.0, at 59 min against 29.8
 #
 # Two limits.  Five of Blanchard's ten intravenous curves, sampled every 5
 # minutes during the infusion of about 390 mg, needed two compartments, so a
@@ -519,7 +520,11 @@ caffeine <- function(weight, height, age, sex, adjustToFFM = TRUE,
   reference <- paste0(
     "Lammers LA et al., Clin Pharmacokinet 2017;56:1231-1244: one compartment in 12 ",
     "healthy men given caffeine intravenously and by mouth, CL 6.67 L/h, V 50.5 L, F 0.97",
-    if (isTRUE(adjustToFFM)) ", scaled by fat-free mass about the cohort's 80 kg man" else "",
+    # unconditional: the switch is inert for this drug, so the reference must
+    # describe the scaling that actually happened either way (CodeRabbit on
+    # PR #1477 -- with the box unticked it printed the published 50.5 L and
+    # said nothing of the 43.3 L the reference man receives)
+    ", scaled by fat-free mass about the cohort's 80 kg man",
     ". https://doi.org/10.1007/s40262-017-0515-7 ",
     "Oral absorption ka 0.064 /min: Csajka C et al., Br J Clin Pharmacol ",
     "2005;59:335-345. https://doi.org/10.1111/j.1365-2125.2005.02254.x ",

@@ -200,3 +200,40 @@ test_that("a link's factor is keyed by the name the level was saved under", {
                stringsAsFactors = FALSE), dd$Drug, dd)
   expect_equal(plain$savedDrug, "propofol")
 })
+
+test_that("the reference says the scaling happened, with the box either way", {
+  # CodeRabbit on PR #1477: the text was conditioned on `adjustToFFM`, so with
+  # the box unticked the reference printed the published 50.5 L and said
+  # nothing of the 43.3 L the reference man actually receives.  The switch is
+  # inert, so the sentence must be too.
+  for (ffm in c(TRUE, FALSE)) {
+    r <- caffeine(70, 170, 35, "male", adjustToFFM = ffm)$reference
+    expect_match(r, "scaled by fat-free mass about the cohort's 80 kg man", fixed = TRUE)
+  }
+})
+
+test_that("the Blanchard figures the help page quotes are the ones the model gives", {
+  # the page's validation table stated 3576/3468 and a 6.8 peak, computed under
+  # the published-values path, and after 8d15849f its own prose a few lines
+  # below said 0.87 -- the page contradicted itself (CodeRabbit on PR #1477).
+  # These pin what it now states, so it cannot drift from the model again.
+  w <- 79.5
+  set <- caffeine(w, 180, 21.8, "male", adjustToFFM = FALSE)$PK$default
+  k <- set$cl1 / set$v1
+  sim <- function(dt) simulateDrugsWithCovariates(
+    dt, eventTableInit, w, 180, 21.8, "male", 6000, FALSE,
+    adjustToFFM = FALSE)$caffeine$wide
+  auc <- function(r) sum(diff(r$Time) * (head(r$Plasma, -1) + tail(r$Plasma, -1)) / 2) +
+    r$Plasma[nrow(r)] / k
+  iv <- auc(sim(data.frame(Drug = "caffeine", Time = c(0, 30), Dose = c(5 * w * 2, 0),
+                           Units = "mg/hr")))
+  po <- sim(data.frame(Drug = "caffeine", Time = 0, Dose = 5 * w, Units = "mg PO"))
+  expect_equal(round(iv), 3663)
+  expect_equal(round(auc(po)), 3553)
+  expect_equal(round(max(po$Plasma), 1), 7.0)
+  expect_equal(round(po$Time[which.max(po$Plasma)]), 59)
+  # and the companion paper's comparison is untouched by the change, that one
+  # having always scaled to its subjects' own printed heights
+  young <- caffeine(74.36, 178.0, 20.45, "male", adjustToFFM = FALSE)$PK$default
+  expect_equal(round(young$v1 / 74.36 * 1000), 627)
+})
