@@ -147,14 +147,18 @@ the twelve antibiotics whose models read their band from it cheaper (cefazolin,
 gentamicin, tobramycin and amikacin among the registry's drugs; cefepime's model
 does not read it and did not move).
 
-**The app's own path costs more, and each drug drawn pays its own.** Through
-`drugPK()` and `processdoseTable()` under the reactive stack, 400 samples were
-7.8 s for cefazolin, 5.6 s for cefepime and 7.1 s for gentamicin in a cloud
-container (20.7, 5.0 and 15.6 s before the table was kept), and a redraw that
-recomputed all three took about 30 s on a pull request's shinyapps.io preview.
-A profile of that path is in `R/targetAttainment.R` (*WHAT IT COSTS*): a third of
-a sample there is the one `tidyr::gather()` in `finishDrugSeries()`, which is
-where the next saving is.
+**Each drug drawn pays its own, and the app's own path costs no more than a
+script's.** Through `drugPK()` and `processdoseTable()` under the reactive stack,
+400 samples are 3.2 s for cefazolin, 2.6 s for cefepime and 3.4 s for gentamicin
+in a cloud container, 9.2 s with all three drawn, and a redraw that recomputes
+all three took 18 to 19 s on a pull request's shinyapps.io preview (2026-12-28).
+Until that day the same path cost about twice as much (5.9, 5.3 and 6.1 s in the
+same container, and about 30 s on a preview), because the one `tidyr::gather()`
+in `finishDrugSeries()` cost more the deeper its caller stood; `stackSeries()`
+stands there now. A profile of that path is in `R/targetAttainment.R` (*WHAT IT
+COSTS*): the model build and the simulation in about equal parts, and the
+largest single piece left is `antibioticMicTable()`, a constant table rebuilt on
+every call, about a tenth of a sample.
 
 > **No reactive output may call it on every redraw.** A caller that puts it on
 > the plot must cache it on a key, as `processdoseTable()` caches a simulation.
