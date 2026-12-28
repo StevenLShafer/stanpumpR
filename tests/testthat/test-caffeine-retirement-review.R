@@ -237,3 +237,30 @@ test_that("the Blanchard figures the help page quotes are the ones the model giv
   young <- caffeine(74.36, 178.0, 20.45, "male", adjustToFFM = FALSE)$PK$default
   expect_equal(round(young$v1 / 74.36 * 1000), 627)
 })
+
+test_that("a rejected library row's factor reaches a renamed level, end to end", {
+  # CodeRabbit asked the author to confirm this before merging, and was right
+  # that the block above does not reach it: that one builds `linkFactors` by
+  # hand, where this drives the real chain -- a link whose caffeineNeonatal row
+  # is saved in ng AND is refused by drugLibraryProblems(), so
+  # restoredDrugLibrary() keys its units under the name the link carried.
+  dd <- getDrugDefaultsGlobal()
+  saved <- data.frame(Drug = "caffeineNeonatal", Concentration.Units = "ng",
+                      Color = "notacolour", stringsAsFactors = FALSE)
+  lib <- restoredDrugLibrary(saved, dd)
+  expect_true(length(lib$problems) > 0)                 # the row was refused
+  expect_equal(unname(lib$linkUnits[["caffeineNeonatal"]]), "ng")
+  factors <- restoredLinkFactors(lib$linkUnits, lib$table)
+  expect_equal(unname(factors[["caffeineNeonatal"]]), 0.001)
+  # and the level the link carried in ng/mL, through the restore and then the
+  # lookup exactly as app_server() does it
+  out <- restoredBayesObservations(
+    data.frame(Drug = "caffeineNeonatal", Time = 60, Concentration = 12000,
+               stringsAsFactors = FALSE), lib$table$Drug, lib$table)
+  expect_equal(out$table$Drug, "caffeine")
+  moved <- out$savedDrug %in% names(factors)
+  expect_true(all(moved))
+  conc <- out$table$Concentration
+  conc[moved] <- conc[moved] * factors[out$savedDrug[moved]]
+  expect_equal(unname(conc), 12)
+})
