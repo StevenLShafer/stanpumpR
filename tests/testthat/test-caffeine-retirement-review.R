@@ -76,7 +76,7 @@ test_that("the fat-free-mass switch does nothing, at any age", {
     expect_equal(c(off$cl1, off$v1), c(on$cl1, on$v1))
   }
   # the preterm neonate the switch used to break: 50.5 L, 53 times the retired
-  # caffeineNeonatal's 0.952 L, where the right figure is under one litre
+  # caffeineNeonatal's 0.952 L, where the right figure is under one liter
   v <- set(1.1, 38, 14 / 365.25, FALSE, 28)$v1
   expect_lt(v, 2)
   retired <- caffeineNeonatal(1.1, 38, 14 / 365.25, "male",
