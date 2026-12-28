@@ -16,7 +16,10 @@ agentDocsRoot <- function() {
 }
 
 AGENT_DOCS <- c("AGENTS.md", "docs/adding-a-drug.md", "docs/architecture.md",
-                "docs/weight-adjustment.md")
+                "docs/weight-adjustment.md",
+                # an index of the hardening steps by function and file
+                # (2026-12-28): worth nothing once its names go stale
+                "docs/security-hardening.md")
 
 agentDocCode <- function(root, doc) {
   text <- paste(readLines(file.path(root, doc), warn = FALSE, encoding = "UTF-8"),
