@@ -195,11 +195,13 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
     PK <- if (nrow(physiologyEvents) > 0)
             physiologyEventPK(function(phys) build(phys, individual), physiologyEvents)
           else build(physiology, individual)
-    if (!is.null(individual))
+    currentDT <- dose[dose$Drug == drug,]
+    # The population model is built only for a pump to plan on, so only where
+    # this drug has a target row (pumpPlansOnPopulation(), below)
+    if (pumpPlansOnPopulation(individual, currentDT$Units))
       PK$tciModel <- if (nrow(physiologyEvents) > 0) physiologyEventPK(build, physiologyEvents)
                      else build(physiology)
     pks[[drug]] <- PK
-    currentDT <- dose[dose$Drug == drug,]
     X <- simCpCe(currentDT, events, PK, maximum, plotRecovery)
 
     output <- attach(output, drug, PK, drugDefaults)
@@ -268,4 +270,30 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
   }
 
   return(foldMetabolites(output, maximum, plotRecovery))
+}
+
+#' Whether a drug's population model is needed beside the patient's own
+#'
+#' A patient given `pkMultipliers` is simulated on a model of their own, and a
+#' TCI pump still plans on the population model, as a real pump does
+#' (`PK$tciModel`, which `simCpCe()` hands `tciSchedule()`).  That is the only
+#' thing that reads it: `simCpCe()` asks for it inside its own test for a
+#' target row, and nothing it does to the dose rows before that test makes a
+#' target row out of another.  So it is built only where the drug's rows hold
+#' a target (`isTciUnit()`, the test `simCpCe()` and the Bayesian update use).
+#'
+#' Until 2026-12-29 it was built for every patient with multipliers, which is
+#' every sampled patient of `targetAttainment()` from a script and of
+#' `POST /tdm/v1/attainment`: a second build of the model per sample for a
+#' pump no such dose table has (measured in R/targetAttainment.R, *WHAT IT
+#' COSTS*).  The output is identical either way, which the test holds by
+#' putting the old rule back in this function's place.
+#'
+#' @param individual the patient's own scaling (`getDrugPK(individual =)`),
+#'   NULL for a patient who is the model's
+#' @param units the Units of this drug's dose rows
+#' @return TRUE or FALSE
+#' @noRd
+pumpPlansOnPopulation <- function(individual, units) {
+  !is.null(individual) && any(isTciUnit(units))
 }

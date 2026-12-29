@@ -139,7 +139,9 @@ Three caveats, all stated on the help page:
 One sample is a PK rebuild plus a simulation: 0.007 to 0.018 s since 2026-12-28,
 so `TARGET_ATTAINMENT_SAMPLES` (400) is 3 to 7 s from a script, the HTTP
 endpoint or the app's own path (a fifth more from a script and twice that on the
-app's path until that day, for one `tidyr::gather()` on every simulation's path:
+app's path until that day, for one `tidyr::gather()` on every simulation's path;
+and a fifth to a quarter less from a script or the endpoint since 2026-12-29, the
+population model no longer being built beside each sampled patient's own:
 `R/targetAttainment.R`, *WHAT IT COSTS*). Until 2026-12-27 it was 0.067 s and 27 s for cefazolin, five sixths of it
 `antibioticMbcTable()` rebuilding a constant table inside the model; the table is
 now built once per process (`R/antibioticMbc.R`), which makes every simulation of
