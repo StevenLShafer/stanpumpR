@@ -151,9 +151,15 @@ test_that("a width the plot cannot be drawn at is still refused", {
 })
 
 test_that("nothing but the width in force reads the page's width", {
-  # A reader of input$plotWidth would take the 0 of a hidden plot for a width
-  server <- readLines(system.file("R", "app_server.R", package = "stanpumpR"), warn = FALSE)
-  server <- server[!grepl("^\\s*#", server)]
+  # A reader of input$plotWidth would take the 0 of a hidden plot for a width.
+  # Read off the function itself, not its file: R CMD check tests the installed
+  # package, which has no R/app_server.R, and the first version of this test
+  # read that file, found nothing and failed there (pull request 1479's first
+  # check).  A deparsed body has no comments, so the ones that name the input
+  # are not counted.
+  server <- deparse(body(app_server), width.cutoff = 500L)
+  expect_gt(length(server), 1000)
+  expect_true(any(grepl("plotWidth()", server, fixed = TRUE)))
   readers <- grep("input$plotWidth", server, fixed = TRUE, value = TRUE)
   expect_identical(trimws(readers), "width <- input$plotWidth")
 })
