@@ -9,6 +9,24 @@ is_valid_number <- function(x, min = -Inf, max = Inf) {
   is.numeric(x) && length(x) == 1L && is.finite(x) && x >= min && x <= max
 }
 
+#' Whether a plot width from the page says the plot is not on screen
+#'
+#' The page measures the plot's section and sends its width
+#' (\code{input$plotWidth}, inst/www/app.js).  A section that is not shown,
+#' the Simulator's while the Help tab or Single Paper Review is open, measures
+#' 0, and nothing has been measured yet when a session starts.  Neither is a
+#' width to draw at: the plot keeps the last width measured on screen
+#' (\code{plotWidth()} in \code{app_server()}).  Any other value is a width,
+#' and is refused there if it is not one the plot can be drawn at.
+#'
+#' @param width what the page sent, or NULL
+#' @return TRUE for NULL or a single 0
+#' @noRd
+plotWidthHidden <- function(width) {
+  is.null(width) ||
+    (is.numeric(width) && length(width) == 1L && !is.na(width) && width == 0)
+}
+
 # One number from a value a browser or a link sent, or NA: anything but a
 # single number or string -- NULL, a vector, a list -- is NA.  The
 # suppressWarnings(as.numeric(x)) it replaces gives NA for most of those, but

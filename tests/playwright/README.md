@@ -11,6 +11,12 @@ the server:
   (`inst/www/table-grid.js`, `R/table-grid.R`), checked in what the grid sends
   and in what each dialog's Apply writes.
 
+Two more files are not about the grids and run with them:
+`back-navigation.test.js`, the browser's Back into the app, and
+`help-return.test.js`, the Help tab and back, where the plot must be as it
+was, with nothing said in its place (the plot's section measures 0 while it
+is hidden, `watchPlotWidth()` in `inst/www/app.js`).
+
 It was written against the rhandsontable grid first, so that its replacement
 was held to the same bar; rhandsontable was removed on 2026-11-06
 (`docs/grid-replacement.md` keeps what it failed).
