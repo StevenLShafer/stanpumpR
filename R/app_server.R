@@ -3446,9 +3446,30 @@ app_server <- function(input, output, session) {
     BLANK_LINES_MESSAGE
   })
 
+  # The width the plot is drawn at: what the page last measured while the plot
+  # was on screen.  The page sends the width of the plot's section as
+  # input$plotWidth (inst/www/app.js), and a section that is not shown, the
+  # Simulator's while the Help tab or Single Paper Review is open, measures 0.
+  # Read as a width, that 0 was "Invalid plot width.": coming back from Help
+  # showed "The simulation could not be drawn. Invalid plot width." until the
+  # real width arrived and the whole plot had been built and drawn again
+  # (Devin's browser QA of pull request 1478, 2026-12-28; reproduced on master
+  # with one propofol scenario).  A 0 now changes nothing here, and the same
+  # width sent again on the way back is no change either, so nothing is
+  # rebuilt.  The page no longer sends the 0, but a browser may hold app.js as
+  # it was (it is loaded with no version in its address), which is why the
+  # rule is kept here as well.  READ THE PLOT'S WIDTH AS plotWidth(), NEVER
+  # input$plotWidth.
+  plotWidth <- reactiveVal(NULL)
+  observe({
+    width <- input$plotWidth
+    if (plotWidthHidden(width)) return()
+    plotWidth(width)
+  }, priority = 10)
+
   simulationPlotRetval <- reactive({
-    req(input$plotWidth)
-    if (!is_valid_number(input$plotWidth, MIN_PLOT_WIDTH, MAX_PLOT_WIDTH)) {
+    req(plotWidth())
+    if (!is_valid_number(plotWidth(), MIN_PLOT_WIDTH, MAX_PLOT_WIDTH)) {
       stop(safeError("Invalid plot width."))
     }
     if (!is_valid_number(input$yaxisHeight, MIN_YAXIS_HEIGHT, MAX_YAXIS_HEIGHT)) {
@@ -3522,7 +3543,7 @@ app_server <- function(input, output, session) {
         typical = typical,
         logY = logY,
         yAxisHeight = input$yaxisHeight,
-        width = input$plotWidth,
+        width = plotWidth(),
         # renderPlot() draws at the screen's pixel ratio, which is what the
         # graphics device's limit is measured against (maxPlotDevicePixels())
         pixelRatio = if (is.null(session$clientData$pixelratio)) 1 else session$clientData$pixelratio,
@@ -3696,7 +3717,7 @@ app_server <- function(input, output, session) {
   })
 
   output$exportImage <- exportDownload("png", function(file) {
-    writePlotImage(plotObjectReactive(), file, height = plotHeight(), width = input$plotWidth)
+    writePlotImage(plotObjectReactive(), file, height = plotHeight(), width = plotWidth())
   })
 
   # Email: the three files, with a link that reopens the simulation.
@@ -3784,7 +3805,7 @@ app_server <- function(input, output, session) {
           allResults = allResultsReactive(),
           plotResults = plotResultsReactive(),
           height = plotHeight(),
-          width = input$plotWidth,
+          width = plotWidth(),
           slide = as.numeric(input$sendSlide),
           drugs = drugs(),
           email_username = config$email_username,

@@ -13,19 +13,43 @@ $(document).on('shiny:sessioninitialized', function(event) {
   }
 
   // send shiny the width of the plot section
-  const plotBox = document.getElementById('plotContainer');
-  let plotBoxTimeout = null;
-  const ro = new ResizeObserver(entries => {
-    for (let entry of entries) {
-      const newWidth = entry.contentRect.width;
-      clearTimeout(plotBoxTimeout);
-      plotBoxTimeout = setTimeout(function() {
-        Shiny.setInputValue('plotWidth', newWidth);
-      }, 100);
-    }
-  });
-  ro.observe(plotBox);
+  watchPlotWidth(document.getElementById('plotContainer'));
 });
+
+// The width of the plot's section, which the server draws the plot at
+// (input$plotWidth).  A section that is not on screen measures 0: the
+// Simulator's, while the Help tab or Single Paper Review is open.  That is
+// not a width, and it was sent as one, so the server called the plot's width
+// invalid, and coming back from Help showed "The simulation could not be
+// drawn. Invalid plot width." until the real width had been sent again and
+// the plot drawn again, which with a slow plot is seconds (Devin's browser QA
+// of pull request 1478, 2026-12-28; reproduced on a plain propofol scenario).
+// It is no longer sent: the width the server holds is still the plot's, and
+// coming back, the same width being no change, redraws nothing.  The server
+// reads a 0 the same way (plotWidthHidden() in R/utils.R), for a browser that
+// still holds this file as it was.
+var PLOT_WIDTH_DELAY = 100;   // ms without a new width before one is sent
+function plotWidthOnScreen(width) {
+  return typeof width === 'number' && isFinite(width) && width > 0;
+}
+function watchPlotWidth(box) {
+  if (!box) return null;
+  var timer = null;
+  var observer = new ResizeObserver(function(entries) {
+    entries.forEach(function(entry) {
+      var width = entry.contentRect.width;
+      // A width measured just before the section was hidden is still the
+      // plot's, so a 0 leaves it waiting to be sent
+      if (!plotWidthOnScreen(width)) return;
+      clearTimeout(timer);
+      timer = setTimeout(function() {
+        Shiny.setInputValue('plotWidth', width);
+      }, PLOT_WIDTH_DELAY);
+    });
+  });
+  observer.observe(box);
+  return observer;
+}
 
 // The Max time and Min time sliders (R/app_ui.R) hold minutes, as the
 // server, bookmarks and scenarios read them; they are shown in the Time
