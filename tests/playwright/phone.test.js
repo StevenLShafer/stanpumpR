@@ -20,6 +20,16 @@
 //   tapping the next one; Enter is the desktop suite's;
 // - no clipboard: nothing here is pasted.
 //
+// One context is also what a phone's browser is: the case a visit leaves is
+// kept in the browser (R/session-restore.R, the end of inst/www/app.js), and
+// the app opened again at its bare address offers it back in a card that
+// covers the page.  Every case here but the last two is about the dose grid
+// and starts as a first visit, so the case the one before it left is
+// forgotten first (forgetKeptCase()).  Until 2026-12-29 nothing did that, and
+// from the second case on the offer lay over the startup menu's Start, so
+// seven of the eight cases timed out there: the suite predates the offer and
+// is in no default run.  The last two cases are the offer itself, by tap.
+//
 //   node tests/playwright/run.js phone.test.js
 //   STANPUMPR_PHONE=android node tests/playwright/run.js phone.test.js
 
@@ -39,6 +49,10 @@ const LOCAL_PHONES = {
 const LOCAL_PHONE = LOCAL_PHONES[process.env.STANPUMPR_PHONE || 'iphone'];
 if (!LOCAL_PHONE) throw new Error('STANPUMPR_PHONE is iphone or android');
 const APP = process.env.STANPUMPR_URL;
+// Where the page keeps the case (CASE_KEY in inst/www/app.js)
+const CASE_KEY = 'stanpumpR.case';
+// A page of the app's own origin that starts no session: its stylesheet
+const QUIET_PAGE = new URL('stanpumpr-assets/app.css', APP).href;
 
 // The startup table: propofol (bolus, infusion), fentanyl, remifentanil
 // (bolus, infusion), rocuronium; then blank rows
@@ -70,9 +84,28 @@ after(async () => {
   if (browser) await browser.close();
 });
 
-// The app loaded afresh, the startup menu's four drugs ticked and Started
-beforeEach(async () => {
-  await page.goto(APP, { waitUntil: 'load' });
+// The case the visit before left in the browser, forgotten.  The page goes
+// first to one of the app's own origin that starts no session: the session
+// before is then closed and can keep nothing more, and the storage reached
+// from there is the app's
+async function forgetKeptCase() {
+  await page.goto(QUIET_PAGE, { waitUntil: 'load' });
+  await page.evaluate(key => {
+    window.localStorage.removeItem(key);
+    window.sessionStorage.removeItem(key);
+  }, CASE_KEY);
+}
+
+// The case the browser holds for the app, or null
+async function keptCase() {
+  return page.evaluate(key => {
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  }, CASE_KEY);
+}
+
+// The startup menu's four drugs ticked and Started
+async function startWithDefaultDrugs() {
   await page.waitForSelector('#startup_ok', { timeout: 120000 });
   await page.evaluate(ds => {
     for (const d of ds) {
@@ -86,6 +119,17 @@ beforeEach(async () => {
   await waitForRows(rows => rows.length > FIRST_BLANK && rows[0][0] === 'propofol');
   await H.settle(page);
   await openDoseTable();
+}
+
+// The app loaded afresh as a first visit, the startup menu's four drugs
+// ticked and Started
+beforeEach(async () => {
+  await forgetKeptCase();
+  await page.goto(APP, { waitUntil: 'load' });
+  await startWithDefaultDrugs();
+  // a first visit is offered nothing
+  assert.equal(await page.evaluate(() => !!document.getElementById('session-restore')), false,
+               'a case was offered on a first visit');
 });
 
 // On a phone the dose table's sidebar starts collapsed: a user opens it with
@@ -340,5 +384,87 @@ describe('the dose grid on a phone', () => {
     // the grid shows the draft; the bookmark must restore the applied table
     // too (CodeRabbit, PR #697)
     assert.deepEqual((await serverState()).table[FENTANYL], ['fentanyl', '0', '357', 'mcg']);
+  });
+});
+
+// A visit that follows another in the same browser: a phone reloads the
+// page, or brings back a tab it had discarded, at the address it shows,
+// which under stanpumpR.io's frame is the bare one.  The case the visit
+// before left is offered in a card over the page, and its two buttons are
+// taps here
+describe('the case kept from the last visit, on a phone', () => {
+  // A dose applied, and the browser holding the case that has it
+  async function leaveACase(dose) {
+    await enter(FENTANYL, 2, dose);
+    await holds(FENTANYL, ['fentanyl', '0', dose, 'mcg']);
+    await page.waitForFunction(() => !document.getElementById('dosetable_apply').disabled, null, { timeout: 15000 });
+    await tapOn('#dosetable_apply');
+    await page.waitForFunction(d => decodeURIComponent(location.search).includes(d), dose, { timeout: 30000 });
+    const deadline = Date.now() + 30000;
+    let kept = null;
+    while (Date.now() < deadline) {
+      kept = await keptCase();
+      if (kept && typeof kept.url === 'string' && decodeURIComponent(kept.url).includes(dose)) return kept;
+      await page.waitForTimeout(250);
+    }
+    throw new Error('the browser never held the case; it holds ' + JSON.stringify(kept));
+  }
+
+  // The app opened again at its bare address, and the offer up
+  async function comeBack() {
+    await page.goto(APP, { waitUntil: 'load' });
+    await page.waitForSelector('#session-restore', { state: 'visible', timeout: 120000 });
+    // the startup menu arrives after the offer, and is held under it
+    await page.waitForSelector('#startup_ok', { state: 'attached', timeout: 120000 });
+    await H.settle(page, 500);
+  }
+
+  const offerButton = name => page.locator('#session-restore button').filter({ hasText: name });
+
+  test('it is offered over the startup menu, and a tap on Restore this case brings it back', async () => {
+    const kept = await leaveACase('75');
+    await comeBack();
+    const offer = await page.evaluate(() => {
+      const card = document.getElementById('session-restore');
+      const start = document.getElementById('startup_ok');
+      return {
+        text: card.textContent,
+        buttons: Array.from(card.querySelectorAll('button')).map(b => b.textContent),
+        // what is under the card cannot be reached while it is up
+        startHeld: !!start.closest('[inert]')
+      };
+    });
+    assert.match(offer.text, /Restore your case\?/);
+    assert.deepEqual(offer.buttons, ['Restore this case', 'Start fresh']);
+    assert.ok(offer.startHeld, 'the startup menu can be reached under the offer');
+    await tapOn(offerButton('Restore this case'));
+    // the page goes to the kept address, where the case is restored with no
+    // startup menu and no second offer
+    await page.waitForFunction(url => location.href === url, kept.url, { timeout: 60000 });
+    await waitForRows(rows => rows.some(r => r[0] === 'fentanyl' && r[2] === '75'), 60000);
+    await openDoseTable();
+    assert.deepEqual((await readRows())[FENTANYL], ['fentanyl', '0', '75', 'mcg']);
+    assert.deepEqual((await serverState()).table[FENTANYL], ['fentanyl', '0', '75', 'mcg']);
+    const after = await page.evaluate(() => ({
+      offer: !!document.getElementById('session-restore'),
+      menu: !!document.querySelector('.modal.show #startup_ok')
+    }));
+    assert.deepEqual(after, { offer: false, menu: false });
+  });
+
+  test('a tap on Start fresh forgets it, and the startup menu underneath then works', async () => {
+    await leaveACase('85');
+    await comeBack();
+    await tapOn(offerButton('Start fresh'));
+    await page.waitForFunction(() => !document.getElementById('session-restore'), null, { timeout: 15000 });
+    assert.equal(await keptCase(), null, 'the case was kept after Start fresh');
+    const held = await page.evaluate(() => !!document.getElementById('startup_ok').closest('[inert]'));
+    assert.equal(held, false, 'the startup menu is still held after the offer has gone');
+    // the menu the offer lay over is the ordinary one: the table it fills is
+    // the startup table, with nothing of the case that was forgotten
+    await startWithDefaultDrugs();
+    const rows = await readRows();
+    assert.deepEqual(rows[FENTANYL], ['fentanyl', '0', '0', 'mcg']);
+    assert.ok(!rows.some(r => r[2] === '85'), 'the forgotten case came back: ' + JSON.stringify(rows.slice(0, FIRST_BLANK)));
   });
 });

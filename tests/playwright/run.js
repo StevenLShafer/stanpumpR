@@ -1,11 +1,18 @@
 #!/usr/bin/env node
 // Run the browser suite: the dose grid (dose-grid.test.js), the dialogs'
-// grids (table-grid.test.js), Back into the app (back-navigation.test.js) and
-// the Help tab and back (help-return.test.js), against one app.
+// grids (table-grid.test.js), Back into the app (back-navigation.test.js),
+// the Help tab and back (help-return.test.js) and the phone suite
+// (phone.test.js), against one app.
 //
-//   node tests/playwright/run.js                       # the desktop suite
+//   node tests/playwright/run.js                       # all of it
 //   node tests/playwright/run.js dose-grid.test.js     # one of its files
-//   node tests/playwright/run.js phone.test.js         # the phone suite
+//   node tests/playwright/run.js phone.test.js         # the phone suite, as an iPhone
+//
+// With no file named the phone suite runs as an Android phone, in the
+// Chromium the other files already need; named, it runs as an iPhone, which
+// needs WebKit, unless STANPUMPR_PHONE says otherwise.  It was asked for by
+// name only until 2026-12-29, and so was not run when the page changed under
+// it: for three weeks seven of its eight cases failed unseen.
 //
 // The app runs in Shiny's test mode on port 7400.  Set STANPUMPR_URL to test
 // an app that is already running instead.  See README.md.
@@ -17,11 +24,13 @@ const path = require('path');
 const { startApp } = require('./harness');
 
 (async () => {
-  // By default, the desktop suite; the phone suite is asked for by name
   const defaults = ['dose-grid.test.js', 'table-grid.test.js', 'back-navigation.test.js',
-                    'help-return.test.js'];
-  const files = (process.argv.slice(2).length ? process.argv.slice(2) : defaults)
-    .map(f => path.join(__dirname, f));
+                    'help-return.test.js', 'phone.test.js'];
+  const named = process.argv.slice(2);
+  const files = (named.length ? named : defaults).map(f => path.join(__dirname, f));
+  const env = Object.assign({}, process.env);
+  // the whole suite needs one browser: the phone is then the Android one
+  if (!named.length && !env.STANPUMPR_PHONE) env.STANPUMPR_PHONE = 'android';
   let app = null;
   let url = process.env.STANPUMPR_URL;
   if (!url) {
@@ -37,7 +46,7 @@ const { startApp } = require('./harness');
     status = await new Promise((resolve, reject) => {
       const t = spawn(process.execPath, ['--test', '--test-concurrency=1', '--test-reporter=spec', ...files], {
         stdio: 'inherit',
-        env: Object.assign({}, process.env, { STANPUMPR_URL: url, STANPUMPR_GRID: 'native' })
+        env: Object.assign(env, { STANPUMPR_URL: url, STANPUMPR_GRID: 'native' })
       });
       t.on('error', reject);
       t.on('exit', code => resolve(code));
