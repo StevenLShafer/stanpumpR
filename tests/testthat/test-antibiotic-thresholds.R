@@ -9,6 +9,36 @@
 
 noEvents <- data.frame(Time = numeric(0), Event = character(0))
 
+test_that("the table kept for the process is the table as built", {
+  # antibioticMicTable() is built once and kept (2026-12-28: a model that
+  # reads its band asked for it on every build, twice for each sampled patient
+  # of R/targetAttainment.R, the same values each time): what is kept must be
+  # what a fresh build gives
+  expect_identical(antibioticMicTable(), antibioticMicTableBuild())
+  expect_identical(antibioticMicTable(), antibioticMicTable())
+  # a caller that changes its copy does not change the kept table
+  mine <- antibioticMicTable()
+  mine$Threshold <- -1
+  mine$MIC[mine$Drug == "cefazolin"] <- 64
+  expect_identical(antibioticMicTable(), antibioticMicTableBuild())
+  expect_equal(antibioticMic("cefazolin")$MIC, 2)
+  # and it is the kept table that is read: a drug's row, a free concentration
+  # put on the plotted curve, a band and a model build none of them build it
+  # again
+  cefazolin <- getDrugPK("cefazolin", weight = 70, height = 170, age = 40, sex = "male",
+                         drugDefaults = getDrugDefaultsGlobal())
+  testthat::local_mocked_bindings(antibioticMicTableBuild = function() stop("built again"))
+  expect_equal(antibioticMic("cefalexin")$Threshold, 4.7)
+  expect_null(antibioticMic("propofol"))
+  expect_equal(antibioticPlottedConcentration("cefalexin", 4), 4 / 0.85)
+  expect_equal(antibioticPlottedConcentration("ceftriaxone", 1), 1 + 354 / (23.7 + 1))
+  expect_equal(antibioticMbcBand("cefazolin")$principal,
+               "Staphylococcus aureus, methicillin-susceptible (MSSA)")
+  expect_identical(getDrugPK("cefazolin", weight = 70, height = 170, age = 40, sex = "male",
+                             drugDefaults = getDrugDefaultsGlobal()),
+                   cefazolin)
+})
+
 test_that("each antibiotic's default threshold is free drug at its MIC", {
   tab <- antibioticMicTable()
   dd  <- getDrugDefaultsGlobal()

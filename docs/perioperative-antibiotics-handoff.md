@@ -156,9 +156,12 @@ Until that day the same path cost about twice as much (5.9, 5.3 and 6.1 s in the
 same container, and about 30 s on a preview), because the one `tidyr::gather()`
 in `finishDrugSeries()` cost more the deeper its caller stood; `stackSeries()`
 stands there now. A profile of that path is in `R/targetAttainment.R` (*WHAT IT
-COSTS*): the model build and the simulation in about equal parts, and the
-largest single piece left is `antibioticMicTable()`, a constant table rebuilt on
-every call, about a tenth of a sample.
+COSTS*): the model build and the simulation in about equal parts. The largest
+single piece then left was `antibioticMicTable()`, a constant table rebuilt on
+every call, about a tenth of a sample; it is built once per process too since
+later that day, which took cefazolin's 400 samples from 2.83 s to 2.55 s on the
+app's path and from 4.44 s to 3.77 s from a script, measured by turns in one
+process (cefepime, whose model does not read the table, did not move).
 
 > **No reactive output may call it on every redraw.** A caller that puts it on
 > the plot must cache it on a key, as `processdoseTable()` caches a simulation.
