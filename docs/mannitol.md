@@ -488,11 +488,11 @@ with them was reported to Dr Shafer directly.
 | His point | What was done |
 |---|---|
 | His study infused over 15 minutes, which was for research; 30 minutes is the likelier length in practice. A curve "over 15 min" would be useful for teaching. | The units `g over 15 min` and `g/kg over 15 min`, alone or repeated (*Dose units*, above); the scenario `mannitol-fifteen-minutes`; the craniotomy page's *Give it faster* now uses the unit. |
-| A bolus, say over 5 minutes, would help. He teaches residents what a bolus of mannitol does: it is a vasodilator, the pressure falls for a while, and that is an effect of the intravascular osmolality which any hyperosmolar solution given rapidly has. | The units `g over 5 min` and `g/kg over 5 min`; the scenario `mannitol-bolus`. Its hemodynamics are from published work, not from his email: Coté 1979 and Ravussin 1986 and 1988 (References). |
+| A bolus, say over 5 minutes, would help. He teaches residents what a bolus of mannitol does: it is a vasodilator, the pressure falls for a while, and that is an effect of the intravascular osmolality which any hyperosmolar solution given rapidly has. | The units `g over 5 min` and `g/kg over 5 min`; the scenario `mannitol-bolus`. Its hemodynamics are from published work, not from his email: Coté 1979 and Ravussin 1986 and 1988 (References), read in full since (*The three bolus papers, read in full*, below). |
 | The baseline that can be changed is good. | Nothing to change. |
 | Obesity is not handled systematically in practice: above about 100 kg a patient is typically given one 100 g bag. | *Give one bag* on the obesity page: 100 g in the 120 kg woman (19.4 above her baseline) and in a 105 kg man (15.8). |
 | The creatinine field is welcome. Renal function has little effect on the first peak and a large one on what follows, most of all with repeated doses; a sustained, severe hyperosmolality is the real problem, with the electrolyte disturbances that come with it. | *The first peak hardly notices* on the reduced-renal-function page (299.1 against 298.7; 3.7 against 2.2 left before the second dose), and the label's warnings on sustained hyperosmolarity and electrolytes in its Background. |
-| No pharmacodynamic model of intracranial pressure is possible: the change depends entirely on the starting pressure, large when it is high, minimal when it is near normal, and it is seldom measured. | *Why no intracranial pressure is predicted* on the craniotomy page, with Ravussin 1988's two groups. No ICP model remains the decision (*Not modelled*). |
+| No pharmacodynamic model of intracranial pressure is possible: the change depends entirely on the starting pressure, large when it is high, minimal when it is near normal, and it is seldom measured. | *Why no intracranial pressure is predicted* on the craniotomy page, with Ravussin 1988's two groups and its regression of the first change on the starting pressure. No ICP model remains the decision (*Not modelled*). |
 | 320 mOsm/kg is seldom reached, except briefly with larger doses or very rapid administration; it does happen with repeated doses. | *Look for 320* and *When 320 is reached* on the craniotomy page, and the bolus page's doses that reach it (1.15 g/kg over 5 minutes, 1.7 over 15, 2.1 over 30, from a baseline of 290). With repeated doses and normal kidneys the model's mannitol alone does not reach it (peaks 18 above the baseline at 1 g/kg every 6 hours); the pages say that a measured osmolality gets there through slow clearance or a rising sodium, which the curve leaves out. |
 
 **Of the nine questions above** his review answers 4 (in practice a fixed
@@ -527,6 +527,72 @@ returning as the water mannitol drew out of cells is excreted. That is the
 limit of one constant factor already stated in section 3, and it is why the
 pages say the factor fits the first hour best. Whether the osmolality curve
 should carry a factor that rises with time is an open decision, below.
+
+**The three bolus papers, read in full** (2026-12-30). The bolus page was
+first written from the abstracts of Coté 1979 and Ravussin 1986 and 1988,
+and said so. Dr Shafer supplied the three PDFs the same day, and both pages
+that cite them were rewritten from the full texts (Coté's as page images,
+the scan having no text layer; the two Ravussin tables checked on the page
+images against the text layer). Nothing the abstracts had supplied was
+wrong. Three things they could not show changed what the pages say:
+
+- **Coté's injections took seconds.** 0.125 g/kg at 0.016 g/kg a second
+  before bypass (about 8 seconds), and 0.125 or 0.25 g/kg at 0.017, 0.014
+  and 0.008 g/kg a second on bypass (7 to 31 seconds). The 23% fall in
+  pressure was lowest at 50 ± 3 seconds and over at 83 ± 8 seconds. The
+  scenario's bolus, 1 g/kg over 5 minutes, runs in at a fifth of that rate,
+  and the page had let Coté's numbers stand for "given this fast" and "for
+  some minutes". It now gives them as what an injection over seconds does,
+  and gives Ravussin 1986 as the nearest measurement to the scenario: 1 g/kg
+  over 4 minutes in three awake volunteers, mean pressure 111 to 99 mm Hg at
+  the first measurement and 112 at the next, heart rate 63 to 93, central
+  venous pressure 2 to 11 mm Hg. Under anesthesia (Ravussin 1988, 1 g/kg
+  over 10 minutes) the pressure was 7% lower at two minutes, still lower at
+  five and back at ten, with no change in heart rate, which the authors put
+  down to anesthesia blunting the sympathetic response.
+- **Ravussin 1986 is a measured osmolality after a bolus**, the one thing
+  the model's 5-minute curve had nothing to be set against. Table 2: 299
+  mOsm/kg before, then 335, 334, 325, 322, 319, 308, 308 and 309 at 1, 2, 3,
+  5, 8, 15, 30 and 37 minutes (means of three men of 80, 75 and 80 kg; SD 1
+  to 9), with the sodium 147, then 133, 128, 132, 131, 133, 137, 139, 140
+  and the hematocrit 45, then 36, 32, 35, 36, 37, 38, 41, 43. For 1 g/kg
+  over 4 minutes in a 78 kg, 40-year-old man of 176 cm (the heights are not
+  given) the model peaks 29.5 above the baseline as the infusion ends, where
+  36 was measured; at the paper's 5 and 8 minutes it gives 13 to 17 where 23
+  and 20 were measured; from 15 minutes on the two agree within 3.5. So the
+  model is low for the first ten minutes after a fast dose, by about a fifth
+  at the peak, and right from a quarter of an hour. Coté points the same
+  way: the zero-time intercept of the rise in osmolality was 20.1 mOsm/L
+  after 0.125 g/kg before bypass (14, 21.1 and 22.7 in the bypass groups),
+  where the model's mixing volume gives 9. This is what a mammillary model
+  does with a fast input: its central volume is mixed at once, and the
+  first minutes of a real injection are not. Ravussin sampled arterial
+  blood, as Kaneda did; Coté does not say where his samples were drawn. The bolus page gives the table and says the peak is
+  probably low; the model was not changed (*Open decisions*, below).
+- **The paper's clock is stated two ways.** Ravussin 1986's Methods, and
+  the footnotes of its Tables 3 to 5, set "Time 0" one minute after the
+  START of the infusion; its abstract and its figures' axes say "after
+  infusion". On the Methods' reading the first three samples of the 4-minute
+  infusion in people were taken 2, 3 and 4 minutes into it, and the
+  osmolality fell from 335 to 325 while mannitol was still running in, with
+  the sodium and the hematocrit past their lowest a minute before the end;
+  a steady infusion cannot do that. The 1988 paper describes the same delay
+  in its dogs as being "to allow mixing of the mannitol with the blood
+  volume", which also reads as a delay after the infusion. Claude's reading
+  is that the clock ran from one minute after the infusion ended; the page
+  does not choose, and gives the model on both clocks. The conclusion above
+  holds on either.
+
+Ravussin 1988's abstract as printed says the cerebrospinal fluid pressure
+rose at once in the raised-pressure group; its text, its Table 2 and the
+journal's correction (1989;70:662) all say it fell, which is what the pages
+say. Its Figure 5 regresses the change in the first five minutes on the
+starting pressure across all 49 patients (r = 0.79; the line crosses zero at
+14.4 mm Hg), which the craniotomy page now quotes: it is the published form
+of Dr Todd's point that the response depends on where the pressure starts.
+The pressure measured was the lumbar cerebrospinal fluid pressure, in
+patients chosen to have no obstruction between the ventricles and the
+lumbar cistern.
 
 **The hover reads an osmolality to a tenth** (2026-12-30). The hover on a
 drug's panel gives the concentration to two significant figures, which for
@@ -572,15 +638,25 @@ be built ("Build both"):
    would need a source that measured mannitol, osmolality and sodium
    together for hours; Rudehill's Table 3 is one, in fifteen patients.
    Claude has not proposed a form, and nothing was changed.
-3. **The bolus as one dose only**, and **the default unit** (still g/hr,
+3. **The first ten minutes after a fast dose.** The model's peak for a
+   bolus is about a fifth below the one published measurement of one
+   (Ravussin 1986, three men), and Coté's osmolality just after an injection
+   over seconds is twice the model's (*The three bolus papers, read in
+   full*, above). The model was fitted to 15-minute infusions sampled every
+   5 minutes and says least about exactly this. The bolus page says the peak
+   is probably low and by how much. Whether anything more is wanted (a
+   front-end correction for fast doses, or only the caution) is Dr Shafer's
+   to decide; three volunteers are a thin basis for a correction, and
+   nothing was changed.
+4. **The bolus as one dose only**, and **the default unit** (still g/hr,
    where the label's 30-minute dose may be the better default): both Claude's
    choices, in *Dose units*, above.
-4. **The hover's figures.** Four significant figures for an osmolality
+5. **The hover's figures.** Four significant figures for an osmolality
    (a tenth of a mOsm/kg), two for everything else: Claude's choice of
    2026-12-30, above. Whether other panels with a large baseline under a
    small change (an ACT in seconds) should read more than two was not
    looked at.
-5. **Naming Dr Todd.** The investigators page now names him as an author of
+6. **Naming Dr Todd.** The investigators page now names him as an author of
    Kaneda 2010, which is published. The scenario pages do not attribute
    anything to his review. Whether the help should acknowledge the review is
    his and Dr Shafer's to decide.
@@ -608,7 +684,7 @@ be built ("Build both"):
 - García-Morales EJ et al. Crit Care Med 2004;32:986–991. [PMID 15071390](https://pubmed.ncbi.nlm.nih.gov/15071390/), [doi:10.1097/01.ccm.0000120057.04528.60](https://doi.org/10.1097/01.ccm.0000120057.04528.60) — the osmolar gap against measured mannitol; its value before mannitol; trough, peak and one-hour gaps and osmolalities.
 - Gondim FAA et al. J Neurosurg 2005;103:444–447. [PMID 16235675](https://pubmed.ncbi.nlm.nih.gov/16235675/), [doi:10.3171/jns.2005.103.3.0444](https://doi.org/10.3171/jns.2005.103.3.0444) — the gap before mannitol in 84 patients; gap-guided dosing in practice.
 - Dorman HR et al. Medicine (Baltimore) 1990;69:153–159. [PMID 2111870](https://pubmed.ncbi.nlm.nih.gov/2111870/), [doi:10.1097/00005792-199005000-00003](https://doi.org/10.1097/00005792-199005000-00003) — mannitol-induced renal failure and its gaps; the proposal of a gap below 55.
-- Coté CJ, Greenhow DE, Marshall BE. Anesthesiology 1979;50(1):30–35. [PMID 32802](https://pubmed.ncbi.nlm.nih.gov/32802/), [doi:10.1097/00000542-197901000-00007](https://doi.org/10.1097/00000542-197901000-00007) — transient hypotension after rapid 25% mannitol: pressure, resistance and output in patients, dose and rate in rabbits, hypertonic glucose against isotonic saline. Abstract only.
-- Ravussin P et al. J Neurosurg 1986;64(1):104–113. [PMID 3079823](https://pubmed.ncbi.nlm.nih.gov/3079823/), [doi:10.3171/jns.1986.64.1.0104](https://doi.org/10.3171/jns.1986.64.1.0104) — rapid mannitol and cerebral blood volume in dogs and three people. Abstract only.
-- Ravussin P et al. J Neurosurg 1988;69(6):869–876 (correction 1989;70:662). [PMID 3142971](https://pubmed.ncbi.nlm.nih.gov/3142971/), [doi:10.3171/jns.1988.69.6.0869](https://doi.org/10.3171/jns.1988.69.6.0869) — 1 g/kg over 10 minutes in 49 patients: the cerebrospinal fluid pressure falls when it was raised and rises briefly when it was normal. Abstract only.
+- Coté CJ, Greenhow DE, Marshall BE. Anesthesiology 1979;50(1):30–35. [PMID 32802](https://pubmed.ncbi.nlm.nih.gov/32802/), [doi:10.1097/00000542-197901000-00007](https://doi.org/10.1097/00000542-197901000-00007) — transient hypotension after rapid 25% mannitol: pressure, resistance and output in patients, dose and rate in rabbits, hypertonic glucose against isotonic saline. Read in full, as page images, on the PDF Dr Shafer supplied on 2026-12-30.
+- Ravussin P et al. J Neurosurg 1986;64(1):104–113. [PMID 3079823](https://pubmed.ncbi.nlm.nih.gov/3079823/), [doi:10.3171/jns.1986.64.1.0104](https://doi.org/10.3171/jns.1986.64.1.0104) — 1 g/kg over 4 minutes in three awake volunteers and 2 g/kg over 3 minutes in five dogs: cerebral blood volume, pressures, heart rate, and the osmolality, sodium and hematocrit to 37 minutes (Tables 1 and 2). Read in full on the PDF Dr Shafer supplied on 2026-12-30.
+- Ravussin P et al. J Neurosurg 1988;69(6):869–876 (correction 1989;70:662). [PMID 3142971](https://pubmed.ncbi.nlm.nih.gov/3142971/), [doi:10.3171/jns.1988.69.6.0869](https://doi.org/10.3171/jns.1988.69.6.0869) — 1 g/kg over 10 minutes in 49 patients: the lumbar cerebrospinal fluid pressure falls when it was raised and rises briefly when it was normal (Table 2; Figure 5's regression on the starting pressure). Read in full on the PDF Dr Shafer supplied on 2026-12-30.
 - Kobayashi et al. Acta Neurochir Suppl 1994;60:538–540. [PMID 7976642](https://pubmed.ncbi.nlm.nih.gov/7976642/), [doi:10.1007/978-3-7091-9334-1_148](https://doi.org/10.1007/978-3-7091-9334-1_148) — mannitol gradient and ICP.
