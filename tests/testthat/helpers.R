@@ -446,3 +446,57 @@ skipWithoutNode <- function() {
   skip_on_cran()
   skip_if(!nzchar(Sys.which("node")), "node is not installed")
 }
+
+
+# ---------------------------------------------------------------------------
+# Caffeine's stated figures, recomputed from the model
+#
+# test-caffeine-retirement-review.R holds the figures stated in
+# R/drugs_caffeine.R's header and in inst/app-help/drugs/caffeine.md to what
+# the model actually gives, so that a model change reddens the prose that
+# describes it.  It lives here, as applyPhysiologyInputs() does, because
+# AGENTS.md names it and test-agent-docs.R scans R/, data-raw/ and
+# tests/testthat/helper*.R for the functions the orientation names.
+# ---------------------------------------------------------------------------
+
+# Blanchard and Sawers' own men, and their measurements: the comparison both
+# the header and the help page make.  Their heights are not printed, so 180 cm
+# is this file's reading, as the header says.
+BLANCHARD <- list(weight = 79.5, height = 180, age = 21.8, sex = "male",
+                  dosePerKg = 5, areaIV = 4214, areaPO = 4188, peakPO = 10.0)
+
+caffeineStatedFigures <- function()
+{
+  b <- BLANCHARD
+  dose <- b$dosePerKg * b$weight
+  s <- caffeine(b$weight, b$height, b$age, b$sex)$PK$default
+  k <- s$cl1 / s$v1
+  ka <- s$ka_PO
+  Fo <- s$bioavailability_PO
+
+  # the oral peak, analytically: the model's own peak, not a grid sample
+  tmax <- log(ka / k) / (ka - k)
+  cmax <- (Fo * dose / s$v1) * ka / (ka - k) * (exp(-k * tmax) - exp(-ka * tmax))
+
+  # the areas.  An oral dose delivers F x dose; an intravenous one all of it,
+  # and the infusion's length does not change the area.
+  areaPO <- Fo * dose / s$cl1
+  areaIV <- dose / s$cl1
+
+  # Csajka's own oral fit, one compartment on the apparent parameters this
+  # file records and does not use
+  kc <- CAFFEINE_CSAJKA_CL_F / CAFFEINE_CSAJKA_V_F
+  tc <- log(0.064 / kc) / (0.064 - kc)
+  csajkaPeak <- (dose / CAFFEINE_CSAJKA_V_F) * exp(-kc * tc)
+  csajkaArea <- dose / CAFFEINE_CSAJKA_CL_F
+
+  list(
+    peakRatio       = cmax / b$peakPO,
+    csajkaPeakRatio = csajkaPeak / b$peakPO,
+    areaRatioPO     = areaPO / b$areaPO,
+    csajkaAreaRatio = csajkaArea / b$areaPO,
+    areaRatioIV     = areaIV / b$areaIV,
+    shortfallPO     = 1 - areaPO / b$areaPO,
+    shortfallIV     = 1 - areaIV / b$areaIV,
+    tmax = tmax, cmax = cmax, areaPO = areaPO, areaIV = areaIV)
+}

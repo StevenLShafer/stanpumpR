@@ -264,3 +264,81 @@ test_that("a rejected library row's factor reaches a renamed level, end to end",
   conc[moved] <- conc[moved] * factors[out$savedDrug[moved]]
   expect_equal(unname(conc), 12)
 })
+
+
+# ---------------------------------------------------------------------------
+# THE STATED FIGURES ARE HELD TO THE MODEL
+#
+# Twice a figure stated in prose has gone stale while the test beside it
+# pinned only the absolute numbers it was computed from.  #1477 made the
+# fat-free-mass path unconditional, moved the oral peak from 6.8 to 7.0
+# mcg/mL, updated the area ratio and the help page's table, and left line 83's
+# peak ratio at 0.68.  #1488 corrected that ratio and left the peak TIME at
+# "59 min", which was never the model's peak at all: it is the highest point
+# of the output grid, and because the curve is flat there the grid's own
+# answer flips between 49.5 and 59.1 min across patients, both straddling the
+# analytic 54.  Pinning 6.98 and 3553 did not catch either, because nothing
+# connected those numbers to the sentences about them.
+#
+# So these assertions RECOMPUTE each stated figure and require the prose to
+# state it.  A change to the model that moves a figure reddens the prose that
+# describes it, in the header and in the help page, which is the drift the two
+# commits above each introduced.  Shafer asked for this on 2026-12-30.
+#
+# The help page ships in the package, so it is checked wherever the tests run;
+# R/ does not, so the header's half is a source-checkout test and skips under
+# R CMD check, as test-carbon-repository-audit.R's ASCII sweep does.
+# ---------------------------------------------------------------------------
+
+test_that("the help page's validation table states the figures the model gives", {
+  f <- caffeineStatedFigures()
+  page <- paste(readLines(system.file("app-help", "drugs", "caffeine.md",
+                                      package = "stanpumpR"),
+                          warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+
+  # "| Peak by mouth | 10.0 mcg/mL at 30 minutes | 7.0 mcg/mL at 54 minutes |"
+  expect_match(page, sprintf("%.1f mcg/mL at %.0f minutes", f$cmax, f$tmax),
+               fixed = TRUE,
+               info = "the help table's peak by mouth no longer matches the model")
+
+  # "| Area under the curve by vein | 4214 mcg\u00b7min/mL | 3663 (13% lower) |"
+  expect_match(page, sprintf("%.0f (%.0f%% lower)", f$areaIV, 100 * f$shortfallIV),
+               fixed = TRUE,
+               info = "the help table's area by vein no longer matches the model")
+  expect_match(page, sprintf("%.0f (%.0f%% lower)", f$areaPO, 100 * f$shortfallPO),
+               fixed = TRUE,
+               info = "the help table's area by mouth no longer matches the model")
+})
+
+test_that("the header states the figures the model gives", {
+  root <- normalizePath(file.path(testthat::test_path(), "..", ".."),
+                        mustWork = FALSE)
+  if (!dir.exists(file.path(root, "R"))) skip("not a source checkout")
+  f <- caffeineStatedFigures()
+  header <- paste(readLines(file.path(root, "R", "drugs_caffeine.R"),
+                            warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+
+  # "its oral area is 0.85 of theirs where Csajka's fit gave 1.14"
+  expect_match(header, sprintf("oral area is %.2f of theirs", f$areaRatioPO),
+               fixed = TRUE, info = "the header's oral area ratio is stale")
+  expect_match(header, sprintf("fit gave %.2f", f$csajkaAreaRatio),
+               fixed = TRUE, info = "the header's Csajka area ratio is stale")
+
+  # "Its oral peak is 0.70 of theirs (Csajka's 0.92)."
+  expect_match(header, sprintf("oral peak is %.2f of theirs", f$peakRatio),
+               fixed = TRUE, info = "the header's oral peak ratio is stale")
+  expect_match(header, sprintf("(Csajka's %.2f)", f$csajkaPeakRatio),
+               fixed = TRUE, info = "the header's Csajka peak ratio is stale")
+
+  # the validation block: "AUC 3663, 0.87 of Blanchard's", "AUC 3553, 0.85 of
+  # Blanchard's; Cmax 6.98", "at 54 min against 29.8"
+  expect_match(header, sprintf("AUC %.0f, %.2f of Blanchard's", f$areaIV, f$areaRatioIV),
+               fixed = TRUE, info = "the header's intravenous area is stale")
+  expect_match(header, sprintf("AUC %.0f, %.2f of Blanchard's", f$areaPO, f$areaRatioPO),
+               fixed = TRUE, info = "the header's oral area is stale")
+  expect_match(header, sprintf("Cmax %.2f", f$cmax),
+               fixed = TRUE, info = "the header's oral Cmax is stale")
+  expect_match(header, sprintf("at %.0f min against", f$tmax),
+               fixed = TRUE,
+               info = "the header's oral peak TIME is stale (it is the analytic peak, not a grid sample)")
+})
