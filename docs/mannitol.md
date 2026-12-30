@@ -528,6 +528,19 @@ limit of one constant factor already stated in section 3, and it is why the
 pages say the factor fits the first hour best. Whether the osmolality curve
 should carry a factor that rises with time is an open decision, below.
 
+**The hover reads an osmolality to a tenth** (2026-12-30). The hover on a
+drug's panel gives the concentration to two significant figures, which for
+an osmolality is the nearest 10 mOsm/kg: the peak of the 5-minute dose, 316
+on its page, read "320", the top of the band, and 296 and 304 both read
+"300". Devin's browser check of the pull request's preview reported it. The
+defect was older than the scenarios (it dates from mannitol's panel
+becoming an osmolality) and mattered once a page said "316, below the
+band's top" beside a hover that said 320. A panel that plots a serum
+osmolality now reads four significant figures (`hoverConcentrationDigits()`
+in `R/utils-time-display.R`, `HOVER_OSMOLALITY_DIGITS`); every other panel
+keeps two, and so does the osmolality under normalization, where the number
+is a per cent of the peak. The four is Claude's choice.
+
 ### Decided on 2026-12-26
 
 Four questions were put to Dr Shafer on 2026-12-25 and 2026-12-26. He asked
@@ -562,7 +575,12 @@ be built ("Build both"):
 3. **The bolus as one dose only**, and **the default unit** (still g/hr,
    where the label's 30-minute dose may be the better default): both Claude's
    choices, in *Dose units*, above.
-4. **Naming Dr Todd.** The investigators page now names him as an author of
+4. **The hover's figures.** Four significant figures for an osmolality
+   (a tenth of a mOsm/kg), two for everything else: Claude's choice of
+   2026-12-30, above. Whether other panels with a large baseline under a
+   small change (an ACT in seconds) should read more than two was not
+   looked at.
+5. **Naming Dr Todd.** The investigators page now names him as an author of
    Kaneda 2010, which is published. The scenario pages do not attribute
    anything to his review. Whether the help should acknowledge the review is
    his and Dr Shafer's to decide.

@@ -10,6 +10,8 @@ osmolality = baseline + 0.555 × plasma mannitol (mOsm/L)
 
 The baseline is the **Baseline serum osmolality** field in the Patient Profile, 280 mOsm/kg by default. Enter the patient's measured value. One gram of mannitol is 5.49 mOsm.
 
+Hovering over the curve reads the osmolality at that time to a tenth of a mOsm/kg, so a peak of 316 reads 316 and not 320. Other drugs' panels read two significant figures, which for an osmolality would be the nearest 10 mOsm/kg.
+
 The factor 0.555 is less than 1 because mannitol stays in the extracellular fluid and draws water out of cells. That water dilutes sodium, so the measured osmolality rises by only about half the mannitol concentration. The osmolal gap still equals the mannitol concentration. Rudehill measured both in the same patients: plasma mannitol peaked at 32.4 mOsm/L while osmolality rose from 292 to 310 mOsm/kg. Treating mannitol as an ideal solute (factor 1) would overpredict the peak rise by about 80%.
 
 ### Measured levels: the osmolar gap

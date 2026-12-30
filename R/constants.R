@@ -186,6 +186,18 @@ CYP4F2_DEFAULT <- "CC"
 # adult range (about 275 to 295); the user enters the patient's measured value.
 OSMOLALITY_DEFAULT <- 280
 
+# The significant figures the hover gives the concentration on a drug's panel:
+# two, as it always has, and four on a panel that plots the serum osmolality
+# (an osmotic agent: mannitol).  An osmolality is the patient's own 290 or so
+# plus the drug's 5 to 30, so two figures round it to the nearest 10 mOsm/kg:
+# the peak of a 5-minute dose, 316, read "320", the top of the band, where
+# its scenario's page says 316, and 296 and 304 both read "300" (Devin's
+# browser check of PR 1485, 2026-12-30).  Four give a tenth of a mOsm/kg,
+# which is what the help pages quote.  The four is Claude's choice.
+# hoverConcentrationDigits() in R/utils-time-display.R reads both.
+HOVER_CONCENTRATION_DIGITS <- 2
+HOVER_OSMOLALITY_DIGITS <- 4
+
 # Remifentanil switches from Eleveld's model to Kim's obesity model at BMI 30,
 # but only from this age: Kim's subjects were adults (20 to 85 years), while
 # Eleveld's model was fitted down to infancy (R/drugs_remifentanil.R).

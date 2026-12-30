@@ -224,6 +224,19 @@ hoverConcentration <- function(results, x, normalization = NORMALIZE_NONE)
   list(label = label, value = seriesAt(results, sites[[label]], x))
 }
 
+# The significant figures the hover gives the concentration on a drug's own
+# panel (HOVER_CONCENTRATION_DIGITS), and for a drug plotted as the serum
+# osmolality it produces (an osmotic agent, whose entry carries `osmotic`)
+# HOVER_OSMOLALITY_DIGITS, since two figures of an osmolality are the nearest
+# 10 mOsm/kg (R/constants.R).  Not under normalization, where the number is a
+# per cent of the peak and not an osmolality.
+hoverConcentrationDigits <- function(entry, normalization = NORMALIZE_NONE)
+{
+  if (identical(normalization, NORMALIZE_NONE) && isOsmolarGapDrug(entry))
+    return(HOVER_OSMOLALITY_DIGITS)
+  HOVER_CONCENTRATION_DIGITS
+}
+
 # The time until threshold at the hovered time x, in minutes, or NA.  From
 # the drug's full series where it carries one, which every intravenous,
 # extravascular and metabolite drug does while the line is switched on; the

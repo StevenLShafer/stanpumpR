@@ -312,6 +312,63 @@ test_that("mannitol as a bolus gives the numbers its page quotes", {
   expect_quoted(set$v1, 2.9)
 })
 
+test_that("the hover reads an osmolality to a tenth, so the bolus's peak is 316 and not 320", {
+  # Two significant figures, the hover's rule for a concentration, are the
+  # nearest 10 mOsm/kg of an osmolality: the bolus's peak, 316 on its page,
+  # read "320", the top of the band (Devin's browser check of PR 1485,
+  # 2026-12-30).  An osmotic agent's panel takes four.
+  # an entry that carries the osmotic block, as the app's entries do
+  osmotic <- list(osmotic = list(baseline = 290, fraction = mannitolFraction))
+  expect_identical(hoverConcentrationDigits(osmotic), HOVER_OSMOLALITY_DIGITS)
+  expect_identical(HOVER_OSMOLALITY_DIGITS, 4)
+  # under normalization the number is a per cent of the peak: two, as before
+  expect_identical(hoverConcentrationDigits(osmotic, "Peak plasma"), HOVER_CONCENTRATION_DIGITS)
+  # every other drug keeps two
+  expect_identical(hoverConcentrationDigits(list(Drug = "propofol")), 2)
+  expect_identical(hoverConcentrationDigits(NULL), 2)
+
+  # in the app: the scenario's dose, and the hover at the peak and an hour on
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig, add = TRUE)
+  shiny::testServer(app_server, {
+    session$setInputs(
+      timeUnits = "minutes", timeMode = "relative", referenceTime = "08:00", maximum = "120",
+      plotWidth = 800, yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+      weight = 70, weightUnit = "1", height = 170, heightUnit = "1", age = 50, ageUnit = "1",
+      sex = "male", showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE,
+      osmolality = 290
+    )
+    dt <- doseTableInit
+    dt[1, ] <- list("mannitol", "0", "1", "g/kg over 5 min")
+    dt[2, ] <- list("propofol", "0", "100", "mg")
+    dt[3:6, ] <- list("", "", "", "")
+    setDoseTable(dt, timeFormat("minutes", "relative"))
+    session$flushReact()
+    # the app's own entries: mannitol's carries the block, propofol's none
+    expect_identical(hoverConcentrationDigits(drugs()$mannitol), 4)
+    expect_identical(hoverConcentrationDigits(drugs()$propofol), 2)
+    shown <- plotResultsReactive()
+    hoverAt <- function(drug, x) {
+      wrap <- as.character(shown$Wrap[shown$Drug == drug])[1]
+      text <- xy_str(list(x = x, y = 1, panelvar1 = wrap))
+      list(text = text, value = as.numeric(sub("^.*C[ep]: ([^ ]+) .*$", "\\1", text)))
+    }
+    peak <- hoverAt("mannitol", 5)
+    expect_match(peak$text, "mannitol Cp: 316 mOsm/kg", fixed = TRUE)
+    expect_quoted(peak$value, 316.0, 1)
+    # an hour after the start the page's 7.5 above 290, where two figures read 300
+    later <- hoverAt("mannitol", 60)
+    expect_quoted(later$value, 297.5, 1)
+    expect_equal(later$value, signif(hoverConcentration(drugs()$mannitol$results, 60)$value, 4))
+    # propofol beside it still reads two figures
+    p <- hoverAt("propofol", 2)
+    expect_equal(p$value, signif(hoverConcentration(drugs()$propofol$results, 2)$value, 2))
+    expect_false(isTRUE(all.equal(
+      p$value, signif(hoverConcentration(drugs()$propofol$results, 2)$value, 4))))
+  })
+})
+
 test_that("mannitol in obesity gives the numbers its page quotes", {
   s <- helpScenarioById("mannitol-obesity")
   b <- s$patient$osmolality

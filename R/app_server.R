@@ -4176,13 +4176,17 @@ app_server <- function(input, output, session) {
     # 2026-12-09: "I don't think people will be able to relate to those
     # concentrations"); gasDrugEntries() maps them onto those sites
     # The time until threshold is still added below (Devin on PR 1253).
+    # Two significant figures, and four where the panel is a serum osmolality,
+    # which two would round to the nearest 10 mOsm/kg
+    # (hoverConcentrationDigits())
+    digits <- hoverConcentrationDigits(entry, normalization)
     if ((isGasDrug(drug) || identical(drug, "MAC")) && identical(normalization, NORMALIZE_NONE)) {
       returnText <- paste0("Time: ", hoverTime(e$x), ", ",
                            gasAgentHover(entry$results, e$x, x[1], if (identical(drug, "MAC")) "" else x[2]))
     } else {
       conc <- hoverConcentration(entry$results, e$x, normalization)
       returnText <- paste0("Time: ", hoverTime(e$x), ", ", x[1], " ", conc$label, ": ",
-                           signif(conc$value * shownFactor, 2), " ", x[2])
+                           signif(conc$value * shownFactor, digits), " ", x[2])
     }
     # The same reading from each companion model drawn in this panel, in the
     # panel's units
@@ -4190,7 +4194,7 @@ app_server <- function(input, output, session) {
     {
       concC <- hoverConcentration(companion$results, e$x, normalization)
       returnText <- paste0(returnText, ", ", companion$modelLabel, " ", concC$label, ": ",
-                           signif(concC$value * shownFactor, 2), " ", x[2])
+                           signif(concC$value * shownFactor, digits), " ", x[2])
     }
     # Not under normalization, which hides the line (simulationPlot()).
     if (plotRecovery() && identical(normalization, NORMALIZE_NONE))
