@@ -1,10 +1,10 @@
 # Which of the package's apps a deployment runs (R/standalone-apps.R).
 #
 # Connect Cloud runs the repository's root app.R whatever primary file the
-# content names, so the second and third apps are selected by the content
+# content names, so every app but stanpumpR is selected by the content
 # environment variable STANPUMPR_APP.  These hold the selection itself; the
-# apps' own behaviour is tested by test-gas-engine-live.R and
-# test-tdm-engine-app.R.
+# apps' own behaviour is tested by test-gas-engine-live.R,
+# test-tdm-engine-app.R and test-amiodarone-app.R.
 
 test_that("a deployment that sets nothing runs stanpumpR", {
   expect_identical(selectedApp(""), "run_app")
@@ -16,7 +16,10 @@ test_that("a deployment that sets nothing runs stanpumpR", {
 test_that("each app's name selects it", {
   expect_message(expect_identical(selectedApp("gasengine"), "run_gas_app"))
   expect_message(expect_identical(selectedApp("tdmengine"), "run_tdm_app"))
+  expect_message(expect_identical(selectedApp("amiodarone"), "run_amiodarone_app"))
   expect_silent(expect_identical(selectedApp("stanpumpr"), "run_app"))
+  # Every name selects a different app
+  expect_identical(anyDuplicated(unname(STANPUMPR_APPS)), 0L)
 })
 
 test_that("a deployment that selected another app says so as it starts", {
@@ -50,7 +53,7 @@ test_that("a name nothing selects is said and runs stanpumpR", {
   # main app with a line in the log.
   expect_message(got <- selectedApp("gasenginer"), "STANPUMPR_APP")
   expect_identical(got, "run_app")
-  expect_message(selectedApp("tdm"), "gasengine, tdmengine")
+  expect_message(selectedApp("tdm"), "gasengine, tdmengine, amiodarone")
 })
 
 test_that("the variable is read from the environment", {
@@ -75,7 +78,8 @@ test_that("run_selected_app() calls the app the variable selects", {
   local_mocked_bindings(
     run_app     = function(...) { called <<- "run_app";     invisible(TRUE) },
     run_gas_app = function(...) { called <<- "run_gas_app"; invisible(TRUE) },
-    run_tdm_app = function(...) { called <<- "run_tdm_app"; invisible(TRUE) }
+    run_tdm_app = function(...) { called <<- "run_tdm_app"; invisible(TRUE) },
+    run_amiodarone_app = function(...) { called <<- "run_amiodarone_app"; invisible(TRUE) }
   )
   withr::with_envvar(c(STANPUMPR_APP = NA), run_selected_app())
   expect_identical(called, "run_app")
@@ -85,6 +89,9 @@ test_that("run_selected_app() calls the app the variable selects", {
   withr::with_envvar(c(STANPUMPR_APP = "tdmengine"),
                      expect_message(run_selected_app()))
   expect_identical(called, "run_tdm_app")
+  withr::with_envvar(c(STANPUMPR_APP = "amiodarone"),
+                     expect_message(run_selected_app()))
+  expect_identical(called, "run_amiodarone_app")
 })
 
 test_that("STANPUMPR_APP is not a config.yml setting", {

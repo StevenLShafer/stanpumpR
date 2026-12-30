@@ -306,21 +306,45 @@ bayesianParentEntry <- function(parent, drug, drugs, factors, rebuild)
   entry
 }
 
-# The latest measurement an update uses (minutes): the end of the plot, and
-# never later than the longest plot the app offers
-bayesianLatestTime <- function(maximum)
+# The longest time an update, or a schedule, may run to (minutes).  It is the
+# longest plot the app offers (BAYES_MAX_TIME, a year) for every caller but
+# one that names its own: AmiodaroneR (R/amiodaroneApp.R), whose patients take
+# a drug with a terminal half-life of 55 days for years, so that a history of
+# one year cannot hold both the doses a level depends on and the months after
+# it (Steven L. Shafer, 2026-12-30, "to help clinicians adjust amiodarone
+# doses during chronic therapy").  A caller's own value is a constant of its
+# code, never a number a user typed, and is still held to
+# BAYES_LONGEST_LIMIT: the limit exists because a level typed at 1e12 minutes
+# once held a worker (Carbon's UI audit, 2026-11-14), and a longer history
+# must not reopen that.  What bounds the WORK is unchanged whatever the
+# length: a week for a pump's target or an inhaled agent, and
+# MAX_SCHEDULED_DOSES for a schedule's repeats (bayesianHorizonProblem()).
+# Anything unreadable is the app's own longest plot.
+bayesianLongest <- function(longest = BAYES_MAX_TIME)
 {
-  if (is.null(maximum) || !is_valid_number(maximum)) return(BAYES_MAX_TIME)
-  min(maximum, BAYES_MAX_TIME)
+  if (is.null(longest) || length(longest) != 1 || !is_valid_number(longest) || longest <= 0)
+    return(BAYES_MAX_TIME)
+  min(as.numeric(longest), BAYES_LONGEST_LIMIT)
+}
+
+# The latest measurement an update uses (minutes): the end of the plot, and
+# never later than the longest plot the app offers (or the caller's own
+# longest, bayesianLongest())
+bayesianLatestTime <- function(maximum, longest = BAYES_MAX_TIME)
+{
+  longest <- bayesianLongest(longest)
+  if (is.null(maximum) || !is_valid_number(maximum)) return(longest)
+  min(maximum, longest)
 }
 
 # Where a measurement set aside by bayesianLatestTime() is, in words
-bayesianLateText <- function(maximum)
+bayesianLateText <- function(maximum, longest = BAYES_MAX_TIME)
 {
-  if (bayesianLatestTime(maximum) < BAYES_MAX_TIME)
+  longest <- bayesianLongest(longest)
+  if (bayesianLatestTime(maximum, longest) < longest)
     paste0("after the end of the plot (", formatMinutes(maximum), ")")
   else
-    paste0("after ", formatMinutes(BAYES_MAX_TIME), ", the longest plot,")
+    paste0("after ", formatMinutes(longest), ", the longest plot,")
 }
 
 # Why a drug's doses cannot be simulated to `horizon` (minutes), or NULL: the
@@ -690,7 +714,8 @@ bayesianFitDrug <- function(drug, drugs, DT, ET, measured, omega, sigma, rebuild
 #'   (not when its estimate is reused): the app shows its spinner then
 #' @param maximum NULL, or the length of the plot (minutes): a measurement
 #'   after it is set aside.  Whatever it is, a measurement later than the
-#'   longest plot the app offers (`BAYES_MAX_TIME`) is set aside too.
+#'   longest plot the app offers (`BAYES_MAX_TIME`, or `longest`) is set aside
+#'   too.
 #' @param timeLimit the longest the update searches, seconds, all drugs
 #'   together (`BAYES_MAX_SECONDS`): no simulation is started after it, and a
 #'   drug not finished by then is not updated
@@ -704,6 +729,11 @@ bayesianFitDrug <- function(drug, drugs, DT, ET, measured, omega, sigma, rebuild
 #'   `pkVariability` without it uses that value for volume too, as every call
 #'   did before the two were separate (2026-12-13).  With neither,
 #'   `BAYES_VOLUME_VARIABILITY_DEFAULT`.
+#' @param longest the latest time a measurement may have, minutes: the
+#'   longest plot the app offers (`BAYES_MAX_TIME`, a year) unless the caller
+#'   names its own, as AmiodaroneR does for a drug taken for years.  Appended,
+#'   and held to `BAYES_LONGEST_LIMIT`; it is a constant of the caller's
+#'   code, never a number a user typed.
 #' @returns a list: `drugs`, updated; `fits`, one per updated drug (with its
 #'   `key`); `problems`, sentences saying what could not be used; and
 #'   `failed`, the drugs that could not be updated, with their keys, which a
@@ -723,8 +753,10 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
                                 jointPasses = BAYES_JOINT_PASSES,
                                 jointTolerance = BAYES_JOINT_TOLERANCE,
                                 volumeVariability = if (missing(pkVariability))
-                                  BAYES_VOLUME_VARIABILITY_DEFAULT else pkVariability)
+                                  BAYES_VOLUME_VARIABILITY_DEFAULT else pkVariability,
+                                longest = BAYES_MAX_TIME)
 {
+  longest <- bayesianLongest(longest)
   observations <- bayesianObservations(observations)
   problems <- character(0)
   newFits <- list()
@@ -849,11 +881,11 @@ bayesianUpdateDrugs <- function(drugs, DT, ET, observations,
     # against the plot's length: a level typed at 1e12 minutes held the
     # worker, and every session on it, in tciSchedule() (Carbon's UI audit,
     # 2026-11-14, F1).
-    late <- rows$Time > bayesianLatestTime(maximum)
+    late <- rows$Time > bayesianLatestTime(maximum, longest)
     if (any(late)) {
       problems <- c(problems, sprintf(
         "%s: %d %s %s %s not used.", drug, sum(late),
-        ngettext(sum(late), "measurement", "measurements"), bayesianLateText(maximum),
+        ngettext(sum(late), "measurement", "measurements"), bayesianLateText(maximum, longest),
         ngettext(sum(late), "is", "are")))
       rows <- rows[!late, , drop = FALSE]
     }

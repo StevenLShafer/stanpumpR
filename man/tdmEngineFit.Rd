@@ -14,7 +14,8 @@ tdmEngineFit(
   volumeVariability = BAYES_VOLUME_VARIABILITY_DEFAULT,
   residualVariability = BAYES_RESIDUAL_VARIABILITY_DEFAULT,
   maximum = NULL,
-  drugDefaults = getDrugDefaultsGlobal()
+  drugDefaults = getDrugDefaultsGlobal(),
+  longest = BAYES_MAX_TIME
 )
 }
 \arguments{
@@ -37,6 +38,10 @@ residual.}
 \item{maximum}{the plot length in minutes: a level after it is set aside.}
 
 \item{drugDefaults}{the drug library.}
+
+\item{longest}{the latest time a level may have, minutes: a year
+(\code{BAYES_MAX_TIME}) unless an edition of the page names its own, as
+AmiodaroneR does (\code{bayesianUpdateDrugs(longest =)}).}
 }
 \value{
 the list \code{bayesianUpdateDrugs()} returns (drugs, fits,

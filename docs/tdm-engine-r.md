@@ -23,6 +23,14 @@ TDMEngineR is the monitoring workflow of stanpumpR on a page of its own: one pat
 
 A change to any of these reaches both apps at once. Its tests hold the two to the same numbers: a case opened in both gives the same estimate, the same curve and the same schedule.
 
+## Editions
+
+*Added 2026-12-30.* The page comes in editions. `tdmEngineEdition()` (`R/tdmEngineApp.R`) is a list of what differs between TDMEngineR and an app for one drug: the name, the drug, the time units, the plot lengths, the sliders' starting values, the plot's band, the schedule's defaults, examples to load and a summary under the estimate. `tdmEngineUI()` and `tdmEngineServer()` take one.
+
+- TDMEngineR is the default edition. Every field's default is what TDMEngineR did before the mechanism existed, and its page was compared byte for byte before and after.
+- **AmiodaroneR** is the first edition for one drug (`R/amiodaroneApp.R`, `docs/amiodarone-r.md`). It is this page with the drug fixed to amiodarone, and a case there may run for five years.
+- A change to this page reaches every edition. A new field takes TDMEngineR's present behavior as its default.
+
 ## Decided
 
 1. **One drug per case** `[decision]` (Shafer, 2026-12-15). What follows from it:
