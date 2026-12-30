@@ -99,6 +99,57 @@ test_that("a table goes to the server's log as its size only", {
   expect_false(any(grepl("outputComments\\([^)]*recipient", src)))
 })
 
+test_that("the email has no free-text field: no comment box, and nothing reads one", {
+  # Until 2026-12-30 the Export panel had a comment box, sent in the body of
+  # the email behind a ticked "no PHI" box.  The hostile case is not a typing
+  # mistake but somebody who means it: a patient's identity typed, the box
+  # ticked, and stanpumpR's own email forwarded to the patient (Richard
+  # Epstein's point; removed on Steven L. Shafer's decision of that day).
+  # The form: an address and a button, with mail configured
+  old <- .sprglobals$config
+  on.exit(.sprglobals$config <- old, add = TRUE)
+  .sprglobals$config <- modifyList(DEFAULT_CONFIG, list(email_username = "u@example.org", email_password = "p"))
+  html <- as.character(htmltools::renderTags(app_ui()(list()))$html)
+  expect_match(html, "id=\"recipient\"", fixed = TRUE)
+  expect_no_match(html, "<textarea", fixed = TRUE)
+  expect_no_match(html, "emailComments|commentSafe")
+  # The server: no code reads either input, so one a page forges goes nowhere
+  # (the names of the calls, so a comment that mentions them does not count)
+  expect_false(any(c("emailComments", "commentSafe") %in% all.names(body(app_server))))
+  # The body: no argument to carry one, and no heading to put it under
+  expect_setequal(names(formals(generateBodyText)),
+                  c("recipient", "values", "ageUnit", "weightUnit", "heightUnit", "url"))
+  expect_false(any(c("comments", "comment") %in% all.names(body(generateBodyText))))
+  expect_false(any(c("comments", "comment") %in% all.names(body(generateEmail))))
+})
+
+test_that("what a page sends under the retired comment's names does not travel in a link", {
+  # The email links to the session's bookmark, and a bookmark carries every
+  # input the browser sent, whether or not the page has a control for it.  So
+  # removing the comment box is not enough: with its two names also dropped
+  # from bookmarksToExclude, a comment a page forged under the old name was
+  # written into the link the email carries, where before the removal it was
+  # not (Devin's review of PR 1491, reproduced in a browser on a6edfd5).
+  retired <- c("emailComments", "commentSafe")
+  expect_true(all(retired %in% bookmarksToExclude))
+
+  # What Shiny writes for such a session, by the encoder doBookmark() itself
+  # uses, under the app's own exclusions
+  ns <- asNamespace("shiny")
+  skip_if_not(exists("ShinySaveState", ns) && exists("encodeShinySaveState", ns),
+              "Shiny's bookmark encoder is not where it was")
+  link <- function(exclude) {
+    input <- shiny::reactiveValues(age = 50, emailComments = "John Doe MRN 12345", commentSafe = TRUE)
+    state <- ns$ShinySaveState$new(input = input, exclude = exclude)
+    utils::URLdecode(shiny::isolate(ns$encodeShinySaveState(state)))
+  }
+  kept <- link(bookmarksToExclude)
+  expect_match(kept, "age=50", fixed = TRUE)
+  expect_no_match(kept, "John Doe|emailComments|commentSafe")
+  # and it is the list that keeps them out: without the two names, they travel
+  expect_match(link(setdiff(bookmarksToExclude, retired)), "John Doe MRN 12345", fixed = TRUE)
+})
+
 test_that("Email Slide is bounded across sessions, per worker and per recipient", {
   old <- .emailSends$log
   on.exit(.emailSends$log <- old)

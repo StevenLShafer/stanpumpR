@@ -17,10 +17,11 @@ A download needs nothing configured on the server, so it works in a copy you run
 ## Emailing
 
 1. Enter a recipient email address.
-2. Optionally add a comment. Tick the box confirming that the comment contains no protected health information.
-3. Press **Send**.
+2. Press **Send**.
 
-The message carries all three files. Its body describes the patient and links to the URL that reconstructs the simulation (see [Sharing a simulation by URL](help:sharing)), which a downloaded file does not.
+The message carries all three files. Its body describes the patient (age, sex, weight and height) and links to the URL that reconstructs the simulation (see [Sharing a simulation by URL](help:sharing)), which a downloaded file does not.
+
+The email has no place for a comment. It had one until December 2026, with a box to tick confirming that the comment held no protected health information. It was removed because whatever was typed there was sent by stanpumpR itself, from its own email account, and a box to tick cannot stop somebody from typing a patient's name. To add a note of your own, forward the email, or attach the downloaded files to a message you write yourself.
 
 A session may send at most 25 emails, to limit abuse. The server as a whole sends at most 30 an hour, and at most 5 an hour to any one address; past either limit it asks you to try again later. Downloads are not counted.
 
@@ -30,4 +31,4 @@ Sending mail needs an email account configured on the server. If the panel says 
 
 ## Privacy
 
-Exporting does not require a patient's name or record identifier. But the files hold more than "what is on the screen": the workbook includes the patient's covariates, the full dose table, the simulated concentrations and the pharmacokinetic parameters used for every drug — all of it, not only what is visible in the current view — and an email's body links to a bookmark URL that reconstructs the whole patient and dose-table state. A downloaded file is yours to keep or pass on; an email, and the comment you type, travel through your email provider and the recipient's inbox like any other message. Please do not enter patient identifiers in the comment, and treat the files and the email as carrying patient-specific information subject to your own institution's privacy policies.
+Exporting does not require a patient's name or record identifier. But the files hold more than "what is on the screen": the workbook includes the patient's covariates, the full dose table, the simulated concentrations and the pharmacokinetic parameters used for every drug — all of it, not only what is visible in the current view — and an email's body links to a bookmark URL that reconstructs the whole patient and dose-table state. A downloaded file is yours to keep or pass on; an email travels through your email provider and the recipient's inbox like any other message. Treat the files and the email as carrying patient-specific information subject to your own institution's privacy policies.

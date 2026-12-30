@@ -343,7 +343,6 @@ DOSE_TABLE_UNAPPLIED_MESSAGE <- paste(
 # The most units one Drug Library edit may add, each of which is simulated
 # once (drugLibraryUnitProblems(); typically 0.01 s each, at most 1.5 s)
 DRUG_LIBRARY_MAX_NEW_UNITS <- 40L
-MAX_INPUT_TEXT <- 2000L
 # The Help search box's maxlength, which the server holds its value to as
 # well: the browser's limit is the page's to keep, not the server's
 # (Carbon's third UI audit, 2026-11-15, M5)

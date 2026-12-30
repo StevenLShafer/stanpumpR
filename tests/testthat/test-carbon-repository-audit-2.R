@@ -69,9 +69,16 @@ test_that("the clock-time converters take non-finite times and an NA reference (
   expect_identical(clockTimeToDelta(NA_character_, "09:00"), NA_real_)
 })
 
-test_that("an edited comment sent before the browser unticks the box is not sent (A2-F15)", {
-  calls <- 0
-  local_mocked_bindings(sendSlide = function(...) { calls <<- calls + 1; TRUE })
+test_that("the comment whose attestation Send could outrun is not sent at all (A2-F15)", {
+  # A2-F15 was an edited comment and a click of Send reaching the server
+  # together, the "no PHI" box still ticked there for the comment before the
+  # edit.  The fix kept the attested comment on the server.  On 2026-12-30 the
+  # comment itself was removed (Steven L. Shafer; R/sendSlide.R,
+  # generateBodyText()), a tick being no defense against somebody who means
+  # to send a patient's identity, so there is no attestation left to race:
+  # the same messages now send the email, and the comment is in none of it.
+  sent <- list()
+  local_mocked_bindings(sendSlide = function(...) { sent[[length(sent) + 1]] <<- list(...); TRUE })
   local_mocked_bindings(outputComments = function(...) {})
   local_mocked_bindings(shinyalert = function(...) NULL, .package = "shinyalert")
   oldConfig <- .sprglobals$config
@@ -91,14 +98,12 @@ test_that("an edited comment sent before the browser unticks the box is not sent
     session$flushReact()
     session$setInputs(recipient = "user@example.com", emailComments = "teaching case")
     session$setInputs(commentSafe = TRUE)
-    # the edit and Send reach the server together, the box still ticked there
     session$setInputs(emailComments = "John Doe MRN 12345", sendSlide = 1)
-    expect_equal(calls, 0)
-    # ticked again for the comment as it stands, it is sent
-    session$setInputs(commentSafe = FALSE)
-    session$setInputs(commentSafe = TRUE)
-    session$setInputs(sendSlide = 2)
-    expect_equal(calls, 1)
+    expect_length(sent, 1)
+    values <- sent[[1]]$values
+    expect_false("comments" %in% names(values))
+    said <- unlist(lapply(values, function(v) if (is.atomic(v)) as.character(v)))
+    expect_false(any(grepl("John Doe|teaching case", said)))
   })
 })
 

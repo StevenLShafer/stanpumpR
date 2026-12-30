@@ -76,10 +76,20 @@ test_that("the panel is Export, with the three downloads and the email beside th
   .sprglobals$config <- modifyList(DEFAULT_CONFIG, list(email_username = "u@example.org", email_password = "p"))
   on.exit(.sprglobals$config <- DEFAULT_CONFIG, add = TRUE)
   html <- as.character(htmltools::renderTags(app_ui()(list()))$html)
-  for (id in c("recipient", "emailComments", "commentSafe", "sendSlide")) {
+  for (id in c("recipient", "sendSlide")) {
     expect_match(html, sprintf("id=\"%s\"", id), fixed = TRUE)
     expect_true(id %in% bookmarksToExclude)
   }
+  # An address and a button, and no box to type a comment in (Steven L.
+  # Shafer, 2026-12-30): what was typed there was mailed from stanpumpR's own
+  # account.  The comment box was the only text area the page was built
+  # with, so none is left (the dose grid's script makes one of its own, in
+  # the browser, to catch a paste; it is no input).
+  for (id in c("emailComments", "commentSafe")) {
+    expect_no_match(html, sprintf("id=\"%s\"", id), fixed = TRUE)
+  }
+  expect_no_match(html, "<textarea", fixed = TRUE)
+  expect_no_match(html, "PHI in the comment|does not contain PHI|Comments \\(optional\\)")
   expect_lt(regexpr("Image (.png)", html, fixed = TRUE), regexpr("id=\"recipient\"", html, fixed = TRUE))
 })
 
@@ -193,17 +203,60 @@ test_that("the email sends the same three files, and its slide is numbered by th
   local_mocked_bindings(shinyalert = function(...) NULL, .package = "shinyalert")
   shiny::testServer(app_server, {
     startExport(session, exportTable(list("propofol", "0", "2", "mg/kg")))
-    session$setInputs(recipient = "user@example.com", emailComments = "teaching case", commentSafe = TRUE)
+    session$setInputs(recipient = "user@example.com")
     session$setInputs(sendSlide = 1)
     expect_length(calls, 1)
     sent <- calls[[1]]
-    expect_equal(sent$values$comments, "teaching case")
     expect_equal(sent$values$sex, "female")
     expect_true(sent$values$pregnant)
     expect_equal(sent$slide, 1)
-    # the values a download writes are the email's, with no comment
-    expect_equal(modifyList(sent$values, list(comments = "")), exportValues())
+    # the values a download writes are the email's
+    expect_equal(sent$values, exportValues())
   })
+})
+
+test_that("the email carries no comment, whatever the page sends", {
+  # The Export panel had a comment box until 2026-12-30, and what was typed
+  # in it was written into the email's body.  The form no longer has one
+  # (above); this is the other half, that a page which sends the old inputs
+  # all the same -- a forged one, the box ticked -- has them read by nothing.
+  .sprglobals$config <- modifyList(DEFAULT_CONFIG, list(email_username = "u@example.org", email_password = "p"))
+  on.exit(.sprglobals$config <- DEFAULT_CONFIG, add = TRUE)
+  typed <- "John Doe MRN 12345"
+  calls <- list()
+  local_mocked_bindings(sendSlide = function(...) {
+    calls[[length(calls) + 1]] <<- list(...)
+    TRUE
+  })
+  local_mocked_bindings(shinyalert = function(...) NULL, .package = "shinyalert")
+  shiny::testServer(app_server, {
+    startExport(session, exportTable(list("propofol", "0", "2", "mg/kg")))
+    session$setInputs(recipient = "user@example.com", emailComments = typed, commentSafe = TRUE)
+    session$setInputs(sendSlide = 1)
+    # sent, the comment not being a reason to refuse it either
+    expect_length(calls, 1)
+    sent <- calls[[1]]
+    expect_false("comments" %in% names(sent$values))
+    # nor under any other name in what the body and the workbook are built from
+    said <- unlist(lapply(sent$values, function(v) {
+      if (is.data.frame(v)) unlist(lapply(v, as.character))
+      else if (is.atomic(v)) as.character(v)
+    }))
+    expect_false(any(grepl(typed, said, fixed = TRUE)))
+    expect_identical(sent$recipient, "user@example.com")
+    expect_false(session$isClosed())
+  })
+
+  # And the body has nowhere to put one: no argument takes it, and a value
+  # named `comments` in what it is given is not read
+  expect_false("comments" %in% names(formals(generateBodyText)))
+  values <- list(age = 50, ageUnit = 1, weight = 70, weightUnit = 1, height = 170, heightUnit = 1,
+                 sex = "male", timeUnit = "minutes", maximum = 60, comments = typed)
+  body <- generateBodyText("a@b.c", values, "years", "kilograms", "cms", "http://example.com")
+  expect_no_match(body, typed, fixed = TRUE)
+  expect_no_match(body, "Additional comments", fixed = TRUE)
+  # what it does say of the patient
+  expect_match(body, "50 years-old male weighing 70 kilograms and 170 cms tall", fixed = TRUE)
 })
 
 test_that("a send is refused where this deployment has no mail", {
@@ -232,7 +285,7 @@ test_that("a send is refused where this deployment has no mail", {
     .sprglobals$config <- config
     shiny::testServer(app_server, {
       startExport(session, exportTable(list("propofol", "0", "2", "mg/kg")))
-      session$setInputs(recipient = "user@example.com", emailComments = "", commentSafe = TRUE)
+      session$setInputs(recipient = "user@example.com")
       session$setInputs(sendSlide = 1)
       expect_length(calls, 0)
       expect_equal(tail(alerts, 1), EMAIL_UNAVAILABLE_MESSAGE)
@@ -251,7 +304,7 @@ test_that("the writers each write one file, and the email is built from them", {
                             recalculatePK(NULL, defaults, doseTable, 50, 70, 170, "male"), 60, TRUE)
   built <- simulationPlot(drugs = drugs, events = events, drugDefaults = defaults,
                           eventDefaults = getEventDefaults(), plotRecovery = FALSE)
-  values <- list(DT = doseTable, url = "http://example.com", comments = "",
+  values <- list(DT = doseTable, url = "http://example.com",
                  age = 50, ageUnit = 1, weight = 70, weightUnit = 1, height = 170, heightUnit = 1,
                  sex = "male", pregnant = FALSE, adjustToFFM = TRUE,
                  timeUnit = "minutes", maximum = 60)

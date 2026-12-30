@@ -112,7 +112,7 @@ generateEmail <- function(values, recipient, plotObject, allResults, plotResults
 
   outputComments("Creating e-mail")
   units <- exportUnitNames(values)
-  bodyText <- generateBodyText(recipient, values, units$age, units$weight, units$height, values$url, values$comments)
+  bodyText <- generateBodyText(recipient, values, units$age, units$weight, units$height, values$url)
 
   return(list(
     title = title,
@@ -505,7 +505,37 @@ writeWorkbook <- function(values, allResults, plotResults, drugs, file) {
   invisible(file)
 }
 
- generateBodyText <- function(recipient, values, ageUnit, weightUnit, heightUnit, url, comments = ""){
+# The email's body.
+#
+# IT CARRIES NO COMMENT, AND MUST NOT GAIN ONE (Steven L. Shafer, 2026-12-30:
+# "It's not worth this risk, which I never considered.  Let's remove the
+# 'text' field from the email dialog").  Until that day the Export panel had
+# a comment box, and what was typed in it was written here as "Additional
+# comments", behind a box the sender ticked to say it held no protected
+# health information.  The tick stops a mistake and nothing else: as Richard
+# Epstein pointed out, somebody who means harm types a patient's identity,
+# ticks the box, and forwards the email -- sent from stanpumpR's own
+# account, over its author's name and his university address -- to the
+# patient, whose complaint is then about stanpumpR.  An email is the one
+# place where stanpumpR itself sends what a user typed to a third party, so
+# the answer is to send nothing typed.
+#
+# What the body says of the patient is the age (held to MAX_AGE, the HIPAA
+# Safe Harbor's "90 or older", on the server as well as in the box:
+# checkNumericCovariates()), the sex (one of SEX_VALUES), the weight and the
+# height, none of which identifies anybody.
+#
+# Two things in it still come from the sender, and are recorded here so that
+# the list above is not read as complete.  [decision] for Steven L. Shafer,
+# asked 2026-12-30, neither changed without his word:
+#   - the salutation repeats the recipient's address, which is whatever
+#     passed isEmailValid(): letters, digits and separators of the sender's
+#     choosing, in the body as well as in the To: line every email has;
+#   - the link is the session's bookmark (url() in app_server()), which is
+#     built from the session's inputs as the browser sent them, and a link is
+#     text anybody can write (R/bookmark-restore.R).  What rides in it is in
+#     the link's address, percent-encoded, not in the words of the email.
+ generateBodyText <- function(recipient, values, ageUnit, weightUnit, heightUnit, url){
   return(paste0(
     "<html><head><style><!-- p 	{margin:0in;	font-size:12.0pt;	font-family:\"Times New Roman\",\"serif\"	} --></style>",
     "<body><div>",
@@ -516,7 +546,6 @@ writeWorkbook <- function(values, allResults, plotResults, drugs, file) {
     " weighing ", values$weight / values$weightUnit, " ",weightUnit,
     " and ", values$height / values$heightUnit, " ", heightUnit, " tall.</p><p>&nbsp;</p>",
     plotTimeText(values$maximum, values$timeUnit),
-    if (nchar(trimws(comments)) > 0) paste0("<p>Additional comments: ", htmltools::htmlEscape(comments), "</p><p>&nbsp;</p>") else "",
     "<p>You should be able to reload the file from ",
     "<a href=\"",htmltools::htmlEscape(url, attribute = TRUE),"\">stanpumpR</a>.</p><p>&nbsp;</p>",
     "<p>If you have any questions or suggestions, please just reply to this e-mail. This is an early release of stanpumpR. ",

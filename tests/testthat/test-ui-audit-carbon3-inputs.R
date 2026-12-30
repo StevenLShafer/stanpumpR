@@ -202,7 +202,7 @@ test_that("M5: the workbook's covariates are one cell each whatever a field held
   plot <- simulationPlot(drugs = drugs, events = events, drugDefaults = defaults,
                          eventDefaults = getEventDefaults(), plotRecovery = FALSE)
   values <- list(
-    DT = doseTable, url = "http://example.com", comments = "",
+    DT = doseTable, url = "http://example.com",
     age = 50, ageUnit = 1, weight = 70, weightUnit = 1, height = 170, heightUnit = 1,
     sex = "male", pregnant = FALSE, adjustToFFM = TRUE, osmolality = NULL, creatinine = NULL,
     # what the inputs hand on unread on a run no model reads them in (a run

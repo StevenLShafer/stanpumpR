@@ -115,6 +115,14 @@ bookmarksToExclude <- c(
   "editEventsOK",
   "sendSlide",
   "recipient",
+  # The email's comment box and its "no PHI" box, which the page no longer
+  # has (2026-12-30; generateBodyText() in R/sendSlide.R).  They stay here
+  # because a bookmark carries every input the browser sent, whether or not
+  # the page has a control for it, and the email links to the bookmark: with
+  # these two names dropped from the list, a comment a page forged under its
+  # old name travelled in the emailed link, where before the box was removed
+  # it had not (Devin's review of PR 1491, reproduced in a browser).  Nothing
+  # reads either input; this keeps what is sent under them out of a link.
   "emailComments",
   "commentSafe",
   "drugEditsOK",
