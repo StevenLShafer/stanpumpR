@@ -48,7 +48,8 @@ target or range.
 Adults 20 mg once daily, 40 mg after 2 weeks if needed; children 6 y and over 10 mg (20 to under 35 kg) or 20 mg
 (35 kg and over), maxima 20 and 40 mg; not recommended under 1 year.
 
-## Covariates (12.3 p14; 8.5-8.7 p11)
+## Covariates
+(12.3 p14; 8.5-8.7 p11)
 Elderly AUCss 33% higher (renal clearance about 30% lower); paediatric clearance similar to adults adjusted for
 weight; women 10-15% higher AUC and Cmax; moderate hepatic impairment AUC about 60% higher; severe renal
 impairment (CrCl under 20 mL/min) AUC about tripled.
