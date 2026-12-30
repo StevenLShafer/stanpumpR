@@ -25,10 +25,22 @@
 # "q4h"), which become "g/hr" and "g/kg/hr" rate pairs (Steven L. Shafer,
 # 2026-12-26: "Build both").  Thirty minutes is the label's own (0.25 g/kg
 # "as an intravenous infusion over 30 minutes which may be repeated every six
-# to eight hours") and Rudehill 1993's; a dose over another length is still
-# entered as a rate and a 0.  A finite infusion's 0 row also ends a
+# to eight hours") and Rudehill 1993's.  A finite infusion's 0 row also ends a
 # continuous rate of the same drug that was running beside it, since one
 # rate is in force at a time: the two are not meant to be mixed.
+#
+# Two more lengths since 2026-12-30 (FINITE_INFUSION_GRAM_MINUTES), asked for
+# by Michael M. Todd when he reviewed the mannitol teaching scenarios for
+# Steven L. Shafer: "g over 15 min" and "g/kg over 15 min", the infusion of
+# Kaneda 2010, whose senior author he is and whose model this is, also every
+# 8, 6 or 4 hours; and "g over 5 min" and "g/kg over 5 min", a bolus, one dose
+# only (FINITE_INFUSION_GRAM_REPEATED_MINUTES leaves it out).  The bolus is
+# there to teach what a fast infusion does to the plasma osmolality, the
+# transient hypotension of Cote 1979 among it; it is not a way to give
+# mannitol, and the instantaneous bolus units taken out in October 2026 on his
+# advice stay out.  The model was fitted to 15-minute infusions, so a
+# 5-minute curve is an extrapolation, which the scenario's page says.  Any
+# other length is still entered as a rate and a 0.
 #
 # A 0 ENDS A DOSE THAT IS BEING GIVEN.  A dose of 0 in a finite-infusion unit
 # is a rate of 0 from its own time, so one placed while a dose is running,

@@ -221,9 +221,12 @@ helpMeasurements <- function(...) {
 # generated block "mannitol-scenarios"), so the set cannot drift apart as
 # scenarios are added.  (Steven L. Shafer, 2026-12-27: scenarios "for the use
 # of stanpumpR in titrating mannitol", to be shared as a set for an expert's
-# feedback.)
+# feedback.)  Eight since 2026-12-30: that expert, Michael M. Todd, asked for
+# the dose over 15 minutes, as his own study gave it, and as a bolus.
 MANNITOL_SCENARIOS <- c(
   "mannitol-craniotomy-dose",
+  "mannitol-fifteen-minutes",
+  "mannitol-bolus",
   "mannitol-obesity",
   "mannitol-reduced-renal-function",
   "mannitol-kidney-injury",
@@ -1668,6 +1671,38 @@ helpScenarioDefinitions <- function() {
         c("mannitol", 0, 1, "g/kg over 30 min")
       ),
       timeUnits = "hours", maximum = 8 * MINS_PER_HOUR,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    # Two more on how fast the dose is given, after Michael M. Todd's review
+    # of the set (2026-12-30): the 15 minutes of Kaneda 2010, whose senior
+    # author he is and whose model this is, and a 5-minute bolus, which he
+    # teaches as what not to do (a transient fall in blood pressure, as with
+    # any hyperosmolar solution given fast).  The same patient and dose as
+    # mannitol-craniotomy-dose, so the three plots differ only in the length
+    # of the infusion.  In minutes over two hours, where the difference is.
+    # (Claude Code, 2026-12-30, at the request of Steven L. Shafer.)
+    helpScenario(
+      "mannitol-fifteen-minutes",
+      "Mannitol over 15 minutes: the same dose, given faster",
+      "Perioperative",
+      "A 50-year-old, 70 kg man having a craniotomy is given mannitol 1 g/kg over 15 minutes, as the patients of the study behind the model were. The predicted osmolality rises 17 mOsm/kg by the end of the infusion, where the same dose over 30 minutes raises it 14, and an hour after the start the two are within 1 mOsm/kg of each other: how fast a dose is given sets the height of its peak, and little else.",
+      age = 50, weight = 70, height = 170, sex = SEX_MALE, osmolality = 290,
+      doses = helpDoses(
+        c("mannitol", 0, 1, "g/kg over 15 min")
+      ),
+      maximum = 120,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    helpScenario(
+      "mannitol-bolus",
+      "Mannitol as a bolus: what giving it fast does",
+      "Perioperative",
+      "A 50-year-old, 70 kg man is given mannitol 1 g/kg over 5 minutes, a bolus. The predicted osmolality rises 26 mOsm/kg in those five minutes, to 316 mOsm/kg, and half of that rise is gone within ten minutes of the end. The same dose over 30 minutes peaks at 304, and from an hour on the two curves differ by about 1 mOsm/kg or less. A bolus buys a higher, briefer peak, and the plasma osmolality rising 5 mOsm/kg a minute is what lowers the blood pressure when any hyperosmolar solution is given fast. This scenario shows why mannitol is infused; it is not a way to give it.",
+      age = 50, weight = 70, height = 170, sex = SEX_MALE, osmolality = 290,
+      doses = helpDoses(
+        c("mannitol", 0, 1, "g/kg over 5 min")
+      ),
+      maximum = 120,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
     helpScenario(

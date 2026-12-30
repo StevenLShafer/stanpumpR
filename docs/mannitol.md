@@ -15,11 +15,12 @@ osmolality(t) = baseline + 0.555 × Cp(t)
 - 0.555 is the net rise in measured osmolality per mOsm/L of plasma mannitol
   (see *The pharmacodynamic link*, below).
 
-Doses are entered as infusions only: as a dose over 30 minutes (g over 30 min
-or g/kg over 30 min, alone or repeated every 8, 6 or 4 hours; *Dose units*,
-below), or as a rate in g/hr or g/kg/hr. Mannitol is run in
-over 15 to 60 minutes, never pushed, and the library offers no bolus unit for
-it (a dose is a rate, stopped with a rate of zero). The shaded band is 300–320
+Doses are entered as infusions only: as a dose over 30 or 15 minutes (g over
+30 min or g/kg over 30 min, and the same over 15 min, alone or repeated every
+8, 6 or 4 hours; *Dose units*, below), as one dose over 5 minutes, kept for
+teaching what a fast infusion does, or as a rate in g/hr or g/kg/hr. Mannitol
+is run in over 15 to 60 minutes, never pushed, and the library offers no
+instantaneous bolus for it (a dose is a rate, stopped with a rate of zero). The shaded band is 300–320
 mOsm/kg, the usual target range during osmotherapy, with 320 the conventional
 ceiling. Mannitol has no effect site, so only the plasma line is drawn, and the
 panel's y-axis starts just below the baseline instead of at zero.
@@ -389,26 +390,55 @@ The default unit is still g/hr. Suggest a schedule is still refused for
 mannitol: the unit is for entering what was given, and the teaching scenario
 `mannitol-osmolar-gap` now holds its eight doses as two rows.
 
+**Over 15 and over 5 minutes — added 2026-12-30** (*Michael M. Todd's
+review*, below):
+
+| Unit | What one row does |
+|---|---|
+| `g over 15 min`, `g/kg over 15 min` | One dose over 15 minutes, the infusion of Kaneda 2010 |
+| the same with `tid`, `qid` or `q4h` | That dose every 8, 6 or 4 hours, as for 30 minutes |
+| `g over 5 min`, `g/kg over 5 min` | One dose over 5 minutes, a bolus; it has no repeating form |
+
+The lengths are `FINITE_INFUSION_GRAM_MINUTES` (30, 15, 5) in
+`R/constants.R`, and the two that repeat
+`FINITE_INFUSION_GRAM_REPEATED_MINUTES`; nothing in
+`R/finite-infusion.R` changed, the expansion reading the minutes from the
+unit. The 30-minute units stay first in the list, so mannitol's row offers
+them in the order it did. The bolus is for teaching what a fast infusion
+does and is not a way to give the drug: five minutes is the fastest dose
+offered, the instantaneous bolus removed in October 2026 stays out, and the
+model, fitted to 15-minute infusions sampled every 5 minutes, extrapolates
+in a 5-minute dose's first minutes (its first phase, a 2.8 L volume emptying
+with a half-life under a minute, is what those samples say least about).
+That it has no repeating form is Claude's choice, since nobody gives a bolus
+every six hours and six more units would never be chosen; Dr Shafer can
+reverse it by adding 5 to `FINITE_INFUSION_GRAM_REPEATED_MINUTES` and the
+six units to mannitol's row.
+
 ### Teaching scenarios — added 2026-12-27
 
 Dr Shafer, 2026-12-27: "Please create several teaching scenarios for the use
 of stanpumpR in titrating mannitol. I want to share these with Mike Todd and
-ask for his feedback on what we've built." There are six, meant to be read
+ask for his feedback on what we've built." There were six, and since his
+review of 2026-12-30 (below) there are eight, meant to be read
 in this order (`MANNITOL_SCENARIOS` in `R/help-scenarios.R`; each page ends
-with the same generated list of all six, and the osmolar gap's help page
+with the same generated list of them all, and the osmolar gap's help page
 carries it in a *Teaching scenarios* section):
 
 | # | Scenario | What it shows | What of stanpumpR it uses |
 |---|---|---|---|
 | 1 | `mannitol-craniotomy-dose` | One dose of 1 g/kg over 30 minutes: a rise of 14 mOsm/kg, half gone 49 minutes after the infusion ends | The osmolality panel, the Baseline serum osmolality field, a dose over 30 minutes and a dose as a rate |
-| 2 | `mannitol-obesity` | 1 g/kg of actual weight in a 120 kg woman peaks 40% higher than in a 60 kg woman of the same height | Fat-free-mass scaling; a dose in grams |
-| 3 | `mannitol-reduced-renal-function` | A creatinine of 2.0 mg/dL: 0.5 g/kg every 6 hours accumulates to a trough 14 above baseline; four regimens compared | The Serum creatinine field; repeated doses (`qid`, `tid`); a change of regimen |
-| 4 | `mannitol-kidney-injury` | Renal function falls to a quarter at 24 hours with the doses unchanged | A physiology event on an intravenous drug; the comparison ribbon |
-| 5 | `mannitol-osmolar-gap` | Trough gaps that climb: clearance 0.41 of the model's | Therapeutic Drug Monitoring with the osmolar gap |
-| 6 | `mannitol-osmolality-not-mannitol` | The osmolality passes 320 while the gap stays level: the rise is sodium | The same, with the chemistry behind each gap written out |
+| 2 | `mannitol-fifteen-minutes` | The same dose over 15 minutes: a rise of 17.5, and within 1 mOsm/kg of the 30-minute curve from an hour on | A dose over 15 minutes; the study's own patient entered in the Patient Profile |
+| 3 | `mannitol-bolus` | The same dose over 5 minutes: a rise of 26 in five minutes, half gone 8 minutes later; the fall in blood pressure a fast hyperosmolar infusion causes | A dose over 5 minutes; a dose in grams |
+| 4 | `mannitol-obesity` | 1 g/kg of actual weight in a 120 kg woman peaks 40% higher than in a 60 kg woman of the same height; one 100 g bag | Fat-free-mass scaling; a dose in grams |
+| 5 | `mannitol-reduced-renal-function` | A creatinine of 2.0 mg/dL: 0.5 g/kg every 6 hours accumulates to a trough 14 above baseline; four regimens compared | The Serum creatinine field; repeated doses (`qid`, `tid`); a change of regimen |
+| 6 | `mannitol-kidney-injury` | Renal function falls to a quarter at 24 hours with the doses unchanged | A physiology event on an intravenous drug; the comparison ribbon |
+| 7 | `mannitol-osmolar-gap` | Trough gaps that climb: clearance 0.41 of the model's | Therapeutic Drug Monitoring with the osmolar gap |
+| 8 | `mannitol-osmolality-not-mannitol` | The osmolality passes 320 while the gap stays level: the rise is sodium | The same, with the chemistry behind each gap written out |
 
-`tests/testthat/test-mannitol-scenarios.R` recomputes every number the five
-new pages quote; `test-osmolar-gap.R` holds the fifth's. The patients and
+`tests/testthat/test-mannitol-scenarios.R` recomputes every number the seven
+pages written since quote; `test-osmolar-gap.R` holds the osmolar gap
+scenario's. The patients and
 their measured values are made up for teaching, and each page says so where
 it has measurements.
 
@@ -445,6 +475,72 @@ judge than the papers read so far:
    are entered as a rate. Are 15 and 20 minutes common enough to want their
    own?
 
+### Michael M. Todd's review — 2026-12-30
+
+Dr Shafer sent the six scenarios to Michael M. Todd, the senior author of
+Kaneda 2010, who replied on 2026-12-30. Dr Shafer, the same day: "Mike Todd
+replied with several suggestions. Please implement his suggestions." His
+points are paraphrased below with what was done for each. His email is not
+in the repository, and neither are the unpublished measurements he attached
+to it, which are not reproduced or summarized here; how the model compares
+with them was reported to Dr Shafer directly.
+
+| His point | What was done |
+|---|---|
+| His study infused over 15 minutes, which was for research; 30 minutes is the likelier length in practice. A curve "over 15 min" would be useful for teaching. | The units `g over 15 min` and `g/kg over 15 min`, alone or repeated (*Dose units*, above); the scenario `mannitol-fifteen-minutes`; the craniotomy page's *Give it faster* now uses the unit. |
+| A bolus, say over 5 minutes, would help. He teaches residents what a bolus of mannitol does: it is a vasodilator, the pressure falls for a while, and that is an effect of the intravascular osmolality which any hyperosmolar solution given rapidly has. | The units `g over 5 min` and `g/kg over 5 min`; the scenario `mannitol-bolus`. Its hemodynamics are from published work, not from his email: Coté 1979 and Ravussin 1986 and 1988 (References). |
+| The baseline that can be changed is good. | Nothing to change. |
+| Obesity is not handled systematically in practice: above about 100 kg a patient is typically given one 100 g bag. | *Give one bag* on the obesity page: 100 g in the 120 kg woman (19.4 above her baseline) and in a 105 kg man (15.8). |
+| The creatinine field is welcome. Renal function has little effect on the first peak and a large one on what follows, most of all with repeated doses; a sustained, severe hyperosmolality is the real problem, with the electrolyte disturbances that come with it. | *The first peak hardly notices* on the reduced-renal-function page (299.1 against 298.7; 3.7 against 2.2 left before the second dose), and the label's warnings on sustained hyperosmolarity and electrolytes in its Background. |
+| No pharmacodynamic model of intracranial pressure is possible: the change depends entirely on the starting pressure, large when it is high, minimal when it is near normal, and it is seldom measured. | *Why no intracranial pressure is predicted* on the craniotomy page, with Ravussin 1988's two groups. No ICP model remains the decision (*Not modelled*). |
+| 320 mOsm/kg is seldom reached, except briefly with larger doses or very rapid administration; it does happen with repeated doses. | *Look for 320* and *When 320 is reached* on the craniotomy page, and the bolus page's doses that reach it (1.15 g/kg over 5 minutes, 1.7 over 15, 2.1 over 30, from a baseline of 290). With repeated doses and normal kidneys the model's mannitol alone does not reach it (peaks 18 above the baseline at 1 g/kg every 6 hours); the pages say that a measured osmolality gets there through slow clearance or a rising sodium, which the curve leaves out. |
+
+**Of the nine questions above** his review answers 4 (in practice a fixed
+bag above about 100 kg, not a rule by weight), 5 (the creatinine field and
+its direction were welcomed), 6 (no ICP model is possible; a plasma
+osmolality is what can be taught), 8 (320 as he sees it reached, with no
+request that it be drawn as a limit) and 9 (15 minutes wanted, and 5 for
+teaching). It does not address 2, 3 or 7. On 1, the size of the peak, the
+published check below was added.
+
+**A check against Kaneda's measured peaks** (read on the PDF, 2026-12-30;
+`papers/digests/PMID_20051588.md`). The plasma mannitol as the 15-minute
+infusion ended was 7.1 ± 1.1 mg/mL after 1 g/kg (n = 11) and 3.3 ± 0.7 mg/mL
+after 0.5 g/kg (n = 6). For each dose group's mean patient (93 kg, 168 cm
+and 56 years; 79 kg, 167 cm and 56 years) stanpumpR gives 8.1 mg/mL for a
+woman and 6.7 for a man after 1 g/kg, and 3.7 and 3.1 after 0.5 g/kg.
+Weighted as the groups were (9 women and 3 men; 7 and 3) that is 7.7 and
+3.5 mg/mL, 9% and 7% above the measured means and within one standard
+deviation of each. It is not an independent check of the kinetics, these
+being the patients the model was fitted to; it checks that the fat-free-mass
+scaling returns the cohort's own peaks at the cohort's size.
+
+**After the first hour the measured osmolality runs above the curve.**
+Rudehill's Table 3 (digest card `PMID_8431668.md`) has the osmolality 18
+above its baseline at the end of the infusion, 10 at 45 and at 60 minutes,
+9 at two hours, 4 at three and 10 at four, while the plasma mannitol falls
+throughout, from 5.91 to 1.32 mg/mL. The model, for a 70 kg man, gives 14,
+10, 8.5, 5.5, 4.4 and 3.7. The peak and the first hour agree as well as the
+unknown weights of Rudehill's patients allow; from two hours on the measured
+osmolality is held up by something that is not mannitol, the sodium
+returning as the water mannitol drew out of cells is excreted. That is the
+limit of one constant factor already stated in section 3, and it is why the
+pages say the factor fits the first hour best. Whether the osmolality curve
+should carry a factor that rises with time is an open decision, below.
+
+**The hover reads an osmolality to a tenth** (2026-12-30). The hover on a
+drug's panel gives the concentration to two significant figures, which for
+an osmolality is the nearest 10 mOsm/kg: the peak of the 5-minute dose, 316
+on its page, read "320", the top of the band, and 296 and 304 both read
+"300". Devin's browser check of the pull request's preview reported it. The
+defect was older than the scenarios (it dates from mannitol's panel
+becoming an osmolality) and mattered once a page said "316, below the
+band's top" beside a hover that said 320. A panel that plots a serum
+osmolality now reads four significant figures (`hoverConcentrationDigits()`
+in `R/utils-time-display.R`, `HOVER_OSMOLALITY_DIGITS`); every other panel
+keeps two, and so does the osmolality under normalization, where the number
+is a per cent of the peak. The four is Claude's choice.
+
 ### Decided on 2026-12-26
 
 Four questions were put to Dr Shafer on 2026-12-25 and 2026-12-26. He asked
@@ -468,6 +564,26 @@ be built ("Build both"):
    Within-patient variability slider. The 57 paired samples behind
    García-Morales' Figure 1, by patient, would measure the within-patient
    scatter directly. Dr Shafer has not said whether he accepts them.
+2. **A factor that rises with time.** The osmolality is 0.555 times the
+   plasma mannitol at every time. Measured osmolality stays higher than
+   that from about two hours after a dose (*Michael M. Todd's review*,
+   above), so the tail of the osmolality curve is probably too low, while
+   the mannitol under it is not. A factor that rises from 0.555 toward 1
+   would need a source that measured mannitol, osmolality and sodium
+   together for hours; Rudehill's Table 3 is one, in fifteen patients.
+   Claude has not proposed a form, and nothing was changed.
+3. **The bolus as one dose only**, and **the default unit** (still g/hr,
+   where the label's 30-minute dose may be the better default): both Claude's
+   choices, in *Dose units*, above.
+4. **The hover's figures.** Four significant figures for an osmolality
+   (a tenth of a mOsm/kg), two for everything else: Claude's choice of
+   2026-12-30, above. Whether other panels with a large baseline under a
+   small change (an ACT in seconds) should read more than two was not
+   looked at.
+5. **Naming Dr Todd.** The investigators page now names him as an author of
+   Kaneda 2010, which is published. The scenario pages do not attribute
+   anything to his review. Whether the help should acknowledge the review is
+   his and Dr Shafer's to decide.
 
 ### Not modelled
 
@@ -492,4 +608,7 @@ be built ("Build both"):
 - García-Morales EJ et al. Crit Care Med 2004;32:986–991. [PMID 15071390](https://pubmed.ncbi.nlm.nih.gov/15071390/), [doi:10.1097/01.ccm.0000120057.04528.60](https://doi.org/10.1097/01.ccm.0000120057.04528.60) — the osmolar gap against measured mannitol; its value before mannitol; trough, peak and one-hour gaps and osmolalities.
 - Gondim FAA et al. J Neurosurg 2005;103:444–447. [PMID 16235675](https://pubmed.ncbi.nlm.nih.gov/16235675/), [doi:10.3171/jns.2005.103.3.0444](https://doi.org/10.3171/jns.2005.103.3.0444) — the gap before mannitol in 84 patients; gap-guided dosing in practice.
 - Dorman HR et al. Medicine (Baltimore) 1990;69:153–159. [PMID 2111870](https://pubmed.ncbi.nlm.nih.gov/2111870/), [doi:10.1097/00005792-199005000-00003](https://doi.org/10.1097/00005792-199005000-00003) — mannitol-induced renal failure and its gaps; the proposal of a gap below 55.
+- Coté CJ, Greenhow DE, Marshall BE. Anesthesiology 1979;50(1):30–35. [PMID 32802](https://pubmed.ncbi.nlm.nih.gov/32802/), [doi:10.1097/00000542-197901000-00007](https://doi.org/10.1097/00000542-197901000-00007) — transient hypotension after rapid 25% mannitol: pressure, resistance and output in patients, dose and rate in rabbits, hypertonic glucose against isotonic saline. Abstract only.
+- Ravussin P et al. J Neurosurg 1986;64(1):104–113. [PMID 3079823](https://pubmed.ncbi.nlm.nih.gov/3079823/), [doi:10.3171/jns.1986.64.1.0104](https://doi.org/10.3171/jns.1986.64.1.0104) — rapid mannitol and cerebral blood volume in dogs and three people. Abstract only.
+- Ravussin P et al. J Neurosurg 1988;69(6):869–876 (correction 1989;70:662). [PMID 3142971](https://pubmed.ncbi.nlm.nih.gov/3142971/), [doi:10.3171/jns.1988.69.6.0869](https://doi.org/10.3171/jns.1988.69.6.0869) — 1 g/kg over 10 minutes in 49 patients: the cerebrospinal fluid pressure falls when it was raised and rises briefly when it was normal. Abstract only.
 - Kobayashi et al. Acta Neurochir Suppl 1994;60:538–540. [PMID 7976642](https://pubmed.ncbi.nlm.nih.gov/7976642/), [doi:10.1007/978-3-7091-9334-1_148](https://doi.org/10.1007/978-3-7091-9334-1_148) — mannitol gradient and ICP.
