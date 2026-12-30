@@ -12,19 +12,29 @@
 events <- data.frame(Time = double(), Event = character())
 
 test_that("the published values: CL 6.67 L/h, V 50.5 L, F 0.97, ka 0.064 /min", {
-  # switch off: the published values for everyone
+  # The published values belong to Lammers' own cohort man, which is where they
+  # came from, and the fat-free-mass switch does NOTHING for this drug (the
+  # header, THE FAT-FREE-MASS SWITCH DOES NOTHING: any boundary between a
+  # scaled and an unscaled path made a curve jump, 24.6-fold at term in the
+  # version Devin's review of #1477 caught).
+  for (ffm in c(TRUE, FALSE)) {
+    set <- caffeine(80, 186, 23, "male", adjustToFFM = ffm)$PK$default
+    m <- caffeineMaturation(23, NULL)
+    expect_equal(c(set$cl1 * 60 / m, set$v1), c(6.67, 50.5))
+    expect_equal(m, 1, tolerance = 1e-7)
+  }
   for (p in list(c(70, 170, 35), c(50, 160, 60), c(110, 185, 25))) {
     for (s in c("male", "female")) {
-      set <- caffeine(p[1], p[2], p[3], s, adjustToFFM = FALSE)$PK$default
-      # the clearance also carries the maturation factor, which is 1 to seven
-      # figures at an adult; divide it out so this pins the disposition itself
-      m <- caffeineMaturation(p[3], NULL)
-      expect_equal(c(set$cl1 * 60 / m, set$v1), c(6.67, 50.5))
-      expect_equal(m, 1, tolerance = 1e-7)
-      expect_equal(c(set$ka_PO, set$bioavailability_PO, set$tlag_PO), c(0.064, 0.97, 0))
-      expect_equal(c(set$v2, set$v3, set$cl2, set$cl3), c(1, 1, 0, 0))
+      on <- caffeine(p[1], p[2], p[3], s, adjustToFFM = TRUE)$PK$default
+      off <- caffeine(p[1], p[2], p[3], s, adjustToFFM = FALSE)$PK$default
+      expect_equal(c(off$cl1, off$v1), c(on$cl1, on$v1))
+      expect_equal(c(off$ka_PO, off$bioavailability_PO, off$tlag_PO), c(0.064, 0.97, 0))
+      expect_equal(c(off$v2, off$v3, off$cl2, off$cl3), c(1, 1, 0, 0))
     }
   }
+  # the reference man, scaled from that cohort
+  ref <- caffeine(70, 170, 35, "male")$PK$default
+  expect_equal(round(c(ref$cl1 * 60, ref$v1), 2), c(5.94, 43.31))
   # one system for every route
   pk <- getDrugPK("caffeine", 70, 170, 35, "male")
   expect_null(pk$parallelSystems)
@@ -102,10 +112,16 @@ test_that("the oral curve on the systemic disposition, against Csajka's own oral
 test_that("both routes against Blanchard and Sawers 1983, which neither source saw", {
   # Blanchard J, Sawers SJA, Eur J Clin Pharmacol 1983;24:93-98, Table 1: ten
   # men of 79.5 kg given 5 mg/kg by vein (infused over 30 min) and by mouth;
-  # areas normalized to exactly 5 mg/kg.  No height printed, so the published
-  # values (switch off).
+  # areas normalized to exactly 5 mg/kg.  No height printed, so 180 cm is
+  # assumed.  These men ARE Lammers' cohort (79.5 kg against its 80), which is
+  # why the comparison survives the drug always scaling by fat-free mass: the
+  # model gives them 6.51 L/h against the published 6.67, and the agreement is
+  # a little BETTER than the published values gave (0.87/0.85/0.70 against
+  # 0.85/0.83/0.68).  Anchoring the size at the reference man instead, by
+  # weight or by fat-free mass, took both areas to 0.75.
   w <- 79.5
-  k <- 6.67 / 60 / 50.5
+  set <- caffeine(w, 180, 21.8, "male", adjustToFFM = FALSE)$PK$default
+  k <- set$cl1 / set$v1
   sim <- function(dt) simulateDrugsWithCovariates(dt, events, w, 180, 21.8, "male", 6000,
                                                   FALSE, adjustToFFM = FALSE)$caffeine$wide
   auc <- function(r) sum(diff(r$Time) * (head(r$Plasma, -1) + tail(r$Plasma, -1)) / 2) +
@@ -113,14 +129,14 @@ test_that("both routes against Blanchard and Sawers 1983, which neither source s
   iv <- auc(sim(data.frame(Drug = "caffeine", Time = c(0, 30), Dose = c(5 * w * 2, 0),
                            Units = "mg/hr")))
   po <- sim(data.frame(Drug = "caffeine", Time = 0, Dose = 5 * w, Units = "mg PO"))
-  # the exact areas, dose (x F) over clearance
-  expect_equal(iv, 5 * w / (6.67 / 60), tolerance = 1e-3)   # trapezoids
-  expect_equal(auc(po), 0.97 * 5 * w / (6.67 / 60), tolerance = 1e-3)
+  # the exact areas, dose (x F) over the clearance these men get
+  expect_equal(iv, 5 * w / set$cl1, tolerance = 1e-3)   # trapezoids
+  expect_equal(auc(po), 0.97 * 5 * w / set$cl1, tolerance = 1e-3)
   # against the measured 4213.8 and 4188.2 mcg.min/mL and the oral peak of
-  # 10.0 mcg/mL: within 17% on both areas, the peak 0.68 of theirs
-  expect_equal(round(iv / 4213.8, 2), 0.85)
-  expect_equal(round(auc(po) / 4188.2, 2), 0.83)
-  expect_equal(round(max(po$Plasma) / 10.0, 2), 0.68)
+  # 10.0 mcg/mL: within 15% on both areas, the peak 0.70 of theirs
+  expect_equal(round(iv / 4213.8, 2), 0.87)
+  expect_equal(round(auc(po) / 4188.2, 2), 0.85)
+  expect_equal(round(max(po$Plasma) / 10.0, 2), 0.70)
 })
 
 test_that("caffeine citrate and caffeine and sodium benzoate are half caffeine", {

@@ -79,7 +79,7 @@ bayesObservationsToRows <- function(observations, format, reference) {
 # only the drugs of the library, complete rows, at most
 # MAX_BAYES_OBSERVATIONS of them.  `changed` says whether anything was left
 # out.
-restoredBayesObservations <- function(x, drugNames) {
+restoredBayesObservations <- function(x, drugNames, defaults = NULL) {
   if (is.null(x)) return(list(table = bayesianObservations(NULL), changed = FALSE))
   table <- tryCatch({
     if (is.list(x) && !is.data.frame(x)) x <- as.data.frame(x, stringsAsFactors = FALSE)
@@ -88,13 +88,39 @@ restoredBayesObservations <- function(x, drugNames) {
   }, error = function(e) NULL)
   if (is.null(table)) return(list(table = bayesianObservations(NULL), changed = TRUE))
   n <- if (is.data.frame(x)) nrow(x) else 0
+  # A level saved under a drug that has since been retired moves with the
+  # link's dose rows (renamedObservationDrug(), which says why the two renames
+  # differ), and its value is converted where the two rows show different
+  # concentration units.  Both pairs share units today, so the conversion is a
+  # no-op; it is here because the next rename may not, and a level read on the
+  # wrong basis is a thousandfold error of the kind PR #1470 already had.
+  # The name the level was SAVED under is carried out with it, because the
+  # caller converts a link's levels by a factor keyed under that name
+  # (restoredLinkFactors(), for a drug whose saved library row could not be
+  # applied), and looking that up under the NEW name silently found nothing:
+  # a caffeineNeonatal level saved in ng stayed 12000 where it should read 12
+  # (CodeRabbit on PR #1477, reproduced 2026-12-28).  Keyed under the new name
+  # instead it would be wrong the other way, a rejected caffeine row in ng
+  # scaling a renamed level that is already mcg/mL.
+  table$savedDrug <- table$Drug
+  table$Drug <- vapply(table$savedDrug, function(d) {
+    to <- renamedObservationDrug(d)
+    if (is.null(to)) d else to
+  }, character(1), USE.NAMES = FALSE)
+  moved <- which(table$savedDrug != table$Drug)
+  if (length(moved) > 0 && !is.null(defaults))
+    for (i in moved)
+      table$Concentration[i] <- table$Concentration[i] *
+        renameConcentrationScale(table$savedDrug[i], table$Drug[i], defaults)
   # No later than the longest plot (BAYES_MAX_TIME): a link opened with a
   # level at 1e12 minutes, and no click, held the worker in the fit (Carbon's
   # UI audit, 2026-11-14, F1)
   table <- table[table$Drug %in% drugNames & table$Time <= BAYES_MAX_TIME, , drop = FALSE]
   if (nrow(table) > MAX_BAYES_OBSERVATIONS) table <- table[seq_len(MAX_BAYES_OBSERVATIONS), ]
   rownames(table) <- NULL
-  list(table = table, changed = nrow(table) != n)
+  savedDrug <- table$savedDrug
+  table$savedDrug <- NULL
+  list(table = table, changed = nrow(table) != n, savedDrug = savedDrug)
 }
 
 # A measurement's time for the estimate's table: the clock time in Actual

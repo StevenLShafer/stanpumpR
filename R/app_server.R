@@ -1220,11 +1220,17 @@ app_server <- function(input, output, session) {
       }
       # The Bayesian update's measured concentrations, read as untrusted
       # input like the tables, into the table in the format now shown
-      restoredBayes <- restoredBayesObservations(state$values$bayes, drugDefaults()$Drug)
+      restoredBayes <- restoredBayesObservations(state$values$bayes, drugDefaults()$Drug,
+                                                    drugDefaults())
       if (length(linkFactors) > 0 && nrow(restoredBayes$table) > 0) {
-        moved <- restoredBayes$table$Drug %in% names(linkFactors)
+        # keyed by the name the level was SAVED under, never the renamed one: a
+        # retired drug's level is renamed above, and its factor is stored under
+        # the old name (CodeRabbit on PR #1477)
+        savedDrug <- restoredBayes$savedDrug
+        if (is.null(savedDrug)) savedDrug <- restoredBayes$table$Drug
+        moved <- savedDrug %in% names(linkFactors)
         restoredBayes$table$Concentration[moved] <- restoredBayes$table$Concentration[moved] *
-          linkFactors[restoredBayes$table$Drug[moved]]
+          linkFactors[savedDrug[moved]]
       }
       if (restoredBayes$changed) {
         showNotification("The link's measured concentrations had entries that could not be read. They were left out.",

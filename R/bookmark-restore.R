@@ -125,6 +125,29 @@ restoredDoseTable <- function(x, drugDefaults, limit = MAX_DOSE_ROWS - 1L)
 #' @returns NULL for a row that names no renamed drug, else list(drug, units,
 #'   dose, note), the note NULL where nothing needs saying
 #' @noRd
+# A measured level saved under a drug that no longer simulates under that name.
+# renamedDoseRow() moves a link's DOSE rows, and until 2026-12-28 nothing moved
+# the levels, so a saved case of caffeineNeonatal doses and caffeine levels
+# reopened with the doses migrated and the levels stranded: the retired drug
+# still has a library row, so restoredBayesObservations() kept them, and the
+# fit then matched them against no simulated drug and the plot drew none of
+# them (Devin's review of PR #1470).
+#
+# THE TWO RENAMES ARE NOT THE SAME KIND, which is why this is a list of its own
+# and not renamedDoseRow()'s.  caffeineNeonatal is a RETIREMENT: nothing
+# simulates under that name any more, so a level has to move with the doses.
+# piperacillin is a PRODUCT rename: the dose rows become Zosyn, but
+# expandCombinationProducts() turns those back into piperacillin rows before
+# bayesUpdate() reads them (doseTableIV() in app_server()), so the simulated
+# drug is still piperacillin and a level saved under it already matches --
+# moving it to Zosyn would break what works.  A new rename has to decide which
+# kind it is; test-caffeine-retirement-review.R holds both.
+renamedObservationDrug <- function(drug)
+{
+  if (identical(drug, "caffeineNeonatal")) return("caffeine")
+  NULL
+}
+
 renamedDoseRow <- function(drug, units, dose = "")
 {
   if (identical(drug, "caffeineNeonatal")) {
@@ -334,4 +357,20 @@ sameBookmarkInput <- function(link, held)
     return(isTRUE(all.equal(as.numeric(link), as.numeric(held))))
   }
   identical(as.character(link), as.character(held))
+}
+
+# A level is saved in the units the OLD drug's row was showing, so a rename
+# into a row with different units has to convert it.  Both of today's pairs
+# show mcg/mL, so this returns 1; it exists because the next rename may not,
+# and reading a level on the wrong basis is a thousandfold error.
+renameConcentrationScale <- function(from, to, defaults)
+{
+  units <- function(d) {
+    row <- defaults$Concentration.Units[defaults$Drug == d]
+    if (length(row) == 1) as.character(row) else NA_character_
+  }
+  a <- units(from)
+  b <- units(to)
+  if (is.na(a) || is.na(b)) return(1)
+  mcgPerMlScale(a) / mcgPerMlScale(b)
 }
