@@ -157,6 +157,216 @@ test_that("the plot length holds the last dose or level with room over", {
   expect_equal(tdmEngineMaximum(NULL, NULL, "hours"), min(MAX_TIMES[["hours"]]$times))
 })
 
+# ---- The year, in days and in weeks ---------------------------------------
+# stanpumpR's weekly plot lengths end at 52 weeks, day 364, a day short of the
+# year its daily lengths and the update reach.  Until 2026-12-30 the page used
+# them as they are, so a level entered for day 365 was fitted in days and set
+# aside in weeks.
+
+tdmTestYearCase <- function() {
+  day <- MINS_PER_DAY
+  list(
+    DT = data.frame(Drug = "amiodarone", Time = c(0, 14, 42) * day, Dose = c(800, 600, 400),
+                    Units = "mg/day PO", stringsAsFactors = FALSE),
+    obs = data.frame(Drug = "amiodarone", Time = c(90, 200, 365) * day,
+                     Concentration = c(1.6, 2.0, 2.2), stringsAsFactors = FALSE),
+    patient = list(weight = 70, height = 170, age = 60, sex = "male"))
+}
+
+test_that("the page's plot lengths end at the year in days and in weeks, and at a day in hours", {
+  day <- MINS_PER_DAY; week <- MINS_PER_WEEK
+  ed <- tdmEngineEdition()
+  expect_equal(ed$longest, BAYES_MAX_TIME)
+  expect_equal(BAYES_MAX_TIME, 365 * day)
+  # Minutes and hours are stanpumpR's own, a day at most; so are the days,
+  # which already end at the year
+  for (u in c("minutes", "hours", "days"))
+    expect_identical(tdmEngineLengths(ed, u), MAX_TIMES[[u]]$times)
+  expect_equal(max(tdmEngineLengths(ed, "hours")), day)
+  # The weeks are stanpumpR's, and the year after them
+  expect_equal(max(MAX_TIMES[["weeks"]]$times), 364 * day)
+  expect_equal(tdmEngineLengths(ed, "weeks"), c(MAX_TIMES[["weeks"]]$times, 365 * day))
+  # So the two units that plot a case of months end at the same time, the
+  # longest a level may have: the rule tdmEngineEdition() holds an edition's
+  # own lengths to
+  for (u in c("days", "weeks")) {
+    own <- tdmEngineLengths(ed, u)
+    expect_false(is.unsorted(own, strictly = TRUE))
+    expect_equal(max(own), ed$longest)
+  }
+  # The lengths a caller does not name are the page's
+  for (u in names(TIME_UNITS)) expect_identical(tdmEngineOwnLengths(u), tdmEngineLengths(ed, u))
+  # An edition that names a longer time and no lengths of its own is drawn to it
+  two <- tdmEngineEdition(longest = 2 * 365 * day)
+  expect_equal(tdmEngineLengths(two, "days"), c(MAX_TIMES[["days"]]$times, 730 * day))
+  expect_equal(tdmEngineLengths(two, "weeks"), c(MAX_TIMES[["weeks"]]$times, 730 * day))
+  expect_identical(tdmEngineLengths(two, "hours"), MAX_TIMES[["hours"]]$times)
+  # and one that names a shorter time ends there, with no length past it
+  short <- tdmEngineEdition(longest = 100 * day)
+  expect_equal(tdmEngineLengths(short, "days") / day, c(2, 3, 4, 7, 14, 28, 56, 91, 100))
+  expect_equal(tdmEngineLengths(short, "weeks") / day, c(28, 56, 91, 100))
+})
+
+test_that("in weeks a case the 52 weeks hold is drawn as it was, and a later one to the year", {
+  day <- MINS_PER_DAY; week <- MINS_PER_WEEK
+  at <- function(last, unit) {
+    DT <- data.frame(Drug = "amiodarone", Time = 0, Dose = 300, Units = "mg/day PO")
+    obs <- data.frame(Drug = "amiodarone", Time = last * day, Concentration = 1.1)
+    tdmEngineMaximum(DT, obs, unit, tdmEngineLengths(tdmEngineEdition(), unit)) / day
+  }
+  # A tenth over the last entry, as before: 52 weeks hold day 330 so
+  expect_equal(at(100, "weeks"), 182)
+  expect_equal(at(300, "weeks"), 364)
+  expect_equal(at(330, "weeks"), 364)
+  # and from there the plot is the year, where it stayed at 52 weeks and a
+  # level after day 364 was outside it
+  expect_equal(at(332, "weeks"), 365)
+  expect_equal(at(364.5, "weeks"), 365)
+  expect_equal(at(365, "weeks"), 365)
+  # In days nothing moved
+  expect_equal(at(100, "days"), 182)
+  expect_equal(at(330, "days"), 365)
+  expect_equal(at(365, "days"), 365)
+  # Every entry the update keeps is inside the plot, in both units
+  for (u in c("days", "weeks")) for (last in c(1, 27, 90, 181, 250, 331, 364, 364.9, 365))
+    expect_true(at(last, u) >= last, info = paste(u, last))
+  # A direct caller gets the page's lengths
+  DT <- data.frame(Drug = "amiodarone", Time = 0, Dose = 300, Units = "mg/day PO")
+  obs <- data.frame(Drug = "amiodarone", Time = 365 * day, Concentration = 1.1)
+  expect_equal(tdmEngineMaximum(DT, obs, "weeks"), 365 * day)
+  expect_equal(tdmEngineMaximum(DT, obs, "days"), 365 * day)
+  # In hours the plot ends at a day, as the page says
+  expect_equal(tdmEngineMaximum(DT, obs, "hours"), day)
+})
+
+test_that("a level at day 365 is fitted in days and in weeks alike", {
+  day <- MINS_PER_DAY
+  case <- tdmTestYearCase(); ed <- tdmEngineEdition()
+  fits <- lapply(c(days = "days", weeks = "weeks"), function(u) {
+    m <- tdmEngineMaximum(case$DT, case$obs, u, tdmEngineLengths(ed, u), ed$ahead)
+    expect_equal(m, 365 * day, info = u)
+    suppressMessages(tdmEngineFit("amiodarone", case$patient, case$DT, observations = case$obs,
+                                  maximum = m, longest = ed$longest))
+  })
+  for (u in names(fits)) {
+    b <- fits[[u]]$drugs[["amiodarone"]]$bayesian
+    expect_equal(b$n, 3L, info = u)                       # two, in weeks, until 2026-12-30
+    expect_length(fits[[u]]$problems, 0)
+    expect_false(any(grepl("after the end of the plot", unlist(fits[[u]]$problems))), info = u)
+  }
+  # One case, one estimate, whichever unit the page is in
+  expect_equal(fits$weeks$drugs[["amiodarone"]]$bayesian$clearance,
+               fits$days$drugs[["amiodarone"]]$bayesian$clearance)
+  expect_equal(fits$weeks$drugs[["amiodarone"]]$bayesian$volume,
+               fits$days$drugs[["amiodarone"]]$bayesian$volume)
+  # What the 52 weeks did: the level at day 365 set aside and said
+  old <- suppressMessages(tdmEngineFit("amiodarone", case$patient, case$DT, observations = case$obs,
+                                       maximum = max(MAX_TIMES[["weeks"]]$times)))
+  expect_equal(old$drugs[["amiodarone"]]$bayesian$n, 2L)
+  expect_match(paste(unlist(old$problems), collapse = " "), "after the end of the plot", fixed = TRUE)
+  # A level past the year is set aside in both units, as it was
+  late <- case$obs; late$Time[3] <- 366 * day
+  for (u in c("days", "weeks")) {
+    m <- tdmEngineMaximum(case$DT, late, u, tdmEngineLengths(ed, u), ed$ahead)
+    f <- suppressMessages(tdmEngineFit("amiodarone", case$patient, case$DT, observations = late,
+                                       maximum = m, longest = ed$longest))
+    expect_equal(f$drugs[["amiodarone"]]$bayesian$n, 2L, info = u)
+  }
+})
+
+test_that("the year in weeks is ticked as the 52 weeks are", {
+  day <- MINS_PER_DAY; week <- MINS_PER_WEEK
+  # Every length stanpumpR has keeps stanpumpR's own ticks
+  for (u in names(TIME_UNITS)) for (m in MAX_TIMES[[u]]$times)
+    expect_identical(tdmEngineAxisStep(m, u), axisTimeStep(0, m, u))
+  # The year is a day longer than the 52 weeks, and ticked every four weeks to
+  # week 52 as they are (the long steps would tick it every eight, to week 48)
+  expect_equal(tdmEngineAxisStep(364 * day, "weeks"), 4 * week)
+  expect_equal(tdmEngineAxisStep(365 * day, "weeks"), 4 * week)
+  expect_equal(axisTimeBreaks(0, 365 * day, tdmEngineAxisStep(365 * day, "weeks")) / week,
+               seq(0, 52, by = 4))
+  expect_identical(axisTimeBreaks(0, 365 * day, tdmEngineAxisStep(365 * day, "weeks")),
+                   axisTimeBreaks(0, 364 * day, tdmEngineAxisStep(364 * day, "weeks")))
+  # Only a plot less than one tick longer keeps them: a longer one, which an
+  # edition with lengths of its own has, takes the long steps
+  expect_equal(tdmEngineAxisStep(56 * week, "weeks"), TDM_LONG_AXIS_STEPS[["weeks"]][1])
+  expect_true(tdmEngineAxisStep(104 * week, "weeks") %in% TDM_LONG_AXIS_STEPS[["weeks"]])
+  expect_true(tdmEngineAxisStep(730 * day, "days") %in% TDM_LONG_AXIS_STEPS[["days"]])
+  # Every length the page offers has a readable number of ticks
+  ed <- tdmEngineEdition()
+  for (u in names(TIME_UNITS)) for (m in tdmEngineLengths(ed, u)) {
+    ticks <- axisTimeBreaks(0, m, tdmEngineAxisStep(m, u))
+    expect_true(length(ticks) >= 3 && length(ticks) <= 14, info = paste(u, m))
+  }
+})
+
+test_that("the page in weeks fits a level at day 365 and takes a target held to it", {
+  day <- MINS_PER_DAY; week <- MINS_PER_WEEK
+  shiny::testServer(tdmEngineServer, {
+    session$setInputs(
+      tdmDrug = "amiodarone", tdmWeight = 70, tdmHeight = 170, tdmAge = 60,
+      tdmSex = "male", tdmAdjustToFFM = TRUE, tdmUnit = "days",
+      tdmPkCV = BAYES_PK_VARIABILITY_DEFAULT, tdmVolCV = BAYES_VOLUME_VARIABILITY_DEFAULT,
+      tdmResCV = BAYES_RESIDUAL_VARIABILITY_DEFAULT,
+      tdmDoses = list(rows = list(list("0", "800", "mg/day PO"), list("14", "600", "mg/day PO"),
+                                  list("42", "400", "mg/day PO"))),
+      tdmLevels = list(rows = list(list("90", "1.6"), list("200", "2.0"), list("365", "2.2"))))
+    expect_equal(maximum(), 365 * day)
+    inDays <- fit()
+    expect_equal(inDays$drugs[["amiodarone"]]$bayesian$n, 3L)
+    # The same case, the page set to weeks: the rows are kept in minutes
+    session$setInputs(tdmUnit = "weeks")
+    expect_equal(observations()$Time, c(90, 200, 365) * day)
+    expect_equal(maximum(), 365 * day)                       # 364 days until 2026-12-30
+    inWeeks <- fit()
+    expect_false(inherits(inWeeks, "tdmError"))
+    expect_equal(inWeeks$drugs[["amiodarone"]]$bayesian$n, 3L)
+    expect_length(inWeeks$problems, 0)
+    expect_equal(inWeeks$drugs[["amiodarone"]]$bayesian$clearance,
+                 inDays$drugs[["amiodarone"]]$bayesian$clearance)
+    estimate <- as.character(output$tdmEstimate$html)
+    expect_match(estimate, "from 3 levels", fixed = TRUE)
+    expect_false(grepl("after the end of the plot", estimate, fixed = TRUE))
+    # The levels grid shows day 365 in weeks, and reads it back as day 365
+    shown <- minutesToDisplayTime(365 * day, "weeks")
+    expect_match(as.character(output$tdmLevelsGrid$html), shown, fixed = TRUE)
+    expect_equal(tdmEngineGridMinutes(shown, "weeks"), 365 * day)
+  })
+  # Suggest a schedule, in weeks, takes a target held to day 365 as it does in
+  # days: it was refused there, "In weeks the plot ends at 52 weeks"
+  shiny::testServer(tdmEngineServer, {
+    session$setInputs(
+      tdmDrug = "amiodarone", tdmWeight = 70, tdmHeight = 170, tdmAge = 60,
+      tdmSex = "male", tdmAdjustToFFM = TRUE, tdmUnit = "weeks",
+      tdmPkCV = BAYES_PK_VARIABILITY_DEFAULT, tdmVolCV = BAYES_VOLUME_VARIABILITY_DEFAULT,
+      tdmResCV = BAYES_RESIDUAL_VARIABILITY_DEFAULT,
+      tdmDoses = list(rows = list(list("0", "1200", "mg/day PO"), list("2", "800", "mg/day PO"))),
+      tdmLevels = list(rows = list(list("4", "2.8"))))
+    seed <- tdmEngineScheduleDefaults(fit(), "amiodarone", doseTable(), observations(),
+                                      maximum(), getDrugDefaultsGlobal())
+    inWeeks <- function(m) minutesToDisplayTime(m, "weeks")
+    form <- function(holdTo) session$setInputs(
+      tdmSchStart = inWeeks(seed$start), tdmSchUnits = seed$units,
+      tdmSchLevels = as.character(seed$levels), tdmSchMaintenance = inWeeks(seed$maintenance),
+      tdmSchMetric = seed$target$metric, tdmSchAfter = "", tdmSchAucFrom = "",
+      tdmSchTarget = as.character(seed$target$value),
+      tdmSchLower = as.character(seed$target$lower),
+      tdmSchUpper = as.character(seed$target$upper),
+      tdmSchReachBy = inWeeks(seed$reachBy), tdmSchHoldTo = inWeeks(holdTo),
+      tdmSchCourse = isTRUE(seed$course), tdmSchStep = as.character(seed$step),
+      tdmSchMax = "", tdmSchChange = as.character(TDM_SCHEDULE_CHANGE_COST))
+    form(365 * day)
+    entries <- readScheduleEntries()
+    expect_type(entries, "list")
+    expect_equal(entries$holdTo, 365 * day)
+    # Past the year it is still refused, and the page says where the plot ends
+    form(366 * day)
+    refused <- readScheduleEntries()
+    expect_type(refused, "character")
+    expect_match(refused, "In weeks the plot ends at 1 year", fixed = TRUE)
+  })
+})
+
 test_that("the fit matches a direct Bayesian update (aligned with stanpumpR)", {
   # The phase-1 promise: for a teaching scenario with levels, TDMEngineR's fit
   # is exactly what stanpumpR's bayesUpdate() computes -- both build the prior

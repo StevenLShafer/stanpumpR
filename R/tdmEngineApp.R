@@ -48,11 +48,13 @@
 #   intro         the sentences under the heading
 #   units, unit   the time units offered (names of TIME_UNITS) and the one the
 #                 page opens in
-#   lengths       NULL for the app's own plot lengths (MAX_TIMES), or a list,
-#                 by unit, of the lengths this edition's plot may have,
-#                 minutes.  The longest of each unit's is `longest` itself,
-#                 or the edition is refused: a unit whose plot ends sooner
-#                 sets aside a level that another unit fits
+#   lengths       NULL for the app's own plot lengths (tdmEngineOwnLengths():
+#                 stanpumpR's MAX_TIMES, ending in days and in weeks at
+#                 `longest`), or a list, by unit, of the lengths this
+#                 edition's plot may have, minutes.  The longest of each
+#                 unit's is `longest` itself, or the edition is refused: a
+#                 unit whose plot ends sooner sets aside a level that another
+#                 unit fits
 #   longest       the latest time a level may have and a target be held to,
 #                 minutes (bayesianLongest(), R/bayesian.R)
 #   ahead         how far past the last dose or level the plot runs at least,
@@ -134,11 +136,32 @@ tdmEngineEdition <- function(name = "TDMEngineR", drug = NULL,
 }
 
 # The plot lengths an edition offers in a unit, minutes: its own, or the
-# app's (MAX_TIMES)
+# app's (tdmEngineOwnLengths()) to the edition's longest time
 tdmEngineLengths <- function(edition, unit) {
   unit <- validTimeUnit(unit)
   own <- edition$lengths[[unit]]
-  if (is.null(own)) MAX_TIMES[[unit]]$times else sort(own)
+  if (is.null(own)) tdmEngineOwnLengths(unit, edition$longest) else sort(own)
+}
+
+# The app's own plot lengths in a unit, minutes: stanpumpR's (MAX_TIMES), and
+# in the units that plot days and weeks ending at the longest time a level may
+# have.  stanpumpR's weekly lengths end at 52 weeks, day 364, a day short of
+# the year its daily lengths and the update reach (BAYES_MAX_TIME), so until
+# 2026-12-30 a level entered for day 365 was fitted while the page was in days
+# and set aside, "after the end of the plot (52 weeks)", once it was in weeks,
+# and Suggest a schedule refused there a target held to day 365 that it took
+# in days (Steven L. Shafer's "Fix three TDMEngineR display and plot-length
+# flaws"; the flaw Devin's review of PR 1483 found in AmiodaroneR, five days
+# wide there and one here).  The year is one length more, after the 52 weeks:
+# a case the 52 weeks hold with a tenth over is drawn as it was.  In days the
+# lengths already end at the year and do not change.  Minutes and hours plot
+# a day at most, deliberately (the page says to set the times to days), and
+# are stanpumpR's own.
+tdmEngineOwnLengths <- function(unit, longest = BAYES_MAX_TIME) {
+  unit <- validTimeUnit(unit)
+  lengths <- MAX_TIMES[[unit]]$times
+  if (max(lengths) < MINS_PER_WEEK) return(lengths)
+  sort(unique(c(lengths[lengths < longest - 1e-6], longest)))
 }
 
 # One of a stanpumpR teaching scenario as a case an edition's page can load:
@@ -447,9 +470,10 @@ tdmEngineLevelsGridData <- function(kept, unit, concFactor, minRows = 4L) {
 
 # ---- The plot length and the time axis -----------------------------------
 
-# The plot length in minutes: the smallest of the unit's standard lengths
-# (MAX_TIMES) that holds the last dose or level with a tenth over, or the
-# longest.  DT and observations carry their times in minutes already.
+# The plot length in minutes: the smallest of the unit's lengths
+# (tdmEngineOwnLengths()) that holds the last dose or level with a tenth
+# over, or the longest.  DT and observations carry their times in minutes
+# already.
 tdmEngineMaximum <- function(DT, observations, unit, lengths = NULL, ahead = 0) {
   unit <- validTimeUnit(unit)
   times <- suppressWarnings(as.numeric(c(DT$Time, observations$Time)))
@@ -457,18 +481,25 @@ tdmEngineMaximum <- function(DT, observations, unit, lengths = NULL, ahead = 0) 
   last <- if (length(times)) max(times, 0) else 0
   # An edition whose drug is taken for years names longer lengths of its own
   # (tdmEngineLengths()), and how far ahead of the last entry its plot runs
-  if (is.null(lengths)) lengths <- MAX_TIMES[[unit]]$times
+  if (is.null(lengths)) lengths <- tdmEngineOwnLengths(unit)
   fit <- lengths[lengths >= max(last * 1.1, last + ahead)]
   if (length(fit)) fit[1] else max(lengths)
 }
 
-# The step between the time axis's ticks, minutes.  Up to the app's longest
+# The step between the time axis's ticks, minutes.  Up to stanpumpR's longest
 # plot it is stanpumpR's own (axisTimeStep()), so a case drawn here and there
 # is ticked alike; past it, where only an edition with longer lengths goes,
-# the first of TDM_LONG_AXIS_STEPS that keeps the ticks few.
+# the first of TDM_LONG_AXIS_STEPS that keeps the ticks few.  Between the two
+# is the year in weeks, a day longer than stanpumpR's 52 weeks: a plot less
+# than one tick longer than stanpumpR's longest keeps that plot's ticks, so
+# the year is ticked every four weeks to week 52 as the 52 weeks are, where
+# the long steps would tick it every eight.
 tdmEngineAxisStep <- function(maximum, unit) {
   unit <- validTimeUnit(unit)
-  if (maximum <= max(MAX_TIMES[[unit]]$times) + 1e-6) return(axisTimeStep(0, maximum, unit))
+  standard <- MAX_TIMES[[unit]]
+  top <- which.max(standard$times)
+  if (maximum <= standard$times[top] + 1e-6) return(axisTimeStep(0, maximum, unit))
+  if (maximum < standard$times[top] + standard$steps[top] - 1e-6) return(standard$steps[top])
   steps <- TDM_LONG_AXIS_STEPS[[unit]]
   if (is.null(steps)) return(axisTimeStep(0, maximum, unit))
   fits <- steps[maximum / steps <= TDM_LONG_AXIS_MAX_TICKS]
