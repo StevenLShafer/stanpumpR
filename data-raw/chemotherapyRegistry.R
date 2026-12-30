@@ -111,7 +111,20 @@ ROLES     <- c("structural_pk", "covariate", "external_validation",
 # The PubMed records, as PubMed gives them (title, first author, print year,
 # journal, volume and pages, DOI, PMCID).  The ids are the handoff's, with its
 # "also screen" pair for paediatric cisplatin named N01b and N01c.
-pubmedSources <- utils::read.delim(encoding = "UTF-8", text = "
+# textConnection(encoding = "bytes"), not read.delim(encoding = "UTF-8"): the
+# corruption this avoids happens at the READ, not at the write.  In a C locale
+# (LC_CTYPE=C, as a cloud container has) R parses this UTF-8 source and tags
+# every literal "unknown", i.e. native bytes, and read.delim then re-encodes
+# them to the native encoding and writes each high byte out as the LITERAL TEXT
+# "<c3><a9>" -- so "Pérez-Blanco" became "P<c3><a9>rez-Blanco" and the
+# non-breaking space in the DeAngelo title became "<c2><a0>".  It was silent:
+# exit code 0, a file that parses cleanly, and an author's name quietly
+# misspelled in a committed CSV.  `encoding = "UTF-8"` on read.delim made no
+# difference, and neither did anything on the write side: dropping
+# fileEncoding, untagging the columns and a binary connection were each
+# measured on 2026-12-30 and each still produced the escapes.  A "bytes"
+# connection hands the parser the bytes unchanged.
+pubmedSources <- utils::read.delim(textConnection("
 P01	2681557	Calvert	1989	J Clin Oncol	7(11):1748-56	10.1200/JCO.1989.7.11.1748		Carboplatin dosage: prospective evaluation of a simple formula based on renal function.
 P02	7752255	Chatelut	1995	J Natl Cancer Inst	87(8):573-80	10.1093/jnci/87.8.573		Prediction of carboplatin clearance from standard morphological and biological patient characteristics.
 P03	8541105	Peng	1995	Eur J Cancer	31A(11):1804-10	10.1016/0959-8049(95)00382-s		Comparison of methods for the estimation of carboplatin pharmacokinetics in paediatric cancer patients.
@@ -213,7 +226,7 @@ N13	30617624	Crombag	2019	Pharm Res	36(2):33	10.1007/s11095-018-2563-6		Impact o
 N10	12764671	Ralph	2003	Cancer Chemother Pharmacol	52(1):34-40	10.1007/s00280-003-0608-x		A population model of epirubicin pharmacokinetics and application to dosage guidelines.
 N11	16842378	Ralph	2006	Br J Clin Pharmacol	62(1):47-55	10.1111/j.1365-2125.2006.02584.x	PMC1885074	Assessment of the validity of a population pharmacokinetic model for epirubicin.
 N12	28349335	Wurthwein	2017	Eur J Drug Metab Pharmacokinet	42(6):955-963	10.1007/s13318-017-0410-5		Population pharmacokinetics to model the time-varying clearance of the PEGylated asparaginase Oncaspar in children with acute lymphoblastic leukemia.
-", sep = "\t", header = FALSE, quote = "", colClasses = "character",
+", encoding = "bytes"), sep = "\t", header = FALSE, quote = "", colClasses = "character",
   col.names = c("source_id", "pmid", "first_author", "year", "journal",
                 "volume_pages", "doi", "pmcid", "title"))
 pubmedSources[pubmedSources == ""] <- NA
@@ -971,6 +984,59 @@ stopifnot(!anyDuplicated(sources$source_id), !anyDuplicated(registry$model_id),
           all(relations$source_id %in% sources$source_id))
 
 dir <- file.path("inst", "extdata")
-utils::write.csv(sources, file.path(dir, "chemotherapySources.csv"), row.names = FALSE, fileEncoding = "UTF-8")
-utils::write.csv(registry, file.path(dir, "chemotherapyRegistry.csv"), row.names = FALSE, fileEncoding = "UTF-8")
-utils::write.csv(relations, file.path(dir, "chemotherapyRelations.csv"), row.names = FALSE, fileEncoding = "UTF-8")
+utils::write.csv(sources, file.path(dir, "chemotherapySources.csv"), row.names = FALSE)
+utils::write.csv(registry, file.path(dir, "chemotherapyRegistry.csv"), row.names = FALSE)
+utils::write.csv(relations, file.path(dir, "chemotherapyRelations.csv"), row.names = FALSE)
+
+# The writes are verified, because the failure they replace was silent: it left
+# a file that parses, so nothing downstream complained and an author's name
+# stayed misspelled until somebody regenerated the file and read the diff.  A
+# generator whose output is wrong must fail loudly, not exit 0.
+#
+# THE CHECK IS ABSOLUTE, NOT A COMPARISON WITH THE FRAME, and that distinction
+# is the whole point: the corruption happens at the READ, so a mangled run
+# destroys the high bytes in the frame too, and a guard that compares the file
+# with the frame compares 0 with 0 and passes.  Measured on 2026-12-30 -- the
+# first version of this guard did exactly that and let the mutation through.
+# (pregnancyRegistry.R's relative check is right for ITS failure, which is on
+# the write, with the frame still intact.  A read-side failure needs an
+# absolute expectation.)  Counted in BYTES, for the reason that file records:
+# in a C locale strsplit() splits an "unknown"-tagged string per byte and
+# utf8ToInt() answers NA for a lone continuation byte, so a check written on
+# characters compares NA with NA and passes on a file whose characters are
+# gone.
+#
+# A row added with new non-ASCII text RAISES the count, which is why the test
+# is a floor and not equality: it catches the collapse to 0 that both failure
+# modes produce without failing every time a name with an accent is added.
+CHEMOTHERAPY_MIN_HIGH_BYTES <- 20L  # today: 20, all in chemotherapySources.csv
+ESCAPED_BYTE <- "<[0-9a-f][0-9a-f]>"
+chemotherapyHighByteCount <- function(d) {
+  text <- paste(unlist(d[vapply(d, is.character, TRUE)], use.names = FALSE),
+                collapse = "")
+  sum(as.integer(charToRaw(text)) > 127L)
+}
+chemotherapyText <- function(d) {
+  paste(unlist(d[vapply(d, is.character, TRUE)], use.names = FALSE), collapse = "")
+}
+# The read preserved the bytes: an absolute floor, and no literal escape text.
+stopifnot(
+  chemotherapyHighByteCount(sources) >= CHEMOTHERAPY_MIN_HIGH_BYTES,
+  !grepl(ESCAPED_BYTE, chemotherapyText(sources)),
+  !grepl("<U\\+", chemotherapyText(sources), fixed = FALSE)
+)
+for (part in list(list("chemotherapySources.csv", sources),
+                  list("chemotherapyRegistry.csv", registry),
+                  list("chemotherapyRelations.csv", relations))) {
+  path <- file.path(dir, part[[1]])
+  frame <- part[[2]]
+  written <- utils::read.csv(path, stringsAsFactors = FALSE, colClasses = "character")
+  stopifnot(
+    nrow(written) == nrow(frame),
+    identical(names(written), names(frame)),
+    # and the write did not undo it: the file holds the frame's own high bytes
+    sum(as.integer(readBin(path, "raw", file.size(path))) > 127L) ==
+      chemotherapyHighByteCount(frame),
+    !grepl(ESCAPED_BYTE, chemotherapyText(written))
+  )
+}
