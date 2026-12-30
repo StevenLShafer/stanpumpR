@@ -1234,7 +1234,8 @@ DEFAULT_CONFIG <- list(
 STANPUMPR_APP_ENV <- "STANPUMPR_APP"
 STANPUMPR_APPS <- c(stanpumpr = "run_app",
                     gasengine = "run_gas_app",
-                    tdmengine = "run_tdm_app")
+                    tdmengine = "run_tdm_app",
+                    amiodarone = "run_amiodarone_app")
 STANPUMPR_APP_DEFAULT <- "stanpumpr"
 
 # The button that ends the session on purpose, for the black-box UI audit
@@ -1415,6 +1416,14 @@ MAX_BAYES_OBSERVATIONS <- 30L
 # schedule's repeats for hours; in the app the end of the plot is the limit
 # (bayesianUpdateDrugs(maximum =)).
 BAYES_MAX_TIME <- max(MAX_TIME_VALUES)
+# The most a caller may raise that to for itself (bayesianLongest(),
+# R/bayesian.R): ten years.  AmiodaroneR (R/amiodaroneApp.R) is the one
+# caller that does, for a drug taken for years whose terminal half-life is 55
+# days.  stanpumpR, TDMEngineR and the HTTP APIs keep BAYES_MAX_TIME.  Ten
+# years is Claude's figure (2026-12-30): well past the longest follow-up in
+# Pollak 2000, 92 months, and a bound all the same, which is what the limit
+# above is for.
+BAYES_LONGEST_LIMIT <- 10 * MINS_PER_YEAR
 # Rows the table is drawn with when empty
 BAYES_TABLE_BLANK_ROWS <- 4L
 # The estimate is searched within this factor of the model's clearance and
@@ -1566,6 +1575,25 @@ TDM_SCHEDULE_CHANGES <- c("Every dose" = "dose", "Every day" = "day", "Every wee
                           "Every two weeks" = "twoWeeks")
 TDM_SCHEDULE_CHANGE_MINUTES <- c(day = MINS_PER_DAY, week = MINS_PER_WEEK,
                                  twoWeeks = 2 * MINS_PER_WEEK)
+# The time axis's tick steps past the app's longest plot, minutes, by unit,
+# and the most ticks' intervals (tdmEngineAxisStep(), R/tdmEngineApp.R).
+# Only an edition of the TDM page with longer plots of its own gets there:
+# AmiodaroneR's run to five years, which stanpumpR's own steps (60 days at
+# most) would tick thirty times.
+TDM_LONG_AXIS_STEPS <- list(days = MINS_PER_DAY * c(60, 90, 120, 180, 365),
+                            weeks = MINS_PER_WEEK * c(8, 13, 26, 52))
+TDM_LONG_AXIS_MAX_TICKS <- 13
+# How long an example loaded into an edition's page waits for the browser to
+# report the patient's fields it was asked to change, milliseconds
+# (tdmEngineServer()).  Its doses and levels are placed when the fields hold
+# its patient, which takes a fraction of a second; after this long without
+# that it is given up, nothing placed, and the page says
+# TDM_EXAMPLE_NOT_LOADED.  Five seconds, so that a slow connection is not
+# taken for a failure.
+TDM_EXAMPLE_WAIT_MS <- 5000
+TDM_EXAMPLE_NOT_LOADED <- paste(
+  "The example was not loaded: the patient's fields did not take its values.",
+  "The doses and levels on the page are as they were. Choose Load this example again.")
 # The most segments a schedule has, the maintenance included: each costs a
 # simulation of the drug for its basis
 TDM_SCHEDULE_MAX_SEGMENTS <- 16L

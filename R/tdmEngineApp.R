@@ -25,6 +25,142 @@
 # inst/extdata/doseStrengths.csv (decision 6) is phase 2's remaining half,
 # generalized in R/tdm-schedule.R for both apps; until then the schedule
 # rounds to a step, as stanpumpR's dialog does today.
+#
+# The page comes in EDITIONS (tdmEngineEdition(), below).  TDMEngineR is the
+# default one: any of the drugs with a drawn range.  An edition for one drug
+# is the same page and the same server with that drug fixed and its own
+# defaults, which is how AmiodaroneR is made (R/amiodaroneApp.R; Steven L.
+# Shafer, 2026-12-30: "It will be TDM, but just for amiodarone").  So a
+# change to this file reaches every edition, as a change to the engine
+# reaches both this page and stanpumpR.
+
+# ---- Editions ------------------------------------------------------------
+
+# One edition of the page: a named list of what differs between TDMEngineR
+# and an app for one drug.  Every field has TDMEngineR's value as its
+# default, so tdmEngineEdition() with no arguments IS TDMEngineR, and
+# test-tdm-engine-app.R holds the page it draws to that.
+#
+#   name          the page's <title> and heading.  A deployment is verified by
+#                 which app answers (R/standalone-apps.R), so each is its own
+#   drug          NULL for a page that offers every eligible drug, or the one
+#                 drug of a page that offers no choice
+#   intro         the sentences under the heading
+#   units, unit   the time units offered (names of TIME_UNITS) and the one the
+#                 page opens in
+#   lengths       NULL for the app's own plot lengths (MAX_TIMES), or a list,
+#                 by unit, of the lengths this edition's plot may have,
+#                 minutes.  The longest of each unit's is `longest` itself,
+#                 or the edition is refused: a unit whose plot ends sooner
+#                 sets aside a level that another unit fits
+#   longest       the latest time a level may have and a target be held to,
+#                 minutes (bayesianLongest(), R/bayesian.R)
+#   ahead         how far past the last dose or level the plot runs at least,
+#                 minutes: 0 for TDMEngineR's own rule, a tenth over.  A drug
+#                 that takes months to settle is drawn months ahead, which is
+#                 where the page shows the level is going
+#   patient       the weight (kg), height (cm) and age (years) the page opens with
+#   variability   the three sliders' starting values, CV per cent: clearance,
+#                 volume, residual
+#   variabilityStep  the sliders' step, per cent: between (the two
+#                 between-patient sliders) and residual
+#   variabilityNote, doseNote, levelNote  a sentence under the sliders, the
+#                 doses grid and the levels grid, or NULL
+#   levelUnit     NULL for the drug's own unit as the library names it, or the
+#                 words the levels grid asks for a level in
+#   band          what the plot shades on the drug's panel, one of
+#                 PLOT_TYPICAL_CHOICES: "Mid", 5% either side of the typical
+#                 value, which is what TDMEngineR draws, or "Range", the
+#                 therapeutic range from its lower edge to its upper
+#   scheduleStep  NULL for the schedule's own default dose step, or this
+#                 edition's (the size of a tablet's half, say)
+#   scheduleLevels  NULL for the schedule's own default time between levels,
+#                 or this edition's, minutes (one of TDM_SCHEDULE_LEVEL_TIMES)
+#   examples      NULL, or a list of cases the page can load, each a list of
+#                 id, label, summary, patient, doses and levels, with times in
+#                 minutes (tdmEngineScenarioExample() makes one of a stanpumpR
+#                 teaching scenario)
+#   about         NULL, or tags shown above the intended-use statement
+#   summary       NULL, or function(fit, drug, DT) giving tags shown under the
+#                 estimate
+tdmEngineEdition <- function(name = "TDMEngineR", drug = NULL,
+                             intro = c("Enter the drug, the patient, the doses given and the levels measured. ",
+                                       "The plot shows the model's prediction, this patient's, the levels and the ",
+                                       "therapeutic range."),
+                             units = names(TIME_UNITS), unit = "hours",
+                             lengths = NULL, longest = BAYES_MAX_TIME, ahead = 0,
+                             patient = list(weight = 70, height = 170, age = 40),
+                             variability = list(clearance = BAYES_PK_VARIABILITY_DEFAULT,
+                                                volume = BAYES_VOLUME_VARIABILITY_DEFAULT,
+                                                residual = BAYES_RESIDUAL_VARIABILITY_DEFAULT),
+                             variabilityStep = list(between = BAYES_PK_VARIABILITY_STEP,
+                                                    residual = BAYES_RESIDUAL_VARIABILITY_STEP),
+                             variabilityNote = NULL, doseNote = NULL, levelNote = NULL,
+                             levelUnit = NULL, band = "Mid", scheduleStep = NULL,
+                             scheduleLevels = NULL, examples = NULL, about = NULL,
+                             summary = NULL) {
+  units <- intersect(names(TIME_UNITS), units)
+  stopifnot(is.character(name), length(name) == 1, nzchar(name),
+            is.null(drug) || (is.character(drug) && length(drug) == 1 && nzchar(drug)),
+            length(units) > 0, isTRUE(unit %in% units),
+            is.null(lengths) || all(units %in% names(lengths)),
+            # an edition's own lengths end, in every unit, at its longest time:
+            # ending sooner in one unit shows less of a case there than in
+            # another, and sets aside a level the other fits (Devin's review
+            # of PR 1483, where the weekly lengths ended five days early)
+            is.null(lengths) || all(vapply(lengths, function(x)
+              is.numeric(x) && length(x) > 0 && all(is.finite(x)) &&
+                abs(max(x) - bayesianLongest(longest)) < 1e-6, logical(1))),
+            is.character(band), length(band) == 1, band %in% PLOT_TYPICAL_CHOICES,
+            is.numeric(ahead), length(ahead) == 1, is.finite(ahead), ahead >= 0,
+            is.null(summary) || is.function(summary))
+  list(name = name, drug = drug, intro = intro, units = units, unit = unit,
+       lengths = lengths, longest = bayesianLongest(longest), ahead = ahead, patient = patient,
+       variability = variability, variabilityStep = variabilityStep,
+       variabilityNote = variabilityNote, doseNote = doseNote, levelNote = levelNote,
+       levelUnit = levelUnit, band = band, scheduleStep = scheduleStep,
+       scheduleLevels = scheduleLevels,
+       examples = examples, about = about, summary = summary)
+}
+
+# The plot lengths an edition offers in a unit, minutes: its own, or the
+# app's (MAX_TIMES)
+tdmEngineLengths <- function(edition, unit) {
+  unit <- validTimeUnit(unit)
+  own <- edition$lengths[[unit]]
+  if (is.null(own)) MAX_TIMES[[unit]]$times else sort(own)
+}
+
+# One of a stanpumpR teaching scenario as a case an edition's page can load:
+# the patient, the doses and the measured levels, with times in minutes and
+# levels in the drug's own units, as the scenario holds them.  NULL where the
+# scenario is not one of `drug` alone, so an edition cannot load another
+# drug's case into its page.
+tdmEngineScenarioExample <- function(id, drug, label = NULL) {
+  s <- tryCatch(helpScenarioById(id), error = function(e) NULL)
+  if (is.null(s) || nrow(s$doses) == 0 || any(as.character(s$doses$Drug) != drug)) return(NULL)
+  levels <- s$measurements[as.character(s$measurements$Drug) == drug, c("Time", "Concentration"),
+                           drop = FALSE]
+  list(id = id, label = if (is.null(label)) s$title else label, summary = s$summary,
+       patient = s$patient[c("weight", "height", "age", "sex", "adjustToFFM")],
+       doses = s$doses[, c("Time", "Dose", "Units"), drop = FALSE],
+       levels = levels)
+}
+
+# An example's rows as the page keeps them (tdmEngineServer()'s keptDoses and
+# keptLevels): Time in minutes, the dose as the text a grid would hold, the
+# level in the drug's own units
+tdmEngineExampleRows <- function(example) {
+  text <- function(x) format(as.numeric(x), scientific = FALSE, trim = TRUE, drop0trailing = TRUE)
+  doses <- data.frame(Time = as.numeric(example$doses$Time),
+                      Dose = vapply(example$doses$Dose, text, character(1)),
+                      Units = as.character(example$doses$Units), stringsAsFactors = FALSE)
+  levels <- if (is.null(example$levels) || nrow(example$levels) == 0) NULL
+            else data.frame(Time = as.numeric(example$levels$Time),
+                            Concentration = as.numeric(example$levels$Concentration),
+                            stringsAsFactors = FALSE)
+  list(doses = doses, levels = levels)
+}
 
 # ---- Which drugs (decision 2) --------------------------------------------
 
@@ -183,6 +319,9 @@ tdmEnginePatient <- function(input, drug, international = FALSE) {
 #'   residual.
 #' @param maximum the plot length in minutes: a level after it is set aside.
 #' @param drugDefaults the drug library.
+#' @param longest the latest time a level may have, minutes: a year
+#'   (\code{BAYES_MAX_TIME}) unless an edition of the page names its own, as
+#'   AmiodaroneR does (\code{bayesianUpdateDrugs(longest =)}).
 #' @returns the list \code{bayesianUpdateDrugs()} returns (drugs, fits,
 #'   problems, failed, cache), with \code{priors} added: the drugs before the
 #'   update.  Without levels, \code{drugs} is \code{priors}.
@@ -191,7 +330,8 @@ tdmEngineFit <- function(drug, patient, DT, ET = NULL, observations = NULL,
                          pkVariability = BAYES_PK_VARIABILITY_DEFAULT,
                          volumeVariability = BAYES_VOLUME_VARIABILITY_DEFAULT,
                          residualVariability = BAYES_RESIDUAL_VARIABILITY_DEFAULT,
-                         maximum = NULL, drugDefaults = getDrugDefaultsGlobal()) {
+                         maximum = NULL, drugDefaults = getDrugDefaultsGlobal(),
+                         longest = BAYES_MAX_TIME) {
   buildPK <- function(doseTable, individual = NULL)
     do.call(recalculatePK, c(list(NULL, drugDefaults, doseTable), patient,
                              list(individual = individual)))
@@ -218,7 +358,8 @@ tdmEngineFit <- function(drug, patient, DT, ET = NULL, observations = NULL,
     rebuild = function(d, individual)
       buildPK(DT[DT$Drug == d, , drop = FALSE], individual)[[d]],
     antiseizureInteractions = TRUE,
-    maximum = maximum)
+    maximum = maximum,
+    longest = longest)
   result$priors <- priors
   result
 }
@@ -243,17 +384,27 @@ tdmEngineEstimateText <- function(fit, drug) {
 # `blank` is one blank row with the grid's columns.  This is what lets a change
 # of display unit re-express the entered doses and levels instead of rebuilding
 # the grids from blank and losing them (Devin, PR #1350).
+#
+# The time is written by minutesToDisplayTime() and read back by
+# minutesInUnit() (tdmEngineGridMinutes()), stanpumpR's own pair, of which a
+# kept time is a fixed point.  A grid drawn again sends its rows back, so with
+# format()'s seven digits a time that is no whole number in the new unit came
+# back changed: day 100 shown in weeks returned as day 99.99997, and a level
+# at the last day a case may hold, day 1,825 of AmiodaroneR, as day 1,825.0001,
+# past the end, where it was set aside (Devin's review of PR 1483).
 tdmEngineGridData <- function(kept, unit, blank, minRows = 4L) {
-  fmt <- function(m) vapply(m, function(x)
-    if (is.finite(x)) format(x / TIME_UNITS[[unit]], scientific = FALSE, trim = TRUE) else "",
-    character(1))
   if (is.null(kept) || nrow(kept) == 0)
     return(blank[rep(1L, minRows), , drop = FALSE])
   kept <- kept[, names(blank), drop = FALSE]
-  kept$Time <- fmt(suppressWarnings(as.numeric(kept$Time)))
+  kept$Time <- minutesToDisplayTime(suppressWarnings(as.numeric(kept$Time)), unit)
   pad <- max(minRows - nrow(kept), 1L)
   rbind(kept, blank[rep(1L, pad), , drop = FALSE], make.row.names = FALSE)
 }
+
+# A grid's Time column, as typed in `unit`, in minutes: minutesInUnit(), so
+# that a time tdmEngineGridData() wrote is read back as it was kept
+tdmEngineGridMinutes <- function(time, unit)
+  minutesInUnit(suppressWarnings(as.numeric(time)), unit)
 
 # Like tdmEngineGridData() but for the levels grid, whose kept Concentration is
 # in the drug's OWN units: `concFactor` (concentrationFactor()) re-expresses it
@@ -264,14 +415,13 @@ tdmEngineLevelsGridData <- function(kept, unit, concFactor, minRows = 4L) {
   blank <- data.frame(Time = "", Concentration = "", stringsAsFactors = FALSE)
   if (is.null(kept) || nrow(kept) == 0)
     return(blank[rep(1L, minRows), , drop = FALSE])
-  fmt <- function(x, div, sig) vapply(x, function(v) {
+  shownIn <- function(x, div) vapply(x, function(v) {
     if (!is.finite(v)) return("")
-    v <- v / div
-    format(if (sig) signif(v, 6) else v, scientific = FALSE, trim = TRUE)
+    format(signif(v / div, 6), scientific = FALSE, trim = TRUE)
   }, character(1))
   out <- data.frame(
-    Time = fmt(suppressWarnings(as.numeric(kept$Time)), TIME_UNITS[[unit]], FALSE),
-    Concentration = fmt(suppressWarnings(as.numeric(kept$Concentration)), 1 / concFactor, TRUE),
+    Time = minutesToDisplayTime(suppressWarnings(as.numeric(kept$Time)), unit),
+    Concentration = shownIn(suppressWarnings(as.numeric(kept$Concentration)), 1 / concFactor),
     stringsAsFactors = FALSE)
   pad <- max(minRows - nrow(out), 1L)
   rbind(out, blank[rep(1L, pad), , drop = FALSE], make.row.names = FALSE)
@@ -282,14 +432,29 @@ tdmEngineLevelsGridData <- function(kept, unit, concFactor, minRows = 4L) {
 # The plot length in minutes: the smallest of the unit's standard lengths
 # (MAX_TIMES) that holds the last dose or level with a tenth over, or the
 # longest.  DT and observations carry their times in minutes already.
-tdmEngineMaximum <- function(DT, observations, unit) {
+tdmEngineMaximum <- function(DT, observations, unit, lengths = NULL, ahead = 0) {
   unit <- validTimeUnit(unit)
   times <- suppressWarnings(as.numeric(c(DT$Time, observations$Time)))
   times <- times[is.finite(times)]
   last <- if (length(times)) max(times, 0) else 0
-  lengths <- MAX_TIMES[[unit]]$times
-  fit <- lengths[lengths >= last * 1.1]
+  # An edition whose drug is taken for years names longer lengths of its own
+  # (tdmEngineLengths()), and how far ahead of the last entry its plot runs
+  if (is.null(lengths)) lengths <- MAX_TIMES[[unit]]$times
+  fit <- lengths[lengths >= max(last * 1.1, last + ahead)]
   if (length(fit)) fit[1] else max(lengths)
+}
+
+# The step between the time axis's ticks, minutes.  Up to the app's longest
+# plot it is stanpumpR's own (axisTimeStep()), so a case drawn here and there
+# is ticked alike; past it, where only an edition with longer lengths goes,
+# the first of TDM_LONG_AXIS_STEPS that keeps the ticks few.
+tdmEngineAxisStep <- function(maximum, unit) {
+  unit <- validTimeUnit(unit)
+  if (maximum <= max(MAX_TIMES[[unit]]$times) + 1e-6) return(axisTimeStep(0, maximum, unit))
+  steps <- TDM_LONG_AXIS_STEPS[[unit]]
+  if (is.null(steps)) return(axisTimeStep(0, maximum, unit))
+  fits <- steps[maximum / steps <= TDM_LONG_AXIS_MAX_TICKS]
+  if (length(fits)) fits[1] else max(steps)
 }
 
 # ---- The schedule (phase 2) ----------------------------------------------
@@ -318,25 +483,40 @@ tdmEngineScheduleEligibility <- function(fit, drug) {
 # and the levels (tdmScheduleDefaults(), the same the stanpumpR dialog uses).
 tdmEngineScheduleDefaults <- function(fit, drug, DT, observations, maximum,
                                       drugDefaults = getDrugDefaultsGlobal(), given = list(),
-                                      levelsAsUsed = FALSE) {
+                                      levelsAsUsed = FALSE, longest = BAYES_MAX_TIME) {
   entry <- fit$drugs[[drug]]
   levels <- if (is.null(observations)) numeric(0)
             else suppressWarnings(as.numeric(observations$Time[as.character(observations$Drug) == drug]))
   levels <- levels[is.finite(levels)]
   tdmScheduleDefaults(drug, entry, DT, levels, drugDefaults, maximum, given = given,
-                      levelsAsUsed = levelsAsUsed)
+                      levelsAsUsed = levelsAsUsed, longest = longest)
+}
+
+# The schedule form's entries as an edition's page opens with them: the
+# defaults, counted from the edition's own time between levels where it has
+# one (the reach-by and hold-to times and the maintenance then follow from
+# it), within the edition's longest time, and with its own dose step (the
+# half of a tablet, where the default follows the size of the dose running).
+# TDMEngineR's edition has neither, so its entries are the defaults.
+tdmEngineScheduleSeed <- function(edition, fit, drug, DT, observations, maximum,
+                                  drugDefaults = getDrugDefaultsGlobal()) {
+  seed <- tdmEngineScheduleDefaults(
+    fit, drug, DT, observations, maximum, drugDefaults, longest = edition$longest,
+    given = if (is.null(edition$scheduleLevels)) list() else list(levels = edition$scheduleLevels))
+  if (!is.null(edition$scheduleStep)) seed$step <- edition$scheduleStep
+  seed
 }
 
 # The schedule form, a tagList for the modal, mirroring the stanpumpR dialog's
 # (tdmScheduleServer()'s renderUI) but for one fixed drug, with the time
 # between levels and the fewer-changes-or-closer control as plain selects
 # (TDMEngineR does not load stanpumpR's app.js, which labels those sliders).
-tdmEngineScheduleForm <- function(seed, entry, levels, format, reference, concUnits) {
+tdmEngineScheduleForm <- function(seed, entry, levels, format, reference, concUnits,
+                                  longest = timeSliderRange(format[["unit"]])$max) {
   time <- function(m) minutesToEntryTime(m, format, reference)
   label <- function(what) paste0(what, " (", timeEntryUnitText(format), ")")
   pair <- function(a, b) shiny::fluidRow(shiny::column(6, a), shiny::column(6, b))
   offered <- tdmScheduleEntryUnits(entry)
-  longest <- timeSliderRange(format[["unit"]])$max
   levelChoices <- stats::setNames(as.character(TDM_SCHEDULE_LEVEL_TIMES),
                                   tdmScheduleLevelLabel(TDM_SCHEDULE_LEVEL_TIMES))
   changeChoices <- stats::setNames(as.character(TDM_SCHEDULE_CHANGE_MISSES^2),
@@ -428,12 +608,17 @@ run_tdm_app <- function(stanpumpRUrl = "https://stanpumpr.io/", ...) {
 }
 
 #' TDMEngineR's page
+#'
+#' @param edition the edition of the page (\code{tdmEngineEdition()}):
+#'   TDMEngineR's own by default, or one drug's, as AmiodaroneR's is.
 #' @keywords internal
-tdmEngineUI <- function() {
+tdmEngineUI <- function(edition = tdmEngineEdition()) {
   choices <- tryCatch(tdmEngineDrugChoices(), error = function(e) character(0))
   default <- if ("warfarin" %in% choices) "warfarin" else if (length(choices)) choices[1] else ""
+  # A sentence under a control, where the edition has one
+  note <- function(text) if (is.null(text)) NULL else shiny::p(class = "small", text)
   shiny::fluidPage(
-    title = "TDMEngineR",
+    title = edition$name,
     shiny::tags$head(shiny::tags$style(shiny::HTML(paste(
       ".tdm-shell { display: flex; gap: 16px; align-items: flex-start; padding: 8px; }",
       ".tdm-side { width: 360px; flex: none; }",
@@ -473,33 +658,44 @@ tdmEngineUI <- function() {
     shiny::div(id = "tdm-busy", shiny::div(class = "box", "Working. This may take a moment...")),
     shiny::div(class = "tdm-shell",
       shiny::div(class = "tdm-side",
-        shiny::h3("TDMEngineR"),
-        shiny::p(class = "small",
-                 "Enter the drug, the patient, the doses given and the levels measured. ",
-                 "The plot shows the model's prediction, this patient's, the levels and the ",
-                 "therapeutic range."),
+        shiny::h3(edition$name),
+        do.call(shiny::p, c(list(class = "small"), as.list(edition$intro))),
 
-        shiny::h4("Drug"),
-        shiny::selectizeInput("tdmDrug", NULL, choices = choices, selected = default, width = "100%"),
+        # The drug: a choice, or, in an edition for one drug, no control at
+        # all (the server reads the edition, never an input)
+        if (is.null(edition$drug)) shiny::tagList(
+          shiny::h4("Drug"),
+          shiny::selectizeInput("tdmDrug", NULL, choices = choices, selected = default, width = "100%")),
+
+        # Cases the page can load, where the edition has any
+        if (length(edition$examples)) shiny::tagList(
+          shiny::h4("Examples"),
+          shiny::selectInput("tdmExample", NULL, width = "100%",
+            choices = stats::setNames(vapply(edition$examples, function(e) e$id, character(1)),
+                                      vapply(edition$examples, function(e) e$label, character(1)))),
+          shiny::actionButton("tdmExampleLoad", "Load this example"),
+          shiny::uiOutput("tdmExampleNote")),
 
         shiny::h4("Patient"),
-        shiny::numericInput("tdmWeight", "Weight (kg)", 70, min = 1, max = 250),
-        shiny::numericInput("tdmHeight", "Height (cm)", 170, min = 40, max = 230),
-        shiny::numericInput("tdmAge", "Age (years)", 40, min = 0, max = 100),
+        shiny::numericInput("tdmWeight", "Weight (kg)", edition$patient$weight, min = 1, max = 250),
+        shiny::numericInput("tdmHeight", "Height (cm)", edition$patient$height, min = 40, max = 230),
+        shiny::numericInput("tdmAge", "Age (years)", edition$patient$age, min = 0, max = 100),
         shiny::selectInput("tdmSex", "Sex", c(Male = "male", Female = "female")),
         shiny::checkboxInput("tdmAdjustToFFM", "Adjust weight to fat-free mass", TRUE),
         shiny::uiOutput("tdmCovariates"),
 
         shiny::h4("Time"),
         shiny::selectInput("tdmUnit", "Times are in",
-                           stats::setNames(names(TIME_UNITS), tools::toTitleCase(names(TIME_UNITS))),
-                           selected = "hours"),
+                           stats::setNames(edition$units, tools::toTitleCase(edition$units)),
+                           selected = edition$unit),
 
         shiny::h4("Doses given"),
         shiny::uiOutput("tdmDosesGrid"),
+        note(edition$doseNote),
 
         shiny::h4("Levels measured"),
         shiny::uiOutput("tdmLevelsGrid"),
+        note(edition$levelNote),
 
         shiny::h4("Units"),
         shiny::checkboxInput(INTERNATIONAL_UNITS_INPUT, INTERNATIONAL_UNITS_LABEL, FALSE),
@@ -511,14 +707,17 @@ tdmEngineUI <- function() {
 
         shiny::h4("Variability"),
         shiny::sliderInput("tdmPkCV", "Between-patient, clearance (CV %)",
-                           0, 100, BAYES_PK_VARIABILITY_DEFAULT, step = BAYES_PK_VARIABILITY_STEP),
+                           0, 100, edition$variability$clearance, step = edition$variabilityStep$between),
         shiny::sliderInput("tdmVolCV", "Between-patient, volume (CV %)",
-                           0, 100, BAYES_VOLUME_VARIABILITY_DEFAULT, step = BAYES_PK_VARIABILITY_STEP),
+                           0, 100, edition$variability$volume, step = edition$variabilityStep$between),
         shiny::sliderInput("tdmResCV", "Within-patient (CV %)",
-                           0, 100, BAYES_RESIDUAL_VARIABILITY_DEFAULT, step = BAYES_RESIDUAL_VARIABILITY_STEP),
+                           0, 100, edition$variability$residual, step = edition$variabilityStep$residual),
+        note(edition$variabilityNote),
 
         shiny::h4("Schedule"),
         shiny::uiOutput("tdmScheduleArea"),
+
+        edition$about,
 
         shiny::p(class = "small", style = "margin-top: 16px;",
                  "An advisory simulator intended to facilitate perioperative patient care, teaching ",
@@ -528,6 +727,7 @@ tdmEngineUI <- function() {
       ),
       shiny::div(class = "tdm-main",
         shiny::uiOutput("tdmEstimate"),
+        if (is.function(edition$summary)) shiny::uiOutput("tdmSummary"),
         shiny::plotOutput("tdmPlot", height = "520px")
       )
     )
@@ -535,14 +735,29 @@ tdmEngineUI <- function() {
 }
 
 #' TDMEngineR's server
+#'
+#' @param input,output,session the Shiny session's.
+#' @param stanpumpRUrl stanpumpR's address.
+#' @param edition the edition of the page (\code{tdmEngineEdition()}), the
+#'   one its page was drawn with.
 #' @keywords internal
-tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stanpumpr.io/") {
+tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stanpumpr.io/",
+                            edition = tdmEngineEdition()) {
   defaults <- getDrugDefaultsGlobal()
+  # The drug: the page's choice, or the edition's one drug.  An edition for
+  # one drug reads no input for it, so nothing a browser sends can change it.
   drug <- shiny::reactive({
-    d <- input$tdmDrug
+    d <- if (is.null(edition$drug)) input$tdmDrug else edition$drug
     if (is.character(d) && length(d) == 1 && d %in% tdmEngineDrugChoices(defaults)) d else NULL
   })
-  unit <- shiny::reactive(validTimeUnit(input$tdmUnit))
+  # The unit the times are in: one the edition offers, else the one it opens in
+  unit <- shiny::reactive({
+    u <- validTimeUnit(input$tdmUnit)
+    if (u %in% edition$units) u else edition$unit
+  })
+  # Counts the cases loaded into the grids (an edition's examples, below):
+  # each grid is drawn again when it moves
+  gridSeed <- shiny::reactiveVal(0L)
   # The units used outside the United States (R/internationalUnits.R).  A
   # display-only toggle: the plot and every reading follow the box, and no
   # stored number changes.  The laboratory fields are converted in place (each
@@ -582,7 +797,7 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       rows <- rows[has, , drop = FALSE]
     }
     if (is.null(rows) || nrow(rows) == 0) rows <- NULL
-    else rows$Time <- suppressWarnings(as.numeric(rows$Time)) * TIME_UNITS[[shiny::isolate(unit())]]
+    else rows$Time <- tdmEngineGridMinutes(rows$Time, shiny::isolate(unit()))
     keptDoses(list(drug = shiny::isolate(drug()), rows = rows))
   }, ignoreNULL = FALSE)
 
@@ -599,7 +814,7 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       # toggle only re-expresses the display (concentrationEntered: display /
       # factor).  The grid's tag says which unit the number was typed in.
       si <- identical(tableGridTag(input$tdmLevels), "si")
-      rows$Time <- suppressWarnings(as.numeric(rows$Time)) * TIME_UNITS[[shiny::isolate(unit())]]
+      rows$Time <- tdmEngineGridMinutes(rows$Time, shiny::isolate(unit()))
       rows$Concentration <- concentrationEntered(suppressWarnings(as.numeric(rows$Concentration)),
                                                  shiny::isolate(drug()), defaults, si)
     }
@@ -624,6 +839,7 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   # in it); it isolates the kept rows, so an edit does not re-render it mid-type.
   output$tdmDosesGrid <- shiny::renderUI({
     d <- drug(); if (is.null(d)) return(shiny::p(class = "small", "Choose a drug."))
+    gridSeed()
     du <- tdmEngineDoseUnits(d, defaults)
     data <- tdmEngineGridData(keptFor(shiny::isolate(keptDoses()), d), unit(),
       data.frame(Time = "", Dose = "", Units = du$default, stringsAsFactors = FALSE))
@@ -638,8 +854,10 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   # The levels grid: time and concentration in the drug's plotted unit
   output$tdmLevelsGrid <- shiny::renderUI({
     d <- drug(); if (is.null(d)) return(NULL)
+    gridSeed()
     si <- shown()
-    conc <- tdmEngineConcentrationUnit(d, defaults, si)
+    conc <- if (!si && !is.null(edition$levelUnit)) edition$levelUnit
+            else tdmEngineConcentrationUnit(d, defaults, si)
     data <- tdmEngineLevelsGridData(keptFor(shiny::isolate(keptLevels()), d), unit(),
                                     concentrationFactor(d, defaults, si))
     # Re-rendered on the drug (a new case is blank: its stamp no longer matches),
@@ -698,7 +916,8 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     shown(si)
   })
 
-  maximum <- shiny::reactive(tdmEngineMaximum(doseTable(), observations(), unit()))
+  maximum <- shiny::reactive(tdmEngineMaximum(doseTable(), observations(), unit(),
+                                              tdmEngineLengths(edition, unit()), edition$ahead))
 
   # The fit: the drug's prior, updated by the levels (tdmEngineFit()).  A
   # long search is covered by the browser's wait; errors are caught so the
@@ -711,7 +930,7 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       tdmEngineFit(d, patient, DT, ET = NULL, observations = observations(),
                    pkVariability = input$tdmPkCV, volumeVariability = input$tdmVolCV,
                    residualVariability = input$tdmResCV, maximum = maximum(),
-                   drugDefaults = defaults),
+                   drugDefaults = defaults, longest = edition$longest),
       error = function(e) structure(list(error = conditionMessage(e)), class = "tdmError"))
   })
 
@@ -748,7 +967,7 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       shiny::validate(shiny::need(FALSE, "Enter a drug and at least one dose."))
     }
     m <- maximum(); u <- unit()
-    step <- axisTimeStep(0, m, u)
+    step <- tdmEngineAxisStep(m, u)
     breaks <- axisTimeBreaks(0, m, step)
     labels <- breaks / TIME_UNITS[[u]]
     result <- simulationPlot(
@@ -761,10 +980,114 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       xAxisLabel = sprintf("Time (%s)", tools::toTitleCase(u)),
       xMaximum = m,
       observations = observations(),
-      typical = "Mid",
+      typical = edition$band,
       international = units())
     result$plotObject
   })
+
+  # What an edition says under the estimate (AmiodaroneR: the patient's
+  # clearance and what a daily dose settles at), from the same fit
+  if (is.function(edition$summary))
+    output$tdmSummary <- shiny::renderUI({
+      f <- fit(); d <- drug()
+      if (is.null(f) || is.null(d) || inherits(f, "tdmError")) return(NULL)
+      tryCatch(edition$summary(f, d, doseTable()), error = function(e) NULL)
+    })
+
+  # ---- An edition's examples ---------------------------------------------
+
+  # A case loaded into the page: the patient into its fields, the doses and
+  # the levels into the kept rows (in minutes and the drug's own units, as a
+  # commit would have left them), and the grids drawn again from those, in
+  # whichever unit the page is in.  The id comes from the browser, so it is
+  # held to the edition's own list.
+  #
+  # The rows are placed once the patient's fields hold the example's patient,
+  # and never before.  Those fields are the browser's: the server asks it to
+  # change them and reads them back a moment later, and rows placed at once
+  # were fitted to the PREVIOUS patient first, a wrong estimate on the screen
+  # for the three seconds the fit of a long history takes, and then fitted
+  # again (seen in a browser, 2026-12-30).  Where the fields have not shown
+  # the patient within TDM_EXAMPLE_WAIT_MS the example is given up: nothing
+  # is placed, the case on the page stays as it is, and the page says that the
+  # example was not loaded.  Until CodeRabbit's review of PR 1483 it was
+  # placed all the same after that wait, which fitted it to the patient
+  # before, the very thing the wait is for; and an example left waiting for
+  # good could have replaced a case typed since, had the fields come to hold
+  # its patient later.
+  if (length(edition$examples)) {
+    pendingExample <- shiny::reactiveVal(NULL)
+    loadedExample <- shiny::reactiveVal(NULL)
+    # TRUE once an example was given up, until another is asked for
+    failedExample <- shiny::reactiveVal(FALSE)
+    exampleStamp <- 0L
+    exampleById <- function(id) {
+      id <- asScalarString(id)
+      for (e in edition$examples) if (identical(e$id, id)) return(e)
+      NULL
+    }
+    placeExample <- function(example) {
+      d <- shiny::isolate(drug())
+      rows <- tdmEngineExampleRows(example)
+      keptDoses(list(drug = d, rows = rows$doses))
+      keptLevels(list(drug = d, rows = rows$levels))
+      gridSeed(shiny::isolate(gridSeed()) + 1L)
+      loadedExample(example)
+    }
+    sexOf <- function(x) if (identical(x, "female")) "female" else "male"
+    patientShown <- function(p) {
+      same <- function(x, y) {
+        x <- suppressWarnings(as.numeric(x))
+        length(x) == 1 && is.finite(x) && isTRUE(all.equal(x, as.numeric(y)))
+      }
+      same(input$tdmWeight, p$weight) && same(input$tdmHeight, p$height) &&
+        same(input$tdmAge, p$age) && identical(sexOf(input$tdmSex), sexOf(p$sex)) &&
+        identical(!isFALSE(input$tdmAdjustToFFM), !isFALSE(p$adjustToFFM))
+    }
+    shiny::observeEvent(input$tdmExampleLoad, {
+      example <- exampleById(input$tdmExample)
+      if (is.null(example) || is.null(drug())) return()
+      p <- example$patient
+      shiny::updateNumericInput(session, "tdmWeight", value = p$weight)
+      shiny::updateNumericInput(session, "tdmHeight", value = p$height)
+      shiny::updateNumericInput(session, "tdmAge", value = p$age)
+      shiny::updateSelectInput(session, "tdmSex", selected = sexOf(p$sex))
+      shiny::updateCheckboxInput(session, "tdmAdjustToFFM", value = !isFALSE(p$adjustToFFM))
+      exampleStamp <<- exampleStamp + 1L
+      failedExample(FALSE)
+      pendingExample(list(example = example, stamp = exampleStamp))
+    })
+    # The stamp of an example that has waited TDM_EXAMPLE_WAIT_MS, COPIED by
+    # an observer at the moment its wait runs out.  The debounced reactive
+    # itself must not be what is asked: it is recomputed when it is next READ,
+    # not when its time runs out, so read during a later load it gave that
+    # load's own stamp, and every example loaded more than the wait after
+    # another was taken at once to have waited too long (seen in a browser,
+    # 2026-12-30: the second example was placed, and then, once that was
+    # changed, given up, before the browser had answered, every time; no
+    # server test caught it until one let time pass between two loads)
+    waitedExample <- shiny::debounce(shiny::reactive(pendingExample()$stamp), TDM_EXAMPLE_WAIT_MS)
+    overdueExample <- shiny::reactiveVal(NULL)
+    shiny::observe(overdueExample(waitedExample()))
+    shiny::observe({
+      pending <- pendingExample()
+      if (is.null(pending)) return()
+      if (patientShown(pending$example$patient)) {
+        pendingExample(NULL)
+        placeExample(pending$example)
+      } else if (identical(overdueExample(), pending$stamp)) {
+        pendingExample(NULL)
+        failedExample(TRUE)
+      }
+    })
+    output$tdmExampleNote <- shiny::renderUI({
+      if (isTRUE(failedExample()))
+        return(shiny::p(class = "small tdm-problem", TDM_EXAMPLE_NOT_LOADED))
+      example <- loadedExample()
+      if (is.null(example) || is.null(example$summary)) return(NULL)
+      shiny::p(class = "small", example$summary)
+    })
+  }
 
   # ---- Suggest a schedule (phase 2) --------------------------------------
 
@@ -814,7 +1137,7 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     times <- lapply(times, function(t) toMinutes(minutesToEntryTime(t, format, reference)))
     if (any(!vapply(times, is.finite, logical(1))))
       return(paste0("A time could not be read: enter times as ", unit, "."))
-    longest <- timeSliderRange(format[["unit"]])$max
+    longest <- max(tdmEngineLengths(edition, format[["unit"]]))
     if (times$holdTo > longest + 1e-6)
       return(paste0("In ", format[["unit"]], " the plot ends at ", tdmSchedulePlotEnd(longest),
                     ", before the target is held to: ",
@@ -865,14 +1188,15 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     levels <- if (is.null(obs)) numeric(0)
               else suppressWarnings(as.numeric(obs$Time[as.character(obs$Drug) == d]))
     levels <- levels[is.finite(levels)]
-    seed <- tdmEngineScheduleDefaults(f, d, DT, obs, maximum(), defaults)
+    seed <- tdmEngineScheduleSeed(edition, f, d, DT, obs, maximum(), defaults)
     shiny::showModal(shiny::modalDialog(
       title = paste0("Suggest a dose schedule for ", d),
       shiny::tags$p(class = "small text-muted",
         "A schedule from a start time on, for this patient: the measured levels fit it, and with ",
         "none the model's typical patient. The doses before the start are kept. The schedule is ",
         "for the most likely patient; the next level is what corrects it."),
-      tdmEngineScheduleForm(seed, entry, levels, format, scheduleReference, concUnitsOf(d)),
+      tdmEngineScheduleForm(seed, entry, levels, format, scheduleReference, concUnitsOf(d),
+                            longest = max(tdmEngineLengths(edition, format[["unit"]]))),
       shiny::uiOutput("tdmSchResult"),
       footer = shiny::tagList(
         shiny::actionButton("tdmSchSuggest", "Suggest", class = "btn-primary"),
@@ -913,7 +1237,7 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
                   # so tdmSchedule() refuses it (tdmScheduleRefused) rather than
                   # giving an uninduced schedule that drifts from the app.
                   antiseizureInteractions = TRUE, course = entries$course,
-                  changeCost = entries$changeCost),
+                  changeCost = entries$changeCost, longest = edition$longest),
       tdmScheduleRefused = function(e) structure(conditionMessage(e), class = "tdmRefused"),
       error = function(e) structure(paste("Suggest a schedule failed:", conditionMessage(e)),
                                     class = "tdmRefused"))

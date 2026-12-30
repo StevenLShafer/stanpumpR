@@ -4,7 +4,11 @@
 \alias{tdmEngineUI}
 \title{TDMEngineR's page}
 \usage{
-tdmEngineUI()
+tdmEngineUI(edition = tdmEngineEdition())
+}
+\arguments{
+\item{edition}{the edition of the page (\code{tdmEngineEdition()}):
+TDMEngineR's own by default, or one drug's, as AmiodaroneR's is.}
 }
 \description{
 TDMEngineR's page

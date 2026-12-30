@@ -20,7 +20,8 @@ bayesianUpdateDrugs(
   jointPasses = BAYES_JOINT_PASSES,
   jointTolerance = BAYES_JOINT_TOLERANCE,
   volumeVariability = if (missing(pkVariability)) BAYES_VOLUME_VARIABILITY_DEFAULT else
-    pkVariability
+    pkVariability,
+  longest = BAYES_MAX_TIME
 )
 }
 \arguments{
@@ -63,7 +64,8 @@ any drug whose inputs have not changed}
 
 \item{maximum}{NULL, or the length of the plot (minutes): a measurement
 after it is set aside.  Whatever it is, a measurement later than the
-longest plot the app offers (\code{BAYES_MAX_TIME}) is set aside too.}
+longest plot the app offers (\code{BAYES_MAX_TIME}, or \code{longest}) is set aside
+too.}
 
 \item{timeLimit}{the longest the update searches, seconds, all drugs
 together (\code{BAYES_MAX_SECONDS}): no simulation is started after it, and a
@@ -80,6 +82,12 @@ variabilities by position reads as it did; and a call that gives
 \code{pkVariability} without it uses that value for volume too, as every call
 did before the two were separate (2026-12-13).  With neither,
 \code{BAYES_VOLUME_VARIABILITY_DEFAULT}.}
+
+\item{longest}{the latest time a measurement may have, minutes: the
+longest plot the app offers (\code{BAYES_MAX_TIME}, a year) unless the caller
+names its own, as AmiodaroneR does for a drug taken for years.  Appended,
+and held to \code{BAYES_LONGEST_LIMIT}; it is a constant of the caller's
+code, never a number a user typed.}
 }
 \value{
 a list: \code{drugs}, updated; \code{fits}, one per updated drug (with its

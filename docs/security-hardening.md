@@ -341,12 +341,18 @@ Tests: `test-viewer.R`, `test-ui-audit-carbon3-viewer.R`,
   screen is held to the same limits on the server.
 - **TDMEngineR** reads its grids with `tableGridRead()` and its fields with
   `asScalarString()` and `validateTime()`, as stanpumpR's dialogs do.
+- **AmiodaroneR** is that page with one drug (`tdmEngineEdition()`), so it
+  reads everything the same way. Its drug comes from the edition and never
+  from an input, the page having no control for it; an example is loaded
+  only by an id from the edition's own list; and the longer history it
+  allows is a constant of its code, held to `BAYES_LONGEST_LIMIT`
+  (`bayesianLongest()`), never a number from the browser.
 - **Which app runs** is chosen by an environment variable read before any
   setting (`run_selected_app()`), and an unknown value runs stanpumpR and
   says so on the log.
 
 Tests: `test-gas-engine-link.R`, `test-gas-engine-live.R`,
-`test-standalone-apps.R`.
+`test-standalone-apps.R`, `test-amiodarone-app.R`.
 
 ### 2.11 What is written out
 

@@ -1,10 +1,11 @@
 # Which of the package's apps a deployment runs
 #
-# stanpumpR, GasEngineR (R/gasEngineApp.R) and TDMEngineR (R/tdmEngineApp.R)
-# are three apps of ONE package, and each has an entry point file of its own:
-# app.R at the root, inst/gasengine/app.R and inst/tdmengine/app.R.  On
-# shinyapps.io the production deploy copies the file the app needs and
-# deploys it, so the file IS the selection.
+# stanpumpR, GasEngineR (R/gasEngineApp.R), TDMEngineR (R/tdmEngineApp.R) and
+# AmiodaroneR (R/amiodaroneApp.R) are four apps of ONE package, and each has
+# an entry point file of its own: app.R at the root, inst/gasengine/app.R,
+# inst/tdmengine/app.R and inst/amiodarone/app.R.  On shinyapps.io the
+# production deploy copies the file the app needs and deploys it, so the
+# file IS the selection.
 #
 # Posit Connect Cloud does not work that way.  It publishes from git and runs
 # the REPOSITORY'S ROOT app.R whatever primary file the content names: a
@@ -51,14 +52,15 @@ selectedApp <- function(value = Sys.getenv(STANPUMPR_APP_ENV, ""))
 
 #' Run the app this deployment selects
 #'
-#' stanpumpR, GasEngineR and TDMEngineR are three apps of one package.  A host
-#' that runs the repository's root `app.R` whatever entry point it is pointed
-#' at -- Posit Connect Cloud does -- selects among them with the content
-#' environment variable `STANPUMPR_APP`: `gasengine`, `tdmengine`, or unset
-#' for stanpumpR.  An unknown value is said on the log and runs stanpumpR.
+#' stanpumpR, GasEngineR, TDMEngineR and AmiodaroneR are four apps of one
+#' package.  A host that runs the repository's root `app.R` whatever entry
+#' point it is pointed at -- Posit Connect Cloud does -- selects among them
+#' with the content environment variable `STANPUMPR_APP`: `gasengine`,
+#' `tdmengine`, `amiodarone`, or unset for stanpumpR.  An unknown value is
+#' said on the log and runs stanpumpR.
 #'
-#' @param ... Passed to the app selected (`run_app()`, `run_gas_app()` or
-#'   `run_tdm_app()`).
+#' @param ... Passed to the app selected (`run_app()`, `run_gas_app()`,
+#'   `run_tdm_app()` or `run_amiodarone_app()`).
 #'
 #' @return Whatever the selected app returns; it does not return while the app
 #'   is running.
@@ -68,5 +70,6 @@ run_selected_app <- function(...)
   switch(selectedApp(),
          run_gas_app = run_gas_app(...),
          run_tdm_app = run_tdm_app(...),
+         run_amiodarone_app = run_amiodarone_app(...),
          run_app(...))
 }

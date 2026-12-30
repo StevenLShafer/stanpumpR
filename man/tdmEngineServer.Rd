@@ -4,7 +4,21 @@
 \alias{tdmEngineServer}
 \title{TDMEngineR's server}
 \usage{
-tdmEngineServer(input, output, session, stanpumpRUrl = "https://stanpumpr.io/")
+tdmEngineServer(
+  input,
+  output,
+  session,
+  stanpumpRUrl = "https://stanpumpr.io/",
+  edition = tdmEngineEdition()
+)
+}
+\arguments{
+\item{input, output, session}{the Shiny session's.}
+
+\item{stanpumpRUrl}{stanpumpR's address.}
+
+\item{edition}{the edition of the page (\code{tdmEngineEdition()}), the
+one its page was drawn with.}
 }
 \description{
 TDMEngineR's server

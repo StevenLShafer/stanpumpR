@@ -7,17 +7,18 @@
 run_selected_app(...)
 }
 \arguments{
-\item{...}{Passed to the app selected (\code{run_app()}, \code{run_gas_app()} or
-\code{run_tdm_app()}).}
+\item{...}{Passed to the app selected (\code{run_app()}, \code{run_gas_app()},
+\code{run_tdm_app()} or \code{run_amiodarone_app()}).}
 }
 \value{
 Whatever the selected app returns; it does not return while the app
 is running.
 }
 \description{
-stanpumpR, GasEngineR and TDMEngineR are three apps of one package.  A host
-that runs the repository's root \code{app.R} whatever entry point it is pointed
-at -- Posit Connect Cloud does -- selects among them with the content
-environment variable \code{STANPUMPR_APP}: \code{gasengine}, \code{tdmengine}, or unset
-for stanpumpR.  An unknown value is said on the log and runs stanpumpR.
+stanpumpR, GasEngineR, TDMEngineR and AmiodaroneR are four apps of one
+package.  A host that runs the repository's root \code{app.R} whatever entry
+point it is pointed at -- Posit Connect Cloud does -- selects among them
+with the content environment variable \code{STANPUMPR_APP}: \code{gasengine},
+\code{tdmengine}, \code{amiodarone}, or unset for stanpumpR.  An unknown value is
+said on the log and runs stanpumpR.
 }

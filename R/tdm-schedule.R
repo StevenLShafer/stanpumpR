@@ -622,6 +622,12 @@ tdmScheduleRoundClosest <- function(doses, step, maxDose, objective, quadratic =
 #   dialog's slider between fewer changes and closer to the target, 0 for
 #   the closest schedule whatever its changes.  It acts on the rounding
 #   alone, so with no dose step it does nothing
+# @param longest the latest time the target may be held to, and the latest
+#   the maintenance's steady state is read at, minutes: the longest plot the
+#   app offers (BAYES_MAX_TIME, a year) unless the caller names its own
+#   (bayesianLongest(), R/bayesian.R: AmiodaroneR's, for a drug taken for
+#   years).  Appended; a constant of the caller's code, never a number a user
+#   typed
 # @returns a list: `segments` (Time, Dose, Continuous), `rows` (the dose
 #   table rows to write, Drug, Time in minutes, Dose, Units: the stops of
 #   what runs at the start, then the schedule, equal neighbors joined, and
@@ -634,9 +640,11 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
                         target, reachBy, holdTo, step = NA_real_, maxDose = NA_real_,
                         notBefore = NA_real_, antiseizureInteractions = FALSE,
                         timeLimit = TDM_SCHEDULE_MAX_SECONDS, stopTime = NA_real_,
-                        course = FALSE, changeCost = TDM_SCHEDULE_CHANGE_COST)
+                        course = FALSE, changeCost = TDM_SCHEDULE_CHANGE_COST,
+                        longest = BAYES_MAX_TIME)
 {
   course <- isTRUE(course)
+  longest <- bayesianLongest(longest)
   refuse <- function(...) stop(structure(class = c("tdmScheduleRefused", "error", "condition"),
                                          list(message = paste0(...), call = NULL)))
   deadline <- proc.time()[["elapsed"]] + timeLimit
@@ -674,8 +682,8 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   # A course stops at the hold-to time, so its last segment must start before
   if (course && maintenance > holdTo - 1e-6)
     refuse("The course ends at the hold-to time: its last dose change must come before it.")
-  if (holdTo > BAYES_MAX_TIME)
-    refuse("The target can be held to ", formatMinutes(BAYES_MAX_TIME), " at most.")
+  if (holdTo > longest)
+    refuse("The target can be held to ", formatMinutes(longest), " at most.")
   # Nothing is simulated past unsustainable hypoxia, the plot included, so
   # the schedule is not judged past it either (Devin's review of PR 1267)
   stopTime <- number(stopTime)
@@ -817,7 +825,7 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   if (is.finite(halfLife) && !course) {
     wanted <- maintenance + TDM_SCHEDULE_STEADY_HALF_LIVES * halfLife
     if (wanted > holdTo) {
-      steadyTime <- min(wanted, BAYES_MAX_TIME, if (is.finite(stopTime)) stopTime)
+      steadyTime <- min(wanted, longest, if (is.finite(stopTime)) stopTime)
       if (steadyTime <= holdTo + 1e-6) steadyTime <- NA_real_
       else if (steadyTime < wanted)
         notes <- c(notes, paste0("The maintenance is judged at ", formatMinutes(steadyTime),
@@ -865,7 +873,7 @@ tdmSchedule <- function(drug, drugs, DT, ET, start, units, change, maintenance,
   # the end (99.7% of a 24-hour methotrexate course's area by 72 hours past
   # it), then the terminal phase's tail is added
   if (metric == "auc") {
-    end <- min(holdTo + TDM_SCHEDULE_AUC_TAIL_COURSES * (holdTo - aucFrom), BAYES_MAX_TIME)
+    end <- min(holdTo + TDM_SCHEDULE_AUC_TAIL_COURSES * (holdTo - aucFrom), longest)
     if (is.finite(stopTime) && end > stopTime) {
       end <- stopTime
       notes <- c(notes, paste0("The area under the curve is taken to ", formatMinutes(stopTime),
@@ -1355,9 +1363,14 @@ tdmScheduleLevelsDefault <- function(units, halfLife)
 #   that the engine still says what it took it to.  FALSE for the dialogs,
 #   whose user sees the reach-by time beside the slider and whose defaults
 #   are as they were.
+# @param longest the latest hold-to time offered, minutes: the longest plot
+#   the app offers (BAYES_MAX_TIME) unless the caller names its own, as for
+#   tdmSchedule()
 tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaximum,
-                                given = list(), levelsAsUsed = FALSE)
+                                given = list(), levelsAsUsed = FALSE,
+                                longest = BAYES_MAX_TIME)
 {
+  longest <- bayesianLongest(longest)
   chosenUnits <- given[["units", exact = TRUE]]
   rows <- if (is.null(DT)) NULL else DT[as.character(DT$Drug) == drug, , drop = FALSE]
   time <- if (is.null(rows)) numeric(0) else suppressWarnings(as.numeric(rows$Time))
@@ -1412,7 +1425,7 @@ tdmScheduleDefaults <- function(drug, entry, DT, levels, drugDefaults, plotMaxim
     if (is.finite(whole)) used <- whole
   }
   reachBy <- start + 3 * used
-  holdTo <- min(max(plotMaximum, reachBy + 4 * used), BAYES_MAX_TIME)
+  holdTo <- min(max(plotMaximum, reachBy + 4 * used), longest)
   # Near the year's end the hold-to time is held to it: the reach-by time is
   # then the same share of what is left (a weekly schedule from day 350 was
   # to be reached by day 371 and held to day 365; CodeRabbit on PR 1267)
