@@ -78,11 +78,11 @@ Blanchard and Sawers (*Eur J Clin Pharmacol* 1983;24:93-98) gave ten young men, 
 
 | | Measured (Blanchard and Sawers) | stanpumpR |
 |---|---|---|
-| Area under the curve by vein | 4214 mcg·min/mL | 3576 (15% lower) |
-| Area under the curve by mouth | 4188 mcg·min/mL | 3468 (17% lower) |
-| Peak by mouth | 10.0 mcg/mL at 30 minutes | 6.8 mcg/mL at 55 minutes |
+| Area under the curve by vein | 4214 mcg·min/mL | 3663 (13% lower) |
+| Area under the curve by mouth | 4188 mcg·min/mL | 3553 (15% lower) |
+| Peak by mouth | 10.0 mcg/mL at 30 minutes | 7.0 mcg/mL at 59 minutes |
 
-Both exposures are within 17%, far inside the 35% by which people's clearance differs. The peak by mouth is lower than they measured, and it is worth saying why, because the reason given here until December 2026 was wrong. It is not that this model's volume is too large. The same authors published a second study that year, in young and elderly men, which printed its subjects' heights, so this model can be scaled to exactly those men: its volume then matches the volume they measured (627 against 613 mL/kg), and the peak by mouth still falls just as far short. A volume that agrees cannot be the cause.
+Both exposures are within 15%, far inside the 35% by which people's clearance differs. The peak by mouth is lower than they measured, and it is worth saying why, because the reason given here until December 2026 was wrong. It is not that this model's volume is too large. The same authors published a second study that year, in young and elderly men, which printed its subjects' heights, so this model can be scaled to exactly those men: its volume then matches the volume they measured (627 against 613 mL/kg), and the peak by mouth still falls just as far short. A volume that agrees cannot be the cause.
 
 Two things are. Their caffeine was dissolved in water and absorbed much faster than in Csajka's study, which the model takes its absorption rate from. And part of the gap is not absorption at all: even if the whole dose appeared in the blood instantly, this model would reach 7.7 of their 9.1 mcg/mL, because they absorbed slightly more than all of it (their bioavailability was 109%) and their figure is the average of ten curves each fitted separately, which peaks higher than the average curve does. Csajka's own oral model gave 9.1 mcg/mL.
 
@@ -98,8 +98,10 @@ Five of their ten intravenous curves, sampled every 5 minutes during the infusio
 
 ### Body size
 
-Lammers' study found no size covariate and printed its subjects' medians, so the clearance and volume belong to its 80 kg, 186 cm, 23-year-old man and are scaled from there by fat-free mass. With **Adjust weight to fat-free mass** unticked they are the published values for everyone.
+Lammers' study found no size covariate and printed its subjects' medians, so the clearance and volume belong to its 80 kg, 186 cm, 23-year-old man and are scaled from there by fat-free mass. **Adjust weight to fat-free mass** does nothing for caffeine: the parameters are always scaled that way, so the published values are exactly what Lammers' own 80 kg, 186 cm, 23-year-old man receives, and the reference man takes 5.94 L/h and 43.3 L.
+
+The box is inert here because every alternative made a curve jump or disagree with the evidence. Leaving the unticked path unscaled, as it was until December 2026, handed a preterm neonate the adult study's 50 L where the right figure is under one liter, so the concentration after a dose read some fifty times too low. Scaling it by weight instead moves every adult who is not 70 kg and takes the agreement with Blanchard and Sawers from 0.87 to 0.75 of their measured area. Scaling only below term made the volume leap twenty-five-fold when a gestational age was corrected by half a week. Scaling always has no boundary to jump at, and it keeps the Blanchard agreement because those ten men are that cohort, 79.5 kg against 80 — they receive 6.51 L/h against the published 6.67, and both measured areas come out a little closer than the published values gave.
 
 ### The band
 
-Below term postmenstrual age, **5 to 20 mg/L**: the conventional window for apnea of prematurity, which the retired preterm model drew, quoted by Lee 2002 and the window its patients' mean concentrations stayed within. It is a band of the library's own, not a published reference range; the Cafcit label establishes none and puts its alert level at 50 mg/L, above which serious toxicity has been reported. At or above term there is no band, because an apnea-of-prematurity target does not belong on an adult's plot. No therapeutic range is established for caffeine in adults: the AGNP guideline (Hart 2026) has no caffeine range, adult caffeine by mouth is sold over the counter without prescribing information, and the label of the injection states no range.
+Below term postmenstrual age, **5 to 20 mg/L** (shown in whatever concentration units the Drug Library is set to, and replaced by a band typed in there): the conventional window for apnea of prematurity, which the retired preterm model drew, quoted by Lee 2002 and the window its patients' mean concentrations stayed within. It is a band of the library's own, not a published reference range; the Cafcit label establishes none and puts its alert level at 50 mg/L, above which serious toxicity has been reported. At or above term there is no band, because an apnea-of-prematurity target does not belong on an adult's plot. No therapeutic range is established for caffeine in adults: the AGNP guideline (Hart 2026) has no caffeine range, adult caffeine by mouth is sold over the counter without prescribing information, and the label of the injection states no range.

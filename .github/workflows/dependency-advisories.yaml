@@ -1,0 +1,64 @@
+# Is any pinned dependency the subject of a published security advisory?
+#
+# Every package and version in renv.lock and in the two npm lockfiles is looked
+# up in OSV (https://osv.dev) by data-raw/dependencyAdvisories.R, whose header
+# says what is asked and, more to the point, what a green run does NOT show:
+# it is not a malware scan, and it cannot see a JavaScript library bundled
+# inside an R package, which is how Handsontable came to be in the app.
+#
+# Weekly, because an advisory is published against a version that has not
+# changed; on a pull request that changes a lockfile, the script, the accepted
+# list or this file, because that is when a new dependency arrives; and by hand.
+#
+# It is NOT a required check.  A red run means an advisory stands against a
+# pinned version and needs a decision (update, or an accepted row that is
+# Steven L. Shafer's to add), or that OSV could not be asked: the script fails
+# rather than pass when it could not ask.
+#
+# No secret, no write permission and no third-party Action beyond the two this
+# repository already pins: the two calls to OSV are public and send package
+# names and versions only, which the lockfiles already publish.  A fork's pull
+# request can therefore run it safely.
+on:
+  schedule:
+    # Mondays, 13:17 UTC: off the hour, when scheduled runs queue
+    - cron: '17 13 * * 1'
+  pull_request:
+    paths:
+      - 'renv.lock'
+      - 'tools/viewer/build/package-lock.json'
+      - 'videos/build/package-lock.json'
+      - 'data-raw/dependencyAdvisories.R'
+      - '.github/dependency-advisories-accepted.csv'
+      - '.github/workflows/dependency-advisories.yaml'
+  workflow_dispatch:
+
+name: Dependency advisories
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-advisories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@5cc1f0d89c5281319eaa97952fe65a6d55e6f816 #v2
+        with:
+          r-version: 'release'
+          use-public-rspm: true
+
+      # The script needs jsonlite and nothing else.  Installed from outside the
+      # checkout, so that R reads the runner's own profile (where setup-r put
+      # the binary repository) and not this repository's .Rprofile, which would
+      # start renv.
+      - name: Install jsonlite
+        working-directory: ${{ runner.temp }}
+        run: Rscript -e 'install.packages("jsonlite")'
+
+      - name: Look every pinned dependency up in OSV
+        run: Rscript --vanilla -e 'source("data-raw/dependencyAdvisories.R"); if (!checkDependencyAdvisories()) quit(status = 1)'

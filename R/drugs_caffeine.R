@@ -77,7 +77,7 @@
 # oral curve on Lammers' disposition, with Csajka's ka and F 0.97, has 0.81
 # of the area of Csajka's own oral fit (CL/F 6.13 against 4.98 L/h) and 0.86
 # of its peak, at the same time (54 against 55 min).  Against Blanchard and
-# Sawers' measurements (below) its oral area is 0.83 of theirs where
+# Sawers' measurements (below) its oral area is 0.85 of theirs where
 # Csajka's fit gave 1.14: the same size of difference, the other way, and
 # well inside either study's 35-38% between-subject variability in
 # clearance.  Its oral peak is 0.68 of theirs (Csajka's 0.92).
@@ -150,13 +150,14 @@
 # to 24 h.  Table 1, normalized to exactly 5 mg/kg: AUC 4213.8 mcg.min/mL
 # intravenously (clearance 1.19 mL/min/kg, 5.66 L/h at 79.5 kg) and 4188.2
 # by mouth; F 108.3 +/- 3.6%; oral Cmax 10.0 mcg/mL at 29.8 min.  At 79.5
-# kg and 5 mg/kg, with the published values (the switch off, there being no
-# height), this file gives:
+# kg and 5 mg/kg, taking 180 cm (no height is printed), this file gives:
 #
-#     intravenous, over 30 min    AUC 3576, 0.85 of Blanchard's (Lammers' CL
-#                                 6.67 L/h against 5.66)
-#     by mouth                    AUC 3468, 0.83 of Blanchard's; Cmax 6.8
-#                                 against 10.0, at 55 min against 29.8
+#     intravenous, over 30 min    AUC 3663, 0.87 of Blanchard's (this model's
+#                                 CL 6.51 L/h against their 5.66; these men
+#                                 are Lammers' own cohort, so they receive
+#                                 within 2.4% of its published 6.67)
+#     by mouth                    AUC 3553, 0.85 of Blanchard's; Cmax 6.98
+#                                 against 10.0, at 59 min against 29.8
 #
 # Two limits.  Five of Blanchard's ten intravenous curves, sampled every 5
 # minutes during the infusion of about 390 mg, needed two compartments, so a
@@ -354,9 +355,49 @@
 # (80 kg, 186 cm, 23 years, 12 men), so with the switch on the disposition is
 # anchored at that man (cohortSizeFactors(), as metoprolol from the same
 # paper is): the reference man's volume is the published one divided by
-# 1.166, his clearance divided by 1.122 (43.3 L and 5.94 L/h).  With the
-# switch off the published values hold for everyone (legacyVolume =
-# legacyClearance = 1).  ka and F are not scaled.
+# 1.166, his clearance divided by 1.122 (43.3 L and 5.94 L/h).  ka and F are
+# not scaled.
+#
+# THE FAT-FREE-MASS SWITCH DOES NOTHING FOR THIS DRUG: `adjustToFFM` is not
+# read, and the parameters are always scaled by fat-free mass about the
+# cohort's man.  The published values are then exactly what Lammers' own cohort
+# man receives (80 kg, 186 cm, 23 years: 6.67 L/h and 50.5 L, to every figure),
+# which is where they came from, and the reference man takes 5.94 L/h and
+# 43.3 L.
+#
+# Three positions were measured on 2026-12-28 and two were wrong.  The switch
+# off used to mean legacyVolume = legacyClearance = 1, the published values for
+# EVERY patient, which is faithful to a fit with no size covariate and
+# defensible while caffeine was an adult drug.  It became indefensible the
+# moment #1470 gave the drug a clearance maturation and made it span the
+# preterm neonate: a 1.1 kg neonate was given 50.5 L in place of about 0.95 L,
+# so the concentration after a bolus read 53 times too low -- a regression the
+# retirement introduced, caffeineNeonatal having scaled by weight with the
+# switch off (Devin's review of PR #1470).
+#   (1) Scaling legacy mode by weight, pkSizeFactors()'s own default, fixes the
+#       neonate and takes the model from 0.85 to 0.75 of Blanchard and Sawers'
+#       measured area: it makes the drug agree WORSE with the one source it was
+#       never fitted to.  Rejected.
+#   (2) Forcing the fat-free-mass path below term postmenstrual age keeps every
+#       adult as published, and was shipped for about an hour before Devin's
+#       review of PR #1477 found what it costs: a BOUNDARY.  With the switch
+#       off a 3 kg newborn took 2.05 L at 39.5 weeks and 50.5 L at 40.0 weeks,
+#       a 24.6-fold jump from half a week of gestational age -- and the
+#       boundary was the cutoff for DISPLAYING the band, which has nothing to
+#       do with how a volume scales.  Rejected: a size rule and a display rule
+#       must not share a cutoff.
+#   (3) Always scaling by fat-free mass has no boundary at all, so nothing
+#       jumps anywhere, and it keeps the Blanchard agreement, because those
+#       subjects are Lammers' cohort (79.5 kg against 80) and not the reference
+#       man: at their weight the model gives 6.51 L/h against the published
+#       6.67, within 2.4%, where (1) and (2) each gave 7.5.  It is also the
+#       only self-consistent choice, the maturation having been estimated
+#       against caffeine() run with the switch ON
+#       (data-raw/caffeineMaturation.R).
+# The cost, said here and on the help page, is that the box is inert for
+# caffeine: an adult who unticks it no longer receives the published values but
+# the cohort-anchored ones.  That is a smaller price than a curve that leaps
+# 25-fold at term or disagrees with the drug's only unfitted check.
 #
 # PREGNANCY
 # =========
@@ -397,7 +438,11 @@ CAFFEINE_MATURATION_HILL  <- 5.41
 # in therapeuticRanges.csv.  Above term there is no band: no therapeutic range
 # is established for caffeine otherwise, and an adult drinking coffee must not
 # be shown an apnea-of-prematurity target (Shafer, 2026-12-27).
-CAFFEINE_APNEA_BAND <- list(lower = 5, typical = 12.5, upper = 20)
+# `units` is the basis the three values are stated on, which getDrugPK()
+# converts to the units the library row is showing (modelBandForRow()): mg/L is
+# numerically mcg/mL, and without the declaration a Drug Library switch to
+# ng/mL left the band a thousandfold below the curve.
+CAFFEINE_APNEA_BAND <- list(lower = 5, typical = 12.5, upper = 20, units = "mcg")
 
 # Recorded and not applied (header): Lammers' 36-hour fast on CL and V;
 # Csajka's own apparent CL/F and V/F, the fall in CL/F with oral
@@ -451,8 +496,9 @@ caffeineMaturation <- function(age, gestationalAge = NULL)
 caffeine <- function(weight, height, age, sex, adjustToFFM = TRUE,
                      gestationalAge = NULL)
 {
-  size <- pkSizeFactors(weight, height, age, sex, adjustToFFM,
-                        legacyVolume = 1, legacyClearance = 1,
+  # `adjustToFFM` is deliberately NOT read: this drug always scales by
+  # fat-free mass (see the header, THE FAT-FREE-MASS SWITCH DOES NOTHING).
+  size <- pkSizeFactors(weight, height, age, sex, adjustToFFM = TRUE,
                         cohort = do.call(cohortSizeFactors, CAFFEINE_COHORT))
 
   default <- list(
@@ -474,7 +520,11 @@ caffeine <- function(weight, height, age, sex, adjustToFFM = TRUE,
   reference <- paste0(
     "Lammers LA et al., Clin Pharmacokinet 2017;56:1231-1244: one compartment in 12 ",
     "healthy men given caffeine intravenously and by mouth, CL 6.67 L/h, V 50.5 L, F 0.97",
-    if (isTRUE(adjustToFFM)) ", scaled by fat-free mass about the cohort's 80 kg man" else "",
+    # unconditional: the switch is inert for this drug, so the reference must
+    # describe the scaling that actually happened either way (CodeRabbit on
+    # PR #1477 -- with the box unticked it printed the published 50.5 L and
+    # said nothing of the 43.3 L the reference man receives)
+    ", scaled by fat-free mass about the cohort's 80 kg man",
     ". https://doi.org/10.1007/s40262-017-0515-7 ",
     "Oral absorption ka 0.064 /min: Csajka C et al., Br J Clin Pharmacol ",
     "2005;59:335-345. https://doi.org/10.1111/j.1365-2125.2005.02254.x ",

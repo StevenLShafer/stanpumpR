@@ -67,3 +67,52 @@ therapeuticRangeSummary <- function(r)
     none_established = sprintf("None established (%s)", r$source)
   )
 }
+
+# -----------------------------------------------------------------------------
+# A MODEL-SUPPLIED BAND, IN THE UNITS THE ROW IS SHOWING
+# -----------------------------------------------------------------------------
+# `band_status` `library_band_in_population` leaves the library row's band
+# empty and has the MODEL return the window for the patients it applies to, as
+# `X$band` (caffeine below term postmenstrual age).  getDrugPK() resolves that
+# band through this function, which keeps two rules.
+#
+# 1. THE BAND IS CONVERTED TO THE UNITS THE ROW IS SHOWING.  A model states its
+#    band on one basis and the Drug Library can switch the drug's concentration
+#    units under it, which converts the ROW's own Lower/Upper/Typical
+#    (drugLibraryRescaleThresholds()) and cannot touch a constant in a model
+#    file.  Switching caffeine to ng/mL therefore left the band at 5-20 while
+#    simCpCe() scaled the curve by 1,000 -- the very thousandfold error the
+#    `band` field was written to avoid.  So a band must declare `units`, and a
+#    model that omits them is a programming error and stops here rather than
+#    drawing a band on an unknown basis.
+#
+# 2. A ROW THE USER HAS EDITED GOVERNS.  A band typed into the Drug Library is
+#    what the clinician means to see, and for these drugs the shipped row is
+#    empty by construction, so any value in it is an edit (or a link's).
+#    Without this the edit was accepted and silently ignored.
+#
+# Both were found by Devin's review of PR #1470, which posted two minutes after
+# that pull request was merged (AGENTS.md, rule 8 of "Several sessions run at
+# once": leave the draft before the last CI run, not at merge time).
+modelBandForRow <- function(band, drugDefaults)
+{
+  if (is.null(band)) return(NULL)
+  if (is.null(band$units) || !nzchar(as.character(band$units)))
+    stop("A model's `band` must declare the `units` its values are stated in.",
+         call. = FALSE)
+  if (rowCarriesBand(drugDefaults)) return(NULL)
+  scale <- mcgPerMlScale(band$units) / mcgPerMlScale(drugDefaults$Concentration.Units)
+  list(lower   = band$lower   * scale,
+       typical = band$typical * scale,
+       upper   = band$upper   * scale)
+}
+
+# Whether a library row states a band of its own: any of the three present,
+# finite and above zero.  The shipped row of a `library_band_in_population`
+# drug is 0/0/0, so this answers TRUE only for an edited row.
+rowCarriesBand <- function(drugDefaults)
+{
+  values <- suppressWarnings(as.numeric(c(
+    drugDefaults$Lower, drugDefaults$Typical, drugDefaults$Upper)))
+  any(is.finite(values) & values > 0)
+}
