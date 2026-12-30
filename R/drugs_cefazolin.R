@@ -63,6 +63,52 @@
 # part in the free curve and is not an input.  No active metabolite.  Doses
 # are cefazolin equivalents: the sodium salt label already states them so.
 #
+# EXTERNAL VALIDATION
+# ===================
+# The model has been tested on patients it was not fitted to, by its own
+# authors: Komatsu T et al., Biol Pharm Bull 2025;48:650-656 (PMID 40399048),
+# read in full on the PDF Steven L. Shafer supplied on 2026-12-30 (it has no
+# digest card yet: papers/pending-work.csv).  64 adults having prostatectomy
+# or nephrectomy at the same hospital from August 2023 to November 2024, after
+# the model's own cohort had closed (52 men and 12 women; median 67 years,
+# 66.5 kg, creatinine clearance 63 mL/min, albumin 32 g/L), gave 218 unbound
+# serum concentrations.  Each was compared with the POPULATION prediction,
+# made from the patient's covariates with no fit to that patient, of the four
+# published models of unbound cefazolin the authors' PubMed search kept.
+# Its Table 3, with 95% confidence intervals:
+#
+#   Model          MAE, mg/L         RMSE, mg/L        MRE, %              R2
+#   Komatsu 2024    4.7 (3.7-5.7)     9.0 (8.2-9.8)     30.2 (26.6-33.8)   0.59
+#   Chung 2023     11.5 (10.0-13.0)  16.1 (14.6-17.6)  107.2 (94.2-120.2)  0.61
+#   Kim 2022       13.1 (11.9-14.4)  16.0 (14.5-17.5)  170.7 (153.7-187.7) 0.15
+#   Asada 2021     14.1 (12.0-16.1)  21.0 (19.0-23.0)  160.7 (143.1-178.3) 0.25
+#
+# MAE is the mean absolute error, RMSE the root mean square error and MRE the
+# mean relative error, the mean of |observed - predicted| / observed.  So of
+# the published models of unbound cefazolin this one had the smallest error in
+# patients none of them was fitted to.  What that does and does not show:
+#
+# - The errors run one way.  The prediction errors (observed minus predicted,
+#   the paper's Eq. 1) were biased positive, so the model UNDER-predicts, most
+#   of all shortly after a dose and after the redose at about 3 h.  The
+#   authors' explanation is that a two-compartment model does not represent
+#   the minutes after a dose (a study sampled at 5 and 20 minutes needed three
+#   compartments).  The other three models over-predicted.  So this curve's
+#   peak is likely to read low.  The lower concentrations before a redose are
+#   the ones that decide the time above the MIC and the probability of target
+#   attainment (R/targetAttainment.R), and there the authors call its accuracy
+#   "fairly good"; the paper prints no error for those samples alone.
+# - It is the PUBLISHED model that was tested, in patients of the size it was
+#   fitted in.  For such a patient stanpumpR's parameters are the published
+#   ones (CEFAZOLIN_COHORT, below); the fat-free-mass scaling away from that
+#   size is stanpumpR's own and was not tested.
+# - It is not an independent test: the same authors, hospital, assay and two
+#   operations.  The authors name that as a limit, with their patients' normal
+#   albumin and small blood loss.  It says nothing about cardiac surgery or
+#   bypass (next section), obesity, low albumin or major bleeding.
+#
+# Nothing in the model was changed for it.
+#
 # NO CARDIOPULMONARY BYPASS TERM
 # ==============================
 # Komatsu's cohort had prostatectomy or nephrectomy, so the model knows
@@ -128,6 +174,8 @@
 # ----------
 # Komatsu T et al., Antimicrob Agents Chemother 2024;68:e00267-24.
 #   https://doi.org/10.1128/aac.00267-24
+# Komatsu T et al., Biol Pharm Bull 2025;48:650-656.
+#   https://doi.org/10.1248/bpb.b25-00027 (external validation)
 # Ansari J, Carvalho B, Shafer SL, Flood P.  Anesth Analg 2016;122:786-804.
 #   https://doi.org/10.1213/ANE.0000000000001143 (pregnancy)
 # Nannini EC et al., Antimicrob Agents Chemother 2009;53:3437-3441.
