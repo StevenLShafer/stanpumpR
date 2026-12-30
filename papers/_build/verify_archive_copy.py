@@ -20,11 +20,17 @@ repair there would paper over exactly the corruption this is looking for.
 The hashes are computed here from the file itself, never through pdf_cache.py, so the cache is not
 used to verify itself.
 
-Run --baseline FIRST, before the move.  pdf_stat_cache.json carries 46 keys for files that are no
-longer in the archive (renamed, retired or recycled), and verifying against it directly would report
-those as MISSING on every run afterwards -- 46 false alarms is how a real one gets ignored.  The
-baseline is the subset whose file is present now, so anything missing later is genuinely lost.  It
-costs nothing to take: the hashes are already recorded, so no file is read.
+Run --baseline FIRST, before the move.  It enumerates the ARCHIVE, not the cache, so it covers every
+file in the root -- 6,470 PDFs and also 432 .docx, 40 .tif, 33 .zip and the rest, all supplements --
+and the 16 the read cache never covered at all, which include update.bat, digests.bat,
+stanpumpr-queue.csv and stanpumpR-references.xlsx.  A cache-driven baseline omitted those, and a copy
+that dropped the download queue would have passed both passes in silence.
+
+It also refuses to trust a recorded hash whose (size, modification time) no longer matches the file,
+the same check pdf_cache.py makes before trusting its own record: a paper replaced under its own name
+since the last read has a stale recorded hash, and a perfect copy of the replacement would fail
+against it.  Such a file is hashed now instead.  pdf_stat_cache.json also carries 46 keys for files no
+longer in the archive, and those simply do not arise, the baseline being built from what is there.
 
 Exits non-zero if anything is missing or does not match, and prints what it checked, so a run that
 checked nothing cannot pass for one that checked everything.
@@ -68,17 +74,36 @@ def main(argv):
         cache = json.load(f)
 
     if "--baseline" in argv:
-        here = {n: {"size": v.get("size"), "sha256": v["sha256"], "mtime_ms": v.get("mtime_ms")}
-                for n, v in sorted(cache.items())
-                if isinstance(v, dict) and v.get("sha256")
-                and os.path.exists(os.path.join(ARCH, n))}
+        # Enumerate the ARCHIVE, not the cache.  A paper filed straight into the archive -- as
+        # unpaywall_fetch.py does -- has no cache record, so a cache-driven baseline would leave it
+        # out, and a copy that dropped it would pass both passes in silence (Devin on PR #1487).
+        names = sorted(e.name for e in os.scandir(ARCH) if e.is_file())
+        here, reused, rehashed = {}, 0, 0
+        for n in names:
+            path = os.path.join(ARCH, n)
+            st = os.stat(path)
+            stamp = st.st_mtime_ns // 1_000_000
+            v = cache.get(n)
+            # Reuse a recorded hash only on the same (size, modification time) pdf_cache.py itself
+            # checks.  A file replaced under its own name since the last read has a STALE recorded
+            # hash, and trusting it would fail a perfect copy of the replacement (Devin, same review).
+            if (isinstance(v, dict) and v.get("sha256")
+                    and v.get("size") == st.st_size and v.get("mtime_ms") == stamp):
+                digest = v["sha256"]
+                reused += 1
+            else:
+                digest = sha256(path)
+                rehashed += 1
+            here[n] = {"size": st.st_size, "sha256": digest, "mtime_ms": stamp}
+        if not here:
+            sys.exit("FAIL: no file found in %s; refusing to write an empty baseline" % ARCH)
         fd, tmp = tempfile.mkstemp(dir=HERE, suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(here, f, indent=0, sort_keys=True)
         os.replace(tmp, BASELINE)
-        print("  %d files present and recorded -> %s" % (len(here), os.path.basename(BASELINE)))
-        print("  (%d recorded keys have no file and are deliberately left out)"
-              % (sum(1 for v in cache.values() if isinstance(v, dict) and v.get("sha256")) - len(here)))
+        print("  %d files in the archive -> %s" % (len(here), os.path.basename(BASELINE)))
+        print("    recorded hash reused: %d" % reused)
+        print("    hashed now          : %d  (no record, or the record was stale)" % rehashed)
         return 0
 
     against = cache
@@ -95,6 +120,7 @@ def main(argv):
         names = names[:limit]
 
     missing, wrong_size, wrong_hash, ok, repaired = [], [], [], 0, 0
+    verified_stats = {}      # only what this run actually hashed and matched may be written back
     started = time.time()
     for i, name in enumerate(names, 1):
         path = os.path.join(ARCH, name)
@@ -112,19 +138,21 @@ def main(argv):
                 wrong_hash.append((name, rec["sha256"][:12], got[:12]))
                 continue
             stamp = st.st_mtime_ns // 1_000_000
-            if repair and rec.get("mtime_ms") != stamp:
-                rec["mtime_ms"] = stamp
-                rec["size"] = st.st_size
-                repaired += 1
+            if repair:
+                verified_stats[name] = (st.st_size, stamp)
+                if rec.get("mtime_ms") != stamp:
+                    repaired += 1
         ok += 1
         if i % 250 == 0:
             print("    ... %d of %d  (%.0f s)" % (i, len(names), time.time() - started))
 
     extra = []
     if not limit:
-        for fn in os.listdir(ARCH):
-            if fn.lower().endswith(".pdf") and fn not in cache:
-                extra.append(fn)
+        # every file, not only .pdf: the archive root also holds 432 .docx, 40 .tif, 33 .zip and
+        # more, all of them supplements whose loss in a move would matter just as much
+        for e in os.scandir(ARCH):
+            if e.is_file() and e.name not in cache:
+                extra.append(e.name)
 
     print()
     print("  checked        : %d  (%s)" % (len(names), "sizes only" if sizes_only else "sha256"))
@@ -145,14 +173,17 @@ def main(argv):
         print("    unrecorded   %s" % n)
 
     bad = missing or wrong_size or wrong_hash
-    if repair and not bad and repaired:
+    if repair and not bad and verified_stats:
         # the repair belongs in the read cache, which is what pdf_cache.py consults, not in the baseline
         with open(CACHE, encoding="utf-8") as f:
             live = json.load(f)
-        for n, v in cache.items():
-            if n in live and isinstance(live[n], dict) and isinstance(v, dict):
-                live[n]["mtime_ms"] = v.get("mtime_ms")
-                live[n]["size"] = v.get("size")
+        # Only the files hashed and matched in THIS run.  Writing the whole baseline back would
+        # restore PRE-MOVE times over entries an earlier full run had already repaired, which with
+        # --limit would undo thousands of them (Devin, same review).
+        for n, (size, stamp) in verified_stats.items():
+            if n in live and isinstance(live[n], dict):
+                live[n]["mtime_ms"] = stamp
+                live[n]["size"] = size
         fd, tmp = tempfile.mkstemp(dir=HERE, suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(live, f, indent=0, sort_keys=True)
