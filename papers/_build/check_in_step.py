@@ -45,7 +45,7 @@ REPO = args[args.index("--repo") + 1] if "--repo" in args else r"C:\dev\stanpump
 # when the repository's copy does; `--archive` settles it on any other machine.
 ARCHIVE = (args[args.index("--archive") + 1] if "--archive" in args
            else os.path.dirname(HERE) if os.path.basename(os.path.dirname(HERE)) != "papers"
-           else r"D:\My Drive\stanpumpRPapers")
+           else r"C:\dev\stanpumpRPapers")
 
 MIRROR = os.path.join(REPO, "papers", "_build")
 IN_GIT = "papers/_build"                        # git spells its own paths with forward slashes
