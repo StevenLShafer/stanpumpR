@@ -3,7 +3,10 @@
 # teaching scenarios for the use of stanpumpR in titrating mannitol. I want to
 # share these with Mike Todd and ask for his feedback on what we've built"),
 # beside mannitol-osmolar-gap, whose own numbers are held by
-# test-osmolar-gap.R.
+# test-osmolar-gap.R; and the two added on 2026-12-30 after Michael M. Todd's
+# review of the set, the same dose over 15 minutes and as a 5-minute bolus,
+# with what his review added to the pages that were there (the dose that
+# reaches 320, one 100 g bag in obesity, the first peak in renal impairment).
 #
 # Every number a page quotes is recomputed here from the scenario as it
 # loads, so a change to the model, the units or the update that moves one
@@ -68,7 +71,7 @@ test_that("the mannitol scenarios are one set, listed on each of their pages", {
   for (id in MANNITOL_SCENARIOS) {
     s <- helpScenarioById(id)
     expect_length(helpScenarioCheck(s, drugDefaults), 0)
-    # each page ends with the one generated list, which links all six
+    # each page ends with the one generated list, which links every one
     expect_match(helpReadMarkdown(paste0("scenarios/", id)), "<!-- generated: mannitol-scenarios -->",
                  fixed = TRUE, info = id)
     html <- as.character(helpScenarioPageHTML(id))
@@ -84,6 +87,10 @@ test_that("the mannitol scenarios are one set, listed on each of their pages", {
   expect_equal(sub("^.*\\(help:scenarios/([a-z0-9-]+)\\)$", "\\1", listed),
                unname(MANNITOL_SCENARIOS))
   expect_match(listed[1], "^1\\. \\[Mannitol at craniotomy")
+  # the three that differ only in how fast the dose is given are read together
+  expect_equal(unname(MANNITOL_SCENARIOS[1:3]),
+               c("mannitol-craniotomy-dose", "mannitol-fifteen-minutes", "mannitol-bolus"))
+  expect_length(MANNITOL_SCENARIOS, 8)
   # and the osmolar gap's help page carries the list too
   expect_match(helpReadMarkdown("models/osmolar-gap"), "<!-- generated: mannitol-scenarios -->",
                fixed = TRUE)
@@ -120,18 +127,33 @@ test_that("mannitol at craniotomy gives the numbers its page quotes", {
   expect_quoted(max(dose(0.25)), 293.6); expect_quoted(max(dose(0.25)) - b, 3.6)
   expect_quoted(max(dose(1.5)) - b, 21, digits = 0)
   expect_equal(dose(0.5) - b, rise / 2, tolerance = 1e-9)
-  # faster and slower, as a rate and its zero
-  fast <- mannitolOsmolality(s, at, doses = mannitolRows(c("mannitol", 0, 4, "g/kg/hr"),
-                                                        c("mannitol", 15, 0, "g/kg/hr")))
+  # faster, in the unit the page names, which is the rate and its zero
+  fast <- mannitolOsmolality(s, at, doses = mannitolRows(c("mannitol", 0, 1, "g/kg over 15 min")))
+  expect_equal(fast, mannitolOsmolality(s, at, doses = mannitolRows(
+    c("mannitol", 0, 4, "g/kg/hr"), c("mannitol", 15, 0, "g/kg/hr"))), tolerance = 1e-12)
   expect_equal(at[which.max(fast)], 15)
   expect_quoted(max(fast), 307.5); expect_quoted(max(fast) - b, 17.5)
   expect_quoted(fast[at == 30], 301.0)
   expect_quoted(c(fast[at == 60], y[at == 60]), c(297.8, 298.5))
   expect_true(all(abs(fast - y)[at >= 60] < 1))
+  bolus <- mannitolOsmolality(s, at, doses = mannitolRows(c("mannitol", 0, 1, "g/kg over 5 min")))
+  expect_equal(at[which.max(bolus)], 5)
+  expect_quoted(max(bolus), 316, digits = 0)
+  # slower, which is still a rate and its zero
   slow <- mannitolOsmolality(s, at, doses = mannitolRows(c("mannitol", 0, 1, "g/kg/hr"),
                                                         c("mannitol", 60, 0, "g/kg/hr")))
   expect_equal(at[which.max(slow)], 60)
   expect_quoted(max(slow), 301.4); expect_quoted(max(slow) - b, 11.4)
+  # Look for 320: 2 g/kg is still inside the band, and the dose that reaches
+  # it from this baseline, at each of the three lengths (Background)
+  expect_quoted(max(dose(2)), 318.5); expect_quoted(max(dose(2)) - b, 28.5)
+  expect_lt(max(dose(2)), 320)
+  expect_quoted((320 - b) / c(max(rise), max(fast) - b), c(2.1, 1.7))
+  expect_quoted((320 - b) / (max(bolus) - b), 1.15, digits = 2)
+  # repeated with normal kidneys, mannitol's own part stays well short of it:
+  # the first day of the kidney-injury scenario, 18 above the baseline
+  injury <- helpScenarioById("mannitol-kidney-injury")
+  expect_quoted(mannitolOsmolality(injury, 18 * hour + 30) - injury$patient$osmolality, 18, digits = 0)
   # a second dose adds to what is left of the first
   second <- mannitolOsmolality(s, at, doses = mannitolRows(
     c("mannitol", 0, 1, "g/kg over 30 min"), c("mannitol", 180, 0.5, "g/kg over 30 min")))
@@ -145,6 +167,149 @@ test_that("mannitol at craniotomy gives the numbers its page quotes", {
   # Background: a smaller patient's rise
   woman <- mannitolOsmolality(s, at, patient = list(weight = 60, height = 165, sex = SEX_FEMALE))
   expect_quoted(max(woman) - b, 16.5)
+})
+
+test_that("mannitol over 15 minutes gives the numbers its page quotes", {
+  s <- helpScenarioById("mannitol-fifteen-minutes")
+  first <- helpScenarioById("mannitol-craniotomy-dose")
+  b <- s$patient$osmolality
+  expect_equal(s$doses$Units, "g/kg over 15 min")
+  expect_equal(s$doses$Dose, 1)
+  # the same patient and dose as the craniotomy scenario: only the length differs
+  expect_equal(s$patient, first$patient)
+  expect_equal(s$options$maximum, 120)
+  expect_quoted(350 / 15, 23, digits = 0)                        # mL a minute
+  at <- 0:120
+  y <- mannitolOsmolality(s, at)
+  rise <- y - b
+  half <- mannitolOsmolality(s, at, doses = first$doses) - b      # over 30 minutes
+  expect_equal(at[which.max(y)], 15)
+  expect_quoted(max(y), 307.5); expect_quoted(max(rise), 17.5)
+  expect_quoted(max(half), 14.2)
+  expect_quoted(max(rise) / mannitolFraction, 32, digits = 0)
+  expect_quoted(max(rise) / mannitolFraction * 18.2, 570, digits = -1)
+  # the extra height does not last
+  expect_quoted(rise[at == 30], 11.0)
+  expect_quoted(c(rise[at == 60], half[at == 60]), c(7.8, 8.5))
+  expect_quoted(c(rise[at == 120], half[at == 120]), c(5.3, 5.5))
+  expect_true(all(abs(rise - half)[at >= 60] < 1))
+  # half of the rise is gone by 49 minutes, 34 after the infusion ends
+  gone <- at[min(which(rise <= max(rise) / 2 & at > 15))]
+  expect_equal(gone, 49); expect_equal(gone - 15, 34)
+  # inside the band from 6 to 37 minutes
+  fine <- seq(0, 60, by = 0.05)
+  inBand <- fine[mannitolOsmolality(s, fine) >= 300]
+  expect_quoted(range(inBand), c(6, 37), digits = 0)
+
+  # Try next: the study's typical patient of the 1 g/kg group, a woman and a man
+  mgPerMl <- function(rise) rise / mannitolFraction * 182.17 / 1000
+  kaneda <- list(weight = 93, height = 168, age = 56, sex = SEX_FEMALE)
+  woman <- max(mannitolOsmolality(s, at, patient = kaneda)) - b
+  man <- max(mannitolOsmolality(s, at, patient = utils::modifyList(kaneda, list(sex = SEX_MALE)))) - b
+  expect_quoted(woman + b, 314.5); expect_quoted(woman, 24.5)
+  expect_quoted(woman / mannitolFraction, 44, digits = 0)
+  expect_quoted(c(mgPerMl(woman), mgPerMl(man)), c(8.1, 6.7))
+  expect_quoted(man, 20.5)
+  # other doses, and the dose that reaches 320
+  dose <- function(d) max(mannitolOsmolality(s, at, doses = mannitolRows(c("mannitol", 0, d, "g/kg over 15 min"))))
+  expect_quoted(c(dose(0.5), dose(1.5)), c(298.7, 316.2))
+  expect_quoted(c(dose(0.5), dose(1.5)) - b, c(8.7, 26.2))
+  expect_quoted(dose(2), 325, digits = 0); expect_gt(dose(2), 320)
+  expect_quoted((320 - b) / max(rise), 1.7)
+  # repeated every 6 hours: peaks 311.6, troughs 4.3 above the baseline
+  qid <- mannitolRows(c("mannitol", 0, 1, "g/kg over 15 min qid"))
+  expect_quoted(mannitolOsmolality(s, c(48, 66) * hour + 15, doses = qid, maximum = 4320), c(311.6, 311.6))
+  expect_quoted(mannitolOsmolality(s, c(48, 72) * hour - 1, doses = qid, maximum = 4320) - b, c(4.3, 4.3))
+
+  # Background: the measured peaks of Kaneda 2010 (7.1 and 3.3 mg/mL) lie
+  # between the model's woman and man of each group's size
+  expect_gt(mgPerMl(woman), 7.1); expect_lt(mgPerMl(man), 7.1)
+  low <- list(weight = 79, height = 167, age = 56, sex = SEX_FEMALE)
+  halfDose <- mannitolRows(c("mannitol", 0, 0.5, "g/kg over 15 min"))
+  lowWoman <- mgPerMl(max(mannitolOsmolality(s, at, doses = halfDose, patient = low)) - b)
+  lowMan <- mgPerMl(max(mannitolOsmolality(s, at, doses = halfDose,
+                                           patient = utils::modifyList(low, list(sex = SEX_MALE)))) - b)
+  expect_quoted(c(lowWoman, lowMan), c(3.7, 3.1))
+  expect_gt(lowWoman, 3.3); expect_lt(lowMan, 3.3)
+  # weighted as each group was (9 women and 3 men; 7 and 3): 7.7 and 3.5
+  # mg/mL, 9% and 7% above the measured means (docs/mannitol.md)
+  weighted <- c((9 * mgPerMl(woman) + 3 * mgPerMl(man)) / 12, (7 * lowWoman + 3 * lowMan) / 10)
+  expect_quoted(weighted, c(7.7, 3.5))
+  expect_quoted(100 * (weighted / c(7.1, 3.3) - 1), c(9, 7), digits = 0)
+  expect_true(all(abs(weighted - c(7.1, 3.3)) < c(1.1, 0.7)))
+  # the model's volumes and distribution half-lives for this patient
+  set <- suppressMessages(getDrugPK("mannitol", 70, 170, 50, SEX_MALE))$PK[[1]]
+  expect_quoted(set$v1, 2.9)
+  expect_quoted(set$v1 + set$v2 + set$v3, 25, digits = 0)
+  K <- matrix(c(-(set$cl1 + set$cl2 + set$cl3) / set$v1, set$cl2 / set$v2, set$cl3 / set$v3,
+                set$cl2 / set$v1, -set$cl2 / set$v2, 0,
+                set$cl3 / set$v1, 0, -set$cl3 / set$v3), 3, byrow = TRUE)
+  halfLives <- log(2) / sort(abs(Re(eigen(K)$values)), decreasing = TRUE)   # minutes
+  expect_lt(halfLives[1], 1)
+  expect_quoted(halfLives[2], 24, digits = 0)
+})
+
+test_that("mannitol as a bolus gives the numbers its page quotes", {
+  s <- helpScenarioById("mannitol-bolus")
+  first <- helpScenarioById("mannitol-craniotomy-dose")
+  b <- s$patient$osmolality
+  expect_equal(s$doses$Units, "g/kg over 5 min")
+  expect_equal(s$doses$Dose, 1)
+  expect_equal(s$patient, first$patient)
+  expect_equal(s$options$maximum, 120)
+  expect_equal(350 / 5, 70)                                      # mL a minute
+  at <- 0:120
+  over <- function(minutes, d = 1, per = "g/kg")
+    mannitolOsmolality(s, at, doses = mannitolRows(c("mannitol", 0, d, sprintf("%s over %d min", per, minutes)))) - b
+  rise <- mannitolOsmolality(s, at) - b
+  expect_equal(rise, over(5), tolerance = 1e-12)
+  expect_equal(at[which.max(rise)], 5)
+  expect_quoted(max(rise) + b, 316, digits = 0); expect_quoted(max(rise), 26, digits = 0)
+  # how fast the osmolality rises at each length: 5, 1.2 and 0.5 mOsm/kg a minute
+  expect_quoted(max(rise) / 5, 5, digits = 0)
+  expect_quoted(c(max(over(15)) / 15, max(over(30)) / 30), c(1.2, 0.5))
+  expect_quoted(max(rise) / mannitolFraction, 47, digits = 0)
+  expect_quoted(max(rise) / mannitolFraction * 18.2, 850, digits = -1)
+  # the peak is over almost at once
+  expect_quoted(rise[match(c(6, 8), at)], c(18.6, 14.7))
+  fine <- seq(5, 30, by = 0.05)
+  after <- mannitolOsmolality(s, fine) - b
+  expect_quoted(fine[min(which(after <= max(rise) / 2))] - 5, 8, digits = 0)
+  # the table: the peak and the rise at 30 minutes, 1 hour and 2 hours
+  row <- function(r) c(max(r), r[match(c(30, 60, 120), at)])
+  expect_quoted(row(rise), c(26.0, 10.3, 7.5, 5.2))
+  expect_quoted(row(over(15)), c(17.5, 11.0, 7.8, 5.3))
+  expect_quoted(row(over(30)), c(14.2, 14.2, 8.5, 5.5))
+  expect_equal(c(at[which.max(over(15))], at[which.max(over(30))]), c(15, 30))
+  # the summary: from an hour on the bolus and the 30-minute infusion differ
+  # by about 1 mOsm/kg or less, and half of the rise is gone within ten
+  # minutes of the bolus's end
+  expect_true(all(abs(over(30) - rise)[at >= 60] < 1.05))
+  expect_lt(fine[min(which(after <= max(rise) / 2))] - 5, 10)
+  expect_match(s$summary, "about 1 mOsm/kg or less", fixed = TRUE)
+  # from an hour on the bolus has bought nothing: the slower, the more is left
+  expect_true(all(over(30)[at >= 60] >= over(15)[at >= 60] & over(15)[at >= 60] >= rise[at >= 60]))
+
+  # Try next: slower
+  expect_quoted(c(max(over(15)), max(over(30))) + b, c(307.5, 304.2))
+  # half the dose as a bolus peaks about where the whole dose over 30 minutes does
+  halfDose <- over(5, 0.5)
+  expect_quoted(max(halfDose) + b, 303.0); expect_quoted(max(halfDose), 13.0)
+  expect_lt(abs(max(halfDose) - max(over(30))), 1.5)
+  expect_quoted(halfDose[match(c(60, 120), at)], c(3.7, 2.6))
+  # a whole 100 g bag in this 70 kg man, at the three lengths
+  expect_quoted(max(over(5, 100, "g")) + b, 327, digits = 0)
+  expect_quoted(max(over(5, 100, "g")), 37, digits = 0)
+  expect_gt(max(over(5, 100, "g")) + b, 320)
+  expect_quoted(c(max(over(15, 100, "g")), max(over(30, 100, "g"))) + b, c(315.0, 310.3))
+  # the dose that reaches 320 from this baseline
+  expect_quoted((320 - b) / max(rise), 1.15, digits = 2)
+  expect_quoted((320 - b) / c(max(over(15)), max(over(30))), c(1.7, 2.1))
+  # the unit is one dose: it has no repeating form
+  expect_false(any(grepl("over 5 min ", getDrugDefaults("mannitol")$Units[[1]], fixed = TRUE)))
+  # Background: the first phase that sets a bolus's peak
+  set <- suppressMessages(getDrugPK("mannitol", 70, 170, 50, SEX_MALE))$PK[[1]]
+  expect_quoted(set$v1, 2.9)
 })
 
 test_that("mannitol in obesity gives the numbers its page quotes", {
@@ -175,6 +340,15 @@ test_that("mannitol in obesity gives the numbers its page quotes", {
   expect_quoted(c(85 / 120, 85 / ffm[1], 60 / ffm[2]), c(0.71, 1.48, 1.51), digits = 2)
   expect_quoted(45.5 + 2.3 * (165 / 2.54 - 60), 57, digits = 0)   # Devine
   expect_quoted(grams(60), 11.6)
+  # one 100 g bag: capped, and still above the 60 kg woman's rise
+  expect_quoted(grams(100), 19.4); expect_quoted(grams(100) + b, 309.4)
+  expect_quoted(100 / 120, 0.83, digits = 2)
+  expect_gt(grams(100), max(lean) - b)
+  # and in a 105 kg, 180 cm man, where the bag is about a gram per kilogram
+  largeMan <- list(weight = 105, height = 180, sex = SEX_MALE)
+  expect_quoted(max(mannitolOsmolality(s, at, doses = mannitolRows(c("mannitol", 0, 100, "g over 30 min")),
+                                       patient = largeMan)) - b, 15.8)
+  expect_quoted(max(mannitolOsmolality(s, at, patient = largeMan)) - b, 16.6)
   # repeated: every peak and trough about 40% above the lighter woman's
   qid <- mannitolRows(c("mannitol", 0, 1, "g/kg over 30 min qid"))
   when <- c(48 * hour + 30, 54 * hour - 1)
@@ -199,6 +373,9 @@ test_that("mannitol with reduced renal function gives the numbers its page quote
   expect_quoted(troughs[5] / mannitolFraction * 18.2, 450, digits = -1)
   peaks <- mannitolOsmolality(s, c(0, 24, 66) * hour + 30)
   expect_quoted(peaks, c(299, 309, 312), digits = 0)
+  # the first peak hardly notices the kidneys; what is left before the next dose does
+  expect_quoted(c(peaks[1], mannitolOsmolality(s, 30, patient = list(creatinine = NA))), c(299.1, 298.7))
+  expect_quoted(mannitolOsmolality(s, 6 * hour - 1, patient = list(creatinine = NA)) - b, 2.2)
   # each dose adds about the same
   expect_quoted(c(peaks[1] - b, peaks[2] - b - troughs[3]), c(9, 9), digits = 0)
   # the same patient with the creatinine field cleared

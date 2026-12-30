@@ -162,16 +162,21 @@ test_that("the CSV row matches the model's units and band", {
   defaults <- getDrugDefaults("mannitol")
   expect_identical(defaults$Concentration.Units, "mOsm")
   # Infusion only: mannitol is run in over 15 to 60 minutes, never pushed, so
-  # the library offers no bolus unit.  Beside the rates it offers a dose over
-  # 30 minutes, in grams, alone or repeated every 8, 6 or 4 hours (since
-  # 2026-12-26; test-finite-infusion.R).
+  # the library offers no instantaneous bolus unit.  Beside the rates it
+  # offers a dose over 30 minutes, in grams, alone or repeated every 8, 6 or 4
+  # hours (since 2026-12-26; test-finite-infusion.R), and since 2026-12-30 the
+  # same over 15 minutes and, as one dose, over 5 minutes, the fastest it is
+  # offered (a "bolus", for teaching what a fast infusion does).
   expect_true(is.na(defaults$Bolus.Units) || !nzchar(defaults$Bolus.Units))
   expect_identical(defaults$Infusion.Units, "g/hr")
   expect_identical(defaults$Default.Units, "g/hr")
   expect_identical(defaults$Units[[1]],
                    c("g/hr", "g/kg/hr",
                      "g over 30 min", paste("g over 30 min", c("tid", "qid", "q4h")),
-                     "g/kg over 30 min", paste("g/kg over 30 min", c("tid", "qid", "q4h"))))
+                     "g/kg over 30 min", paste("g/kg over 30 min", c("tid", "qid", "q4h")),
+                     "g over 15 min", paste("g over 15 min", c("tid", "qid", "q4h")),
+                     "g/kg over 15 min", paste("g/kg over 15 min", c("tid", "qid", "q4h")),
+                     "g over 5 min", "g/kg over 5 min"))
   expect_true(all(defaults$Units[[1]] %in% c(allUnits, scheduledUnits)))
   expect_identical(defaults$MEAC, 0)
   expect_identical(c(defaults$Lower, defaults$Typical, defaults$Upper), c(300, 310, 320))

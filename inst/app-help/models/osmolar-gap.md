@@ -86,7 +86,7 @@ García-Morales' own conclusion is the practical one: a trough gap back at the p
 
 ## Suggest a schedule
 
-[Suggest a schedule](help:models/tdm-schedule) is not offered for mannitol. Its target would be the plotted osmolality, most of which is not mannitol: asked to hold 310 mOsm/kg it wrote a continuous infusion of 29 g an hour, about 700 g a day, several times the doses of the published cases of mannitol-induced renal failure. Mannitol's doses over 30 minutes, alone or repeated every 8, 6 or 4 hours, are for entering what was given (see [mannitol](help:drugs/mannitol)); a schedule is not written in them either, for the same reason.
+[Suggest a schedule](help:models/tdm-schedule) is not offered for mannitol. Its target would be the plotted osmolality, most of which is not mannitol: asked to hold 310 mOsm/kg it wrote a continuous infusion of 29 g an hour, about 700 g a day, several times the doses of the published cases of mannitol-induced renal failure. Mannitol's doses over 30 or 15 minutes, alone or repeated every 8, 6 or 4 hours, are for entering what was given (see [mannitol](help:drugs/mannitol)); a schedule is not written in them either, for the same reason.
 
 ## Cautions
 

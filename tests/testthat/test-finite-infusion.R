@@ -86,7 +86,10 @@ test_that("Suggest a schedule can target an aminoglycoside peak after the infusi
 # Mannitol's finite infusions, in grams (Steven L. Shafer, 2026-12-26: "Build
 # both"): "g over 30 min" and "g/kg over 30 min", alone or every 8, 6 or 4
 # hours.  The label gives 0.25 g/kg "as an intravenous infusion over 30
-# minutes which may be repeated every six to eight hours".
+# minutes which may be repeated every six to eight hours".  Since 2026-12-30
+# also over 15 minutes (the infusion of Kaneda 2010, repeated the same ways)
+# and over 5 minutes (a bolus, one dose), which Michael M. Todd asked for when
+# he reviewed the mannitol teaching scenarios.
 
 mannitolAt <- function(DT, at, weight = 80, maximum = 1440) {
   w <- suppressMessages(withOutputTimes(at, simulateDrugsWithCovariates(
@@ -95,9 +98,13 @@ mannitolAt <- function(DT, at, weight = 80, maximum = 1440) {
 }
 
 test_that("the gram units are finite infusions, with their own repeats", {
-  expect_equal(finiteInfusionGramUnits, c("g over 30 min", "g/kg over 30 min"))
+  # three lengths since 2026-12-30: the label's 30 minutes first, then the 15
+  # minutes of Kaneda 2010 and a 5-minute bolus (Michael M. Todd's review)
+  expect_equal(finiteInfusionGramUnits,
+               c("g over 30 min", "g/kg over 30 min", "g over 15 min", "g/kg over 15 min",
+                 "g over 5 min", "g/kg over 5 min"))
   expect_true(all(isFiniteInfusionUnit(finiteInfusionGramUnits)))
-  expect_equal(finiteInfusionMinutes(finiteInfusionGramUnits), c(30, 30))
+  expect_equal(finiteInfusionMinutes(finiteInfusionGramUnits), c(30, 30, 15, 15, 5, 5))
   # the rate each is delivered at keeps its own amount: grams stay grams
   expect_equal(finiteInfusionRateUnit(c("g over 30 min", "g/kg over 30 min",
                                         "mg over 30 min", "mg/kg over 30 min")),
@@ -105,10 +112,17 @@ test_that("the gram units are finite infusions, with their own repeats", {
   expect_true(all(finiteInfusionRateUnit(finiteInfusionGramUnits) %in% infusionUnits))
   expect_true(all(finiteInfusionGramUnits %in% allUnits))
   expect_false(any(isRateUnit(finiteInfusionGramUnits)))
-  expect_equal(unname(doseRoute(finiteInfusionGramUnits)), c("IV", "IV"))
-  # every 8, 6 or 4 hours, and nothing else
-  repeated <- as.vector(t(outer(finiteInfusionGramUnits, c("tid", "qid", "q4h"), paste)))
+  expect_equal(unname(doseRoute(finiteInfusionGramUnits)), rep("IV", 6))
+  # every 8, 6 or 4 hours, and nothing else; the 30- and 15-minute infusions
+  # repeat and the 5-minute bolus is one dose
+  expect_equal(finiteInfusionGramRepeatedUnits,
+               c("g over 30 min", "g/kg over 30 min", "g over 15 min", "g/kg over 15 min"))
+  repeated <- as.vector(t(outer(finiteInfusionGramRepeatedUnits, c("tid", "qid", "q4h"), paste)))
   expect_true(all(repeated %in% scheduledUnits))
+  expect_false(any(grepl(" over 5 min ", scheduledUnits)))
+  expect_equal(unname(scheduleInterval(paste("g/kg over 15 min", c("tid", "qid", "q4h")))),
+               c(8, 6, 4) * hour)
+  expect_equal(scheduleBaseUnit("g over 15 min q4h"), "g over 15 min")
   expect_equal(unname(scheduleInterval(paste("g/kg over 30 min", c("tid", "qid", "q4h")))),
                c(8, 6, 4) * hour)
   expect_equal(scheduleBaseUnit("g/kg over 30 min qid"), "g/kg over 30 min")
@@ -140,6 +154,42 @@ test_that("a dose of mannitol over 30 minutes is the rate and its zero", {
   expect_false(isTRUE(all.equal(
     mannitolAt(rows(c("mannitol", 0, 80, "g over 30 min")), at, weight = 60),
     mannitolAt(d, at, weight = 60))))
+})
+
+test_that("a dose over 15 minutes and a 5-minute bolus are the same dose at their own rates", {
+  # 1 g/kg is 4 g/kg/hr for 15 minutes and 12 g/kg/hr for 5
+  for (m in c(15, 5)) {
+    unit <- sprintf("g/kg over %d min", m)
+    d <- rows(c("mannitol", 0, 1, unit))
+    out <- expandFiniteInfusions(d)
+    expect_equal(out$Units, c("g/kg/hr", "g/kg/hr"), info = unit)
+    expect_equal(out$Time, c(0, m), info = unit)
+    expect_equal(out$Dose, c(60 / m, 0), info = unit)
+    at <- c(m, 30, 60, 240, 480)
+    finite <- mannitolAt(d, at)
+    pair <- mannitolAt(rows(c("mannitol", 0, 60 / m, "g/kg/hr"), c("mannitol", m, 0, "g/kg/hr")), at)
+    expect_equal(finite, pair, tolerance = 1e-12, info = unit)
+    # in grams at the patient's weight it is the same dose
+    expect_equal(mannitolAt(rows(c("mannitol", 0, 80, sprintf("g over %d min", m))), at), finite,
+                 tolerance = 1e-12, info = unit)
+  }
+  # the faster the same dose is given the higher its peak, and the peak is as
+  # the infusion ends; four hours on the three are within 0.2 mOsm/kg
+  peak <- vapply(c(30, 15, 5), function(m)
+    mannitolAt(rows(c("mannitol", 0, 1, sprintf("g/kg over %d min", m))), m), numeric(1))
+  expect_true(all(diff(peak) > 2))
+  late <- vapply(c(30, 15, 5), function(m)
+    mannitolAt(rows(c("mannitol", 0, 1, sprintf("g/kg over %d min", m))), 240), numeric(1))
+  expect_lt(diff(range(late)), 0.2)
+  # the 15-minute infusion repeats as the 30-minute one does
+  at <- c(15, 355, 375, 715, 735)
+  byHand <- do.call(rows, unlist(lapply(c(0, 6, 12, 18) * hour, function(s) list(
+    c("mannitol", s, 4, "g/kg/hr"), c("mannitol", s + 15, 0, "g/kg/hr"))), recursive = FALSE))
+  expect_equal(mannitolAt(rows(c("mannitol", 0, 1, "g/kg over 15 min qid")), at),
+               mannitolAt(byHand, at), tolerance = 1e-12)
+  # a bolus that repeats is not a unit: the dose table refuses it
+  expect_false("g/kg over 5 min qid" %in% c(allUnits, scheduledUnits))
+  expect_false("g/kg over 5 min qid" %in% getDrugDefaults("mannitol")$Units[[1]])
 })
 
 test_that("mannitol every 6 hours is one row, and a 0 in its unit stops it", {

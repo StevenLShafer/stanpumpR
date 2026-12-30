@@ -541,11 +541,27 @@ finiteInfusionBaseUnits <- as.vector(outer(
 # expandFiniteInfusions().  Their scheduled forms, every 8, 6 or 4 hours
 # ("tid", "qid", "q4h"), are added to scheduledUnits below.  (Claude Code,
 # 2026-12-26, at the request of Steven L. Shafer: "Build both".)
+#
+# Three lengths since 2026-12-30, after Michael M. Todd's review of the
+# mannitol teaching scenarios: 30 minutes, the label's; 15 minutes, the
+# infusion of Kaneda 2010, the model's own source; and 5 minutes, a bolus,
+# which is given to teach what a fast infusion does and is not a way to give
+# the drug (R/finite-infusion.R).  The 30-minute units come first, so the
+# order of the two that existed did not change.
+FINITE_INFUSION_GRAM_MINUTES <- c(30, 15, 5)
 finiteInfusionGramUnits <- as.vector(outer(
-  c("g", "g/kg"), FINITE_INFUSION_MINUTES,
+  c("g", "g/kg"), FINITE_INFUSION_GRAM_MINUTES,
   function(a, d) paste0(a, " over ", d, " min")))
 # How often a finite infusion in grams repeats: every 8, 6 or 4 hours.
 FINITE_INFUSION_GRAM_FREQUENCIES <- c("tid", "qid", "q4h")
+# Which lengths repeat: the 30- and 15-minute infusions.  A 5-minute bolus is
+# one dose and has no repeating form (Claude's choice, 2026-12-30: nobody
+# gives a bolus of mannitol every six hours, and a unit list is easier to
+# read without six that would never be chosen).
+FINITE_INFUSION_GRAM_REPEATED_MINUTES <- c(30, 15)
+finiteInfusionGramRepeatedUnits <- as.vector(outer(
+  c("g", "g/kg"), FINITE_INFUSION_GRAM_REPEATED_MINUTES,
+  function(a, d) paste0(a, " over ", d, " min")))
 infusionUnits <- c("g/min","g/hr","g/kg/hr","mg/min","mg/hr","mg/kg/min","mg/kg/hr","mcg/min","mcg/hr","mcg/kg/min","mcg/kg/hr",
                    # nanogram rates: the prostacyclins (treprostinil, epoprostenol) are dosed in ng/kg/min
                    "ng/min","ng/kg/min",
@@ -882,8 +898,9 @@ scheduledUnits <- c(
   # rewritten to a rate pair by expandFiniteInfusions() after this expands the
   # repeats; q8h extended-interval dosing is qd here.
   as.vector(t(outer(finiteInfusionBaseUnits, c("qd", "bid", "tid"), paste))),
-  # Mannitol's, in grams, every 8, 6 or 4 hours ("g/kg over 30 min qid")
-  as.vector(t(outer(finiteInfusionGramUnits, FINITE_INFUSION_GRAM_FREQUENCIES, paste)))
+  # Mannitol's, in grams, every 8, 6 or 4 hours ("g/kg over 30 min qid"),
+  # for the lengths that repeat (not the 5-minute bolus)
+  as.vector(t(outer(finiteInfusionGramRepeatedUnits, FINITE_INFUSION_GRAM_FREQUENCIES, paste)))
 )
 
 # Units for the inhaled gases (Class "gas" in drugDefaults_global.csv): carrier
