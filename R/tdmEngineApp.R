@@ -49,7 +49,10 @@
 #   units, unit   the time units offered (names of TIME_UNITS) and the one the
 #                 page opens in
 #   lengths       NULL for the app's own plot lengths (MAX_TIMES), or a list,
-#                 by unit, of the lengths this edition's plot may have, minutes
+#                 by unit, of the lengths this edition's plot may have,
+#                 minutes.  The longest of each unit's is `longest` itself,
+#                 or the edition is refused: a unit whose plot ends sooner
+#                 sets aside a level that another unit fits
 #   longest       the latest time a level may have and a target be held to,
 #                 minutes (bayesianLongest(), R/bayesian.R)
 #   ahead         how far past the last dose or level the plot runs at least,
@@ -101,6 +104,13 @@ tdmEngineEdition <- function(name = "TDMEngineR", drug = NULL,
             is.null(drug) || (is.character(drug) && length(drug) == 1 && nzchar(drug)),
             length(units) > 0, isTRUE(unit %in% units),
             is.null(lengths) || all(units %in% names(lengths)),
+            # an edition's own lengths end, in every unit, at its longest time:
+            # ending sooner in one unit shows less of a case there than in
+            # another, and sets aside a level the other fits (Devin's review
+            # of PR 1483, where the weekly lengths ended five days early)
+            is.null(lengths) || all(vapply(lengths, function(x)
+              is.numeric(x) && length(x) > 0 && all(is.finite(x)) &&
+                abs(max(x) - bayesianLongest(longest)) < 1e-6, logical(1))),
             is.character(band), length(band) == 1, band %in% PLOT_TYPICAL_CHOICES,
             is.numeric(ahead), length(ahead) == 1, is.finite(ahead), ahead >= 0,
             is.null(summary) || is.function(summary))
@@ -374,17 +384,27 @@ tdmEngineEstimateText <- function(fit, drug) {
 # `blank` is one blank row with the grid's columns.  This is what lets a change
 # of display unit re-express the entered doses and levels instead of rebuilding
 # the grids from blank and losing them (Devin, PR #1350).
+#
+# The time is written by minutesToDisplayTime() and read back by
+# minutesInUnit() (tdmEngineGridMinutes()), stanpumpR's own pair, of which a
+# kept time is a fixed point.  A grid drawn again sends its rows back, so with
+# format()'s seven digits a time that is no whole number in the new unit came
+# back changed: day 100 shown in weeks returned as day 99.99997, and a level
+# at the last day a case may hold, day 1,825 of AmiodaroneR, as day 1,825.0001,
+# past the end, where it was set aside (Devin's review of PR 1483).
 tdmEngineGridData <- function(kept, unit, blank, minRows = 4L) {
-  fmt <- function(m) vapply(m, function(x)
-    if (is.finite(x)) format(x / TIME_UNITS[[unit]], scientific = FALSE, trim = TRUE) else "",
-    character(1))
   if (is.null(kept) || nrow(kept) == 0)
     return(blank[rep(1L, minRows), , drop = FALSE])
   kept <- kept[, names(blank), drop = FALSE]
-  kept$Time <- fmt(suppressWarnings(as.numeric(kept$Time)))
+  kept$Time <- minutesToDisplayTime(suppressWarnings(as.numeric(kept$Time)), unit)
   pad <- max(minRows - nrow(kept), 1L)
   rbind(kept, blank[rep(1L, pad), , drop = FALSE], make.row.names = FALSE)
 }
+
+# A grid's Time column, as typed in `unit`, in minutes: minutesInUnit(), so
+# that a time tdmEngineGridData() wrote is read back as it was kept
+tdmEngineGridMinutes <- function(time, unit)
+  minutesInUnit(suppressWarnings(as.numeric(time)), unit)
 
 # Like tdmEngineGridData() but for the levels grid, whose kept Concentration is
 # in the drug's OWN units: `concFactor` (concentrationFactor()) re-expresses it
@@ -395,14 +415,13 @@ tdmEngineLevelsGridData <- function(kept, unit, concFactor, minRows = 4L) {
   blank <- data.frame(Time = "", Concentration = "", stringsAsFactors = FALSE)
   if (is.null(kept) || nrow(kept) == 0)
     return(blank[rep(1L, minRows), , drop = FALSE])
-  fmt <- function(x, div, sig) vapply(x, function(v) {
+  shownIn <- function(x, div) vapply(x, function(v) {
     if (!is.finite(v)) return("")
-    v <- v / div
-    format(if (sig) signif(v, 6) else v, scientific = FALSE, trim = TRUE)
+    format(signif(v / div, 6), scientific = FALSE, trim = TRUE)
   }, character(1))
   out <- data.frame(
-    Time = fmt(suppressWarnings(as.numeric(kept$Time)), TIME_UNITS[[unit]], FALSE),
-    Concentration = fmt(suppressWarnings(as.numeric(kept$Concentration)), 1 / concFactor, TRUE),
+    Time = minutesToDisplayTime(suppressWarnings(as.numeric(kept$Time)), unit),
+    Concentration = shownIn(suppressWarnings(as.numeric(kept$Concentration)), 1 / concFactor),
     stringsAsFactors = FALSE)
   pad <- max(minRows - nrow(out), 1L)
   rbind(out, blank[rep(1L, pad), , drop = FALSE], make.row.names = FALSE)
@@ -778,7 +797,7 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       rows <- rows[has, , drop = FALSE]
     }
     if (is.null(rows) || nrow(rows) == 0) rows <- NULL
-    else rows$Time <- suppressWarnings(as.numeric(rows$Time)) * TIME_UNITS[[shiny::isolate(unit())]]
+    else rows$Time <- tdmEngineGridMinutes(rows$Time, shiny::isolate(unit()))
     keptDoses(list(drug = shiny::isolate(drug()), rows = rows))
   }, ignoreNULL = FALSE)
 
@@ -795,7 +814,7 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       # toggle only re-expresses the display (concentrationEntered: display /
       # factor).  The grid's tag says which unit the number was typed in.
       si <- identical(tableGridTag(input$tdmLevels), "si")
-      rows$Time <- suppressWarnings(as.numeric(rows$Time)) * TIME_UNITS[[shiny::isolate(unit())]]
+      rows$Time <- tdmEngineGridMinutes(rows$Time, shiny::isolate(unit()))
       rows$Concentration <- concentrationEntered(suppressWarnings(as.numeric(rows$Concentration)),
                                                  shiny::isolate(drug()), defaults, si)
     }
@@ -983,17 +1002,24 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   # whichever unit the page is in.  The id comes from the browser, so it is
   # held to the edition's own list.
   #
-  # The rows are placed once the patient's fields hold the example's patient.
-  # Those fields are the browser's: the server asks it to change them and
-  # reads them back a moment later, and rows placed at once were fitted to
-  # the PREVIOUS patient first, a wrong estimate on the screen for the three
-  # seconds the fit of a long history takes, and then fitted again (seen in a
-  # browser, 2026-12-30).  A field that never arrives does not hold the
-  # example back for good: after TDM_EXAMPLE_WAIT_MS it is placed all the
-  # same, which is safe at any time, the kept rows not depending on a field.
+  # The rows are placed once the patient's fields hold the example's patient,
+  # and never before.  Those fields are the browser's: the server asks it to
+  # change them and reads them back a moment later, and rows placed at once
+  # were fitted to the PREVIOUS patient first, a wrong estimate on the screen
+  # for the three seconds the fit of a long history takes, and then fitted
+  # again (seen in a browser, 2026-12-30).  Where the fields have not shown
+  # the patient within TDM_EXAMPLE_WAIT_MS the example is given up: nothing
+  # is placed, the case on the page stays as it is, and the page says that the
+  # example was not loaded.  Until CodeRabbit's review of PR 1483 it was
+  # placed all the same after that wait, which fitted it to the patient
+  # before, the very thing the wait is for; and an example left waiting for
+  # good could have replaced a case typed since, had the fields come to hold
+  # its patient later.
   if (length(edition$examples)) {
     pendingExample <- shiny::reactiveVal(NULL)
     loadedExample <- shiny::reactiveVal(NULL)
+    # TRUE once an example was given up, until another is asked for
+    failedExample <- shiny::reactiveVal(FALSE)
     exampleStamp <- 0L
     exampleById <- function(id) {
       id <- asScalarString(id)
@@ -1028,19 +1054,35 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       shiny::updateSelectInput(session, "tdmSex", selected = sexOf(p$sex))
       shiny::updateCheckboxInput(session, "tdmAdjustToFFM", value = !isFALSE(p$adjustToFFM))
       exampleStamp <<- exampleStamp + 1L
+      failedExample(FALSE)
       pendingExample(list(example = example, stamp = exampleStamp))
     })
-    # The stamp of an example that has waited TDM_EXAMPLE_WAIT_MS
-    overdueExample <- shiny::debounce(shiny::reactive(pendingExample()$stamp), TDM_EXAMPLE_WAIT_MS)
+    # The stamp of an example that has waited TDM_EXAMPLE_WAIT_MS, COPIED by
+    # an observer at the moment its wait runs out.  The debounced reactive
+    # itself must not be what is asked: it is recomputed when it is next READ,
+    # not when its time runs out, so read during a later load it gave that
+    # load's own stamp, and every example loaded more than the wait after
+    # another was taken at once to have waited too long (seen in a browser,
+    # 2026-12-30: the second example was placed, and then, once that was
+    # changed, given up, before the browser had answered, every time; no
+    # server test caught it until one let time pass between two loads)
+    waitedExample <- shiny::debounce(shiny::reactive(pendingExample()$stamp), TDM_EXAMPLE_WAIT_MS)
+    overdueExample <- shiny::reactiveVal(NULL)
+    shiny::observe(overdueExample(waitedExample()))
     shiny::observe({
       pending <- pendingExample()
       if (is.null(pending)) return()
-      late <- identical(overdueExample(), pending$stamp)
-      if (!late && !patientShown(pending$example$patient)) return()
-      pendingExample(NULL)
-      placeExample(pending$example)
+      if (patientShown(pending$example$patient)) {
+        pendingExample(NULL)
+        placeExample(pending$example)
+      } else if (identical(overdueExample(), pending$stamp)) {
+        pendingExample(NULL)
+        failedExample(TRUE)
+      }
     })
     output$tdmExampleNote <- shiny::renderUI({
+      if (isTRUE(failedExample()))
+        return(shiny::p(class = "small tdm-problem", TDM_EXAMPLE_NOT_LOADED))
       example <- loadedExample()
       if (is.null(example) || is.null(example$summary)) return(NULL)
       shiny::p(class = "small", example$summary)

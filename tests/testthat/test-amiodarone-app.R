@@ -89,11 +89,15 @@ test_that("the edition is amiodarone's, and every number in it is one the page c
     own <- tdmEngineLengths(ed, u)
     expect_false(is.unsorted(own, strictly = TRUE))
     expect_true(all(MAX_TIMES[[u]]$times %in% own))
-    expect_true(max(own) <= ed$longest)
+    # Every unit ends at the same time, the longest a case runs: in whole
+    # weeks alone the weekly lengths ended five days short of the daily ones
+    # (Devin's review of PR 1483)
+    expect_equal(max(own), ed$longest)
     expect_true(max(own) > BAYES_MAX_TIME)
   }
   expect_equal(ed$longest, 5 * 365 * day)
-  expect_equal(max(tdmEngineLengths(ed, "days")), ed$longest)
+  expect_equal(tail(tdmEngineLengths(ed, "days"), 5) / day, c(547, 730, 1095, 1460, 1825))
+  expect_equal(tail(tdmEngineLengths(ed, "weeks"), 6) / day, c(546, 728, 1092, 1456, 1820, 1825))
   expect_true(ed$longest <= BAYES_LONGEST_LIMIT)
   # The sliders can show their starting values
   expect_true(all(unlist(ed$variability) >= 0 & unlist(ed$variability) <= 100))
@@ -240,6 +244,19 @@ test_that("an edition is refused where its fields contradict each other", {
   expect_error(tdmEngineEdition(summary = "not a function"))
   expect_error(tdmEngineEdition(band = "Everything"))
   expect_error(tdmEngineEdition(ahead = -1))
+  # Lengths of its own end at the longest time in every unit: a unit that ends
+  # sooner shows less of a case than another, and sets aside a level the other
+  # fits (Devin's review of PR 1483)
+  five <- 5 * 365 * day
+  expect_error(tdmEngineEdition(units = c("days", "weeks"), unit = "days", longest = five,
+                                lengths = list(days = c(365, 1825) * day, weeks = c(364, 1820) * day)))
+  expect_error(tdmEngineEdition(units = c("days", "weeks"), unit = "days", longest = five,
+                                lengths = list(days = c(365, 1830) * day, weeks = c(364, 1825) * day)))
+  expect_error(tdmEngineEdition(units = c("days", "weeks"), unit = "days", longest = five,
+                                lengths = list(days = numeric(0), weeks = 1825 * day)))
+  ok <- tdmEngineEdition(units = c("days", "weeks"), unit = "days", longest = five,
+                         lengths = list(days = c(365, 1825) * day, weeks = c(364, 1825) * day))
+  expect_equal(max(tdmEngineLengths(ok, "weeks")), five)
 })
 
 # ---- Five years -----------------------------------------------------------
@@ -304,6 +321,55 @@ test_that("a level after a year is fitted here, and set aside by every other cal
                        maximum = NULL, longest = ed$longest)
   expect_equal(past$drugs$amiodarone$bayesian$n, 3L)
   expect_match(past$problems, "after 5 years, the longest plot, is not used")
+})
+
+test_that("a level in the page's last days is fitted in weeks as it is in days", {
+  # Devin's review of PR 1483: the weekly plot ended at 260 weeks, day 1,820,
+  # and the daily one at day 1,825, so a level at day 1,824 was fitted while
+  # the page was in days and set aside once it was in weeks
+  case <- amiodaroneCase()
+  ed <- amiodaroneEdition()
+  obs <- data.frame(Drug = "amiodarone", Time = c(90, 1821, 1825) * day,
+                    Concentration = c(2.4, 3.1, 3.1), stringsAsFactors = FALSE)
+  m <- vapply(ed$units, function(u)
+    tdmEngineMaximum(case$DT, obs, u, tdmEngineLengths(ed, u), ed$ahead), numeric(1))
+  expect_equal(unname(m), rep(ed$longest, length(ed$units)))
+  fit <- tdmEngineFit("amiodarone", case$patient, case$DT, observations = obs,
+                      pkVariability = 33, volumeVariability = 100, residualVariability = 29,
+                      maximum = m[["weeks"]], longest = ed$longest)
+  expect_length(fit$problems, 0)
+  expect_equal(fit$drugs$amiodarone$bayesian$n, 3L)
+  # Where the plot ends at day 1,820, as the weekly one did, the two later
+  # levels are set aside: the fit is given the end of the plot, so the end has
+  # to be the same in both units
+  short <- tdmEngineFit("amiodarone", case$patient, case$DT, observations = obs,
+                        pkVariability = 33, volumeVariability = 100, residualVariability = 29,
+                        maximum = 1820 * day, longest = ed$longest)
+  expect_match(short$problems, "2 measurements after the end of the plot")
+})
+
+test_that("a time re-expressed in another unit is read back as it was kept", {
+  # A grid drawn again sends its rows back.  With seven digits, day 1,825 in
+  # weeks came back as day 1,825.0001, past the end of the longest plot, and
+  # day 100 as day 99.99997 (Devin's review of PR 1483)
+  blank <- data.frame(Time = "", Dose = "", Units = "mg/day PO", stringsAsFactors = FALSE)
+  kept <- c(0, 1, 14, 100, 365, 547, 1000.5, 1821, 1823, 1824, 1825) * day
+  doses <- data.frame(Time = kept, Dose = "200", Units = "mg/day PO", stringsAsFactors = FALSE)
+  levels <- data.frame(Time = kept, Concentration = 2, stringsAsFactors = FALSE)
+  for (u in names(TIME_UNITS)) {
+    shown <- tdmEngineGridData(doses, u, blank)$Time[seq_along(kept)]
+    expect_true(all(tdmEngineGridMinutes(shown, u) == kept), info = u)
+    shownLevels <- tdmEngineLevelsGridData(levels, u, 1)$Time[seq_along(kept)]
+    expect_identical(shownLevels, shown, info = u)
+    expect_true(all(tdmEngineGridMinutes(shownLevels, u) <= max(kept)), info = u)
+  }
+  # The boundary itself, as the weekly grid writes it, and a blank cell
+  expect_identical(tdmEngineLevelsGridData(levels[11, ], "weeks", 1)$Time[1], "260.7142857")
+  expect_equal(tdmEngineGridMinutes("260.7142857", "weeks"), 1825 * day, tolerance = 0)
+  expect_true(is.na(tdmEngineGridMinutes("", "weeks")))
+  # What is typed is read as before: whole and decimal days, hours
+  expect_equal(tdmEngineGridMinutes(c("0", "14", "0.5"), "days"), c(0, 14, 0.5) * day)
+  expect_equal(tdmEngineGridMinutes("36", "hours"), 36 * 60)
 })
 
 test_that("the engine's own limit is still the year, for a caller that names none", {
@@ -443,6 +509,48 @@ test_that("the dose running is the last row entered, and a stop settles at nothi
   # Nothing to say of a fit with no amiodarone in it
   expect_null(amiodaroneAppSteadyState(list(drugs = list(), priors = list()), "amiodarone", case$DT))
   expect_null(amiodaroneAppSummary(list(drugs = list(), priors = list()), "amiodarone", case$DT))
+})
+
+test_that("rows entered for one time add, in the summary as in the curve", {
+  # Devin's review of PR 1483: the summary read the last ROW, while the
+  # simulation adds the rows entered for one time.  With 400 and 300 mg/day
+  # both entered for day 42 the curve settled at 3.06 mg/L, above the range,
+  # and the summary said 1.31 mg/L, inside it
+  patient <- list(weight = 81, height = 173, age = 61, sex = "male", adjustToFFM = FALSE)
+  for (tied in list(c(400, 300), c(300, 400), c(400, 0))) {
+    DT <- data.frame(Drug = "amiodarone", Time = c(0, 14, 42, 42) * day, Dose = c(800, 600, tied),
+                     Units = "mg/day PO", stringsAsFactors = FALSE)
+    fit <- tdmEngineFit("amiodarone", patient, DT, maximum = 1825 * day, longest = 1825 * day)
+    sim <- withOutputTimes(1825 * day, processdoseTable(
+      DT, noEvents(), drawnDrugEntries(fit$drugs, "amiodarone"), 1825 * day, FALSE))
+    wide <- sim$amiodarone$wide
+    settled <- wide$Plasma[match(1825 * day, wide$Time)]
+    s <- amiodaroneAppSteadyState(fit, "amiodarone", DT)
+    expect_equal(s$dose, sum(tied))
+    expect_equal(s$rows, 2L)
+    # The summary's level is the simulated one, five years on
+    expect_equal(s$steady, settled, tolerance = 1e-4)
+    expect_equal(settled, sum(tied) / 229, tolerance = 1e-4)
+  }
+  DT <- data.frame(Drug = "amiodarone", Time = c(0, 14, 42, 42) * day, Dose = c(800, 600, 400, 300),
+                   Units = "mg/day PO", stringsAsFactors = FALSE)
+  fit <- tdmEngineFit("amiodarone", patient, DT, maximum = 1825 * day, longest = 1825 * day)
+  text <- as.character(amiodaroneAppSummary(fit, "amiodarone", DT))
+  # It says the rows were added, a second row for one day being more often a
+  # slip than a second tablet
+  expect_match(text, paste("On 700 mg/day, the sum of the 2 doses entered for the last time",
+                           "(doses entered for one time add), the level settles at 3.06 mg/L, above the range"),
+               fixed = TRUE)
+  expect_false(grepl("inside the range", text, fixed = TRUE))
+  # Rows that tie at an earlier time are no part of the dose running now
+  earlier <- data.frame(Drug = "amiodarone", Time = c(0, 14, 14, 42) * day, Dose = c(800, 600, 100, 400),
+                        Units = "mg/day PO", stringsAsFactors = FALSE)
+  e <- amiodaroneAppSteadyState(fit, "amiodarone", earlier)
+  expect_equal(e$dose, 400); expect_equal(e$rows, 1L)
+  expect_match(as.character(amiodaroneAppSummary(fit, "amiodarone", earlier)),
+               "On 400 mg/day, the last dose entered, the level settles at", fixed = TRUE)
+  # The page says so where the doses are entered
+  expect_match(amiodaroneEdition()$doseNote, "two rows for the same time are added together", fixed = TRUE)
 })
 
 test_that("the summary says the three numbers, and where the level settles against the range", {
@@ -699,7 +807,7 @@ test_that("an example is loaded into the grids, and an id the page does not offe
   })
 })
 
-test_that("an example waits for the patient's fields, and is not held back for good", {
+test_that("an example waits for the patient's fields, and is never fitted to the patient before", {
   shiny::testServer(amiodaroneServer, {
     session$setInputs(
       tdmWeight = 70, tdmHeight = 170, tdmAge = 65, tdmSex = "male",
@@ -717,14 +825,82 @@ test_that("an example waits for the patient's fields, and is not held back for g
     session$setInputs(tdmWeight = 65, tdmHeight = 160, tdmAge = 72)
     expect_equal(doseTable()$Dose, c(800, 600, 400))
     expect_equal(observations()$Time, c(90, 365, 730) * 1440)
+    expect_match(as.character(output$tdmExampleNote$html), "72-year-old woman")
 
-    # A field that never arrives: the example is placed after the wait
+    # A field that never arrives.  The example was placed after the wait all
+    # the same, which fitted its rows to the patient before, the very thing
+    # the wait is for (CodeRabbit's review of PR 1483).  It is given up
+    # instead: the case on the page stays, and the page says so
     session$setInputs(tdmExample = "amiodarone-pollak-regimen", tdmExampleLoad = 2)
     expect_equal(nrow(doseTable()), 3L)
-    session$elapse(TDM_EXAMPLE_WAIT_MS + 100)
+    session$elapse(TDM_EXAMPLE_WAIT_MS - 200)
+    expect_equal(nrow(doseTable()), 3L)
+    expect_match(as.character(output$tdmExampleNote$html), "72-year-old woman")
+    session$elapse(400)
+    expect_equal(doseTable()$Dose, c(800, 600, 400))
+    expect_equal(observations()$Time, c(90, 365, 730) * 1440)
+    expect_equal(fit()$drugs$amiodarone$bayesian$n, 3L)
+    expect_match(as.character(output$tdmExampleNote$html), "The example was not loaded", fixed = TRUE)
+    expect_identical(TDM_EXAMPLE_NOT_LOADED, paste(
+      "The example was not loaded: the patient's fields did not take its values.",
+      "The doses and levels on the page are as they were. Choose Load this example again."))
+    # Given up is given up: its patient arriving later places nothing, so an
+    # example cannot replace a case typed since
+    regimen <- exampleById("amiodarone-pollak-regimen")$patient
+    session$setInputs(tdmWeight = regimen$weight, tdmHeight = regimen$height, tdmAge = regimen$age,
+                      tdmSex = if (identical(regimen$sex, "female")) "female" else "male",
+                      tdmAdjustToFFM = !isFALSE(regimen$adjustToFFM))
+    expect_equal(doseTable()$Dose, c(800, 600, 400))
+    # Asked for again, with the fields now holding its patient, it is placed,
+    # and the page stops saying that it was not
+    session$setInputs(tdmExampleLoad = 3)
     expect_equal(nrow(doseTable()), 7L)
     # an example with no level clears the levels
     expect_null(observations())
+    expect_false(grepl("was not loaded", as.character(output$tdmExampleNote$html), fixed = TRUE))
+  })
+})
+
+test_that("an example loaded long after another still waits for its own patient", {
+  # Seen in a browser, 2026-12-30: the second example loaded on a page was
+  # treated at once as having waited too long, whenever the first had been
+  # loaded more than the wait before it.  The wait was a debounced reactive,
+  # which is recomputed when it is next READ, not when its time runs out, so
+  # read during the second load it gave the second example's own stamp.  The
+  # second example was then placed (or, once that was changed, given up)
+  # before the browser had answered, each time
+  shiny::testServer(amiodaroneServer, {
+    session$setInputs(
+      tdmWeight = 65, tdmHeight = 160, tdmAge = 72, tdmSex = "female",
+      tdmAdjustToFFM = TRUE, tdmUnit = "days", tdmPkCV = 33, tdmVolCV = 100, tdmResCV = 29,
+      tdmDoses = list(rows = list(list("0", "200", "mg/day PO"))),
+      tdmLevels = list(rows = list()))
+    # The first example: its patient is on the page, so it is placed at once
+    session$setInputs(tdmExample = "long-term-high-level", tdmExampleLoad = 1)
+    expect_equal(doseTable()$Dose, c(800, 600, 400))
+    # Time passes, as it does while a clinician reads the plot
+    session$elapse(3 * TDM_EXAMPLE_WAIT_MS)
+    # The second: the fields still hold the first one's patient
+    session$setInputs(tdmExample = "amiodarone-pollak-regimen", tdmExampleLoad = 2)
+    expect_equal(doseTable()$Dose, c(800, 600, 400))
+    expect_false(grepl("was not loaded", as.character(output$tdmExampleNote$html), fixed = TRUE))
+    session$elapse(TDM_EXAMPLE_WAIT_MS / 2)
+    expect_equal(doseTable()$Dose, c(800, 600, 400))
+    expect_false(grepl("was not loaded", as.character(output$tdmExampleNote$html), fixed = TRUE))
+    # The browser answers: placed, for its own patient
+    regimen <- exampleById("amiodarone-pollak-regimen")$patient
+    session$setInputs(tdmWeight = regimen$weight, tdmHeight = regimen$height, tdmAge = regimen$age,
+                      tdmSex = if (identical(regimen$sex, "female")) "female" else "male")
+    expect_equal(nrow(doseTable()), 7L)
+    # A third, long after, that the browser never answers: given up only once
+    # its own wait has run
+    session$elapse(3 * TDM_EXAMPLE_WAIT_MS)
+    session$setInputs(tdmExample = "long-term-high-level", tdmExampleLoad = 3)
+    session$elapse(TDM_EXAMPLE_WAIT_MS - 300)
+    expect_false(grepl("was not loaded", as.character(output$tdmExampleNote$html), fixed = TRUE))
+    session$elapse(600)
+    expect_match(as.character(output$tdmExampleNote$html), "The example was not loaded", fixed = TRUE)
+    expect_equal(nrow(doseTable()), 7L)
   })
 })
 
@@ -776,5 +952,79 @@ test_that("the server suggests a schedule past a year, on the page's own default
     # Held past the page's own five years: refused, and said, with no result
     session$setInputs(tdmSchHoldTo = "1900", tdmSchSuggest = 2)
     expect_null(scheduleSuggestion())
+  })
+})
+
+test_that("the page in weeks keeps a level entered for its last day", {
+  # The switch as a browser makes it: the grids are drawn again in weeks and
+  # send their rows back.  Before, the weekly plot ended five days early and
+  # the last day came back a tenth of a minute late, so the level was set
+  # aside (Devin's review of PR 1483)
+  shiny::testServer(amiodaroneServer, {
+    session$setInputs(
+      tdmWeight = 65, tdmHeight = 160, tdmAge = 72, tdmSex = "female",
+      tdmAdjustToFFM = TRUE, tdmUnit = "days", tdmPkCV = 33, tdmVolCV = 100, tdmResCV = 29,
+      tdmDoses = list(rows = list(list("0", "800", "mg/day PO"), list("14", "600", "mg/day PO"),
+                                  list("100", "400", "mg/day PO"))),
+      tdmLevels = list(rows = list(list("90", "2.4"), list("1821", "3.1"), list("1825", "3.1"))))
+    expect_equal(maximum(), 1825 * 1440)
+    expect_equal(fit()$drugs$amiodarone$bayesian$n, 3L)
+    estimate <- fit()$drugs$amiodarone$bayesian$clearance
+    session$setInputs(tdmUnit = "weeks")
+    levelsGrid <- gsub("&quot;", '"', as.character(output$tdmLevelsGrid$html), fixed = TRUE)
+    expect_match(levelsGrid, "Time (weeks)", fixed = TRUE)
+    expect_match(levelsGrid, '["260.7142857","3.1"]', fixed = TRUE)
+    dosesGrid <- gsub("&quot;", '"', as.character(output$tdmDosesGrid$html), fixed = TRUE)
+    # day 100 is no whole number of weeks either
+    expect_match(dosesGrid, '["14.28571429","400","mg/day PO"]', fixed = TRUE)
+    # What the two grids now hold, sent back as the browser sends it
+    session$setInputs(
+      tdmDoses = list(rows = list(list("0", "800", "mg/day PO"), list("2", "600", "mg/day PO"),
+                                  list("14.28571429", "400", "mg/day PO"))),
+      tdmLevels = list(rows = list(list("12.85714286", "2.4"), list("260.1428571", "3.1"),
+                                   list("260.7142857", "3.1"))))
+    expect_equal(doseTable()$Time, c(0, 14, 100) * 1440, tolerance = 0)
+    expect_equal(observations()$Time, c(90, 1821, 1825) * 1440, tolerance = 0)
+    expect_equal(maximum(), 1825 * 1440)
+    f <- fit()
+    expect_length(f$problems, 0)
+    expect_equal(f$drugs$amiodarone$bayesian$n, 3L)
+    expect_equal(f$drugs$amiodarone$bayesian$clearance, estimate)
+    expect_match(as.character(output$tdmEstimate$html), "from 3 levels")
+  })
+})
+
+test_that("in weeks the schedule's own defaults are accepted to the page's last day", {
+  # Devin's review of PR 1483: with the last level at week 245 the form opened
+  # with a hold-to time of day 1,825, the page's longest, and refused it,
+  # because in weeks the plot ended at day 1,820
+  ed <- amiodaroneEdition()
+  shiny::testServer(amiodaroneServer, {
+    session$setInputs(
+      tdmWeight = 65, tdmHeight = 160, tdmAge = 72, tdmSex = "female",
+      tdmAdjustToFFM = TRUE, tdmUnit = "weeks", tdmPkCV = 33, tdmVolCV = 100, tdmResCV = 29,
+      tdmDoses = list(rows = list(list("0", "800", "mg/day PO"), list("2", "600", "mg/day PO"),
+                                  list("6", "400", "mg/day PO"))),
+      tdmLevels = list(rows = list(list("13", "2.4"), list("52", "3.0"), list("245", "3.1"))))
+    expect_equal(maximum(), ed$longest)
+    seed <- tdmEngineScheduleSeed(ed, fit(), "amiodarone", doseTable(), observations(), maximum())
+    expect_equal(seed$start, 245 * 7 * 1440)
+    expect_equal(seed$holdTo, ed$longest)
+    # The entries as the form shows them, in weeks, unedited
+    asWeeks <- function(m) minutesToEntryTime(m, scheduleFormat(), NULL)
+    expect_identical(asWeeks(seed$holdTo), "260.7142857")
+    session$setInputs(
+      tdmSchStart = asWeeks(seed$start), tdmSchUnits = seed$units,
+      tdmSchLevels = as.character(seed$levels), tdmSchMaintenance = asWeeks(seed$maintenance),
+      tdmSchMetric = seed$target$metric, tdmSchAfter = "", tdmSchAucFrom = "",
+      tdmSchTarget = "1.5", tdmSchLower = "1", tdmSchUpper = "2.5",
+      tdmSchReachBy = asWeeks(seed$reachBy), tdmSchHoldTo = asWeeks(seed$holdTo),
+      tdmSchCourse = FALSE, tdmSchStep = as.character(seed$step), tdmSchMax = "",
+      tdmSchChange = as.character(TDM_SCHEDULE_CHANGE_COST))
+    entries <- readScheduleEntries()
+    expect_true(is.list(entries))
+    expect_equal(entries$holdTo, ed$longest, tolerance = 0)
+    session$setInputs(tdmSchSuggest = 1)
+    expect_false(is.null(scheduleSuggestion()))
   })
 })

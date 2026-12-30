@@ -60,6 +60,7 @@ So this edition names its own longest time, five years (`AMIODARONE_APP_YEARS`):
 - What bounds the work is unchanged: a week for a pump's target or an inhaled agent, and `MAX_SCHEDULED_DOSES` for a schedule's repeats.
 - The engines needed nothing. The model is two compartments with a constant daily rate, in closed form, and five years cost what one does.
 - The test compares five years of the library's model, across a hold of 500 days and two restarts, with an independent eigenvalue solution of Pollak's Table II, to one part in a million.
+- **Days and weeks end on the same day, day 1,825.** The plot's lengths (`amiodaroneAppLengths()`) are whole years in days and whole weeks in weeks, and the last of each is the longest time itself, which is 260.71 weeks. Left in whole weeks, the weekly lengths ended at 260 weeks, day 1,820: a level entered for one of the last five days was fitted while the page was in days and set aside once it was in weeks, and Suggest a schedule's own default hold-to time was refused there (Devin's review of PR 1483). `tdmEngineEdition()` now refuses an edition whose lengths end anywhere but at its longest time.
 
 The page says what to do with a longer history: enter the last years, starting at least a year before the first level.
 
@@ -76,10 +77,12 @@ The page says what to do with a longer history: enter the last years, starting a
 
 Three numbers a clinician adjusting a long-term dose asks for, from the fit the page already holds (`amiodaroneAppSteadyState()`):
 - this patient's clearance, and the model's for a patient of this size;
-- what the last dose entered settles at, and whether that is inside the range;
+- what the dose running at the end settles at, and whether that is inside the range;
 - the daily dose that settles at the target, 1.5 mg/L, and at each end of the range.
 
 At steady state the level is the daily dose over the clearance. That is the model's own steady state, not new arithmetic, and the test holds it to the simulated level after five years on one dose.
+
+The dose running at the end is the one the simulation runs: the rate set at the last time a row is entered for, and rows entered for one time add, which is the engine's rule for every rate (`doseLines()`). So with 400 and 300 mg/day both entered for the last day, the curve and the summary both settle at 700 mg/day's level, and the summary says the two rows were added. A second row for one day is more often a slip than a second tablet, and the note under the doses grid says to enter one row for a day. The summary read the last row alone until Devin's review of PR 1483, where it said 1.31 mg/L, inside the range, under a curve that settled at 3.06.
 
 ### Examples
 
@@ -87,7 +90,7 @@ At steady state the level is the daily dose over the clearance. That is the mode
 - **Loading: a high level at four weeks**, stanpumpR's scenario `amiodarone-level-taper`.
 - **Starting: Pollak's stepped loading, no level yet**, stanpumpR's scenario `amiodarone-pollak-regimen`.
 
-An example's doses and levels are placed once the page's patient fields hold the example's patient. Placed at once, they were fitted to the previous patient first, a wrong estimate on the screen for three seconds, and then fitted again (seen in a browser while this was built).
+An example's doses and levels are placed once the page's patient fields hold the example's patient, and never before. Placed at once, they were fitted to the previous patient first, a wrong estimate on the screen for the three seconds the fit takes, and then fitted again (seen in a browser). The fields answer in a fraction of a second. If they have not shown the patient within five seconds (`TDM_EXAMPLE_WAIT_MS`), the example is given up: nothing is placed, the case on the page stays, and the page says the example was not loaded. Until CodeRabbit's review of PR 1483 it was placed after the wait all the same, which is the wrong-patient fit the wait exists to prevent. Checking that change in a browser found something worse beside it: the wait was read from a debounced reactive, which is recomputed when it is next read and not when its time runs out, so every example loaded more than the wait after another was taken at once to have waited too long, and was placed before the browser had answered. The wait is now copied by an observer at the moment it runs out, and a test loads three examples with time passing between them. The kept rows are minutes, so an example is shown in whichever unit the page is in.
 
 ## What it does not do
 
@@ -127,6 +130,22 @@ Each is one constant or one line, and each has the value Claude chose so that th
 
 ## Found on the way, in TDMEngineR
 
-Both are in the page AmiodaroneR shares, are left as they are in TDMEngineR, and are set right for this edition only:
+Three are in the page AmiodaroneR shares, are left as they are in TDMEngineR, and are set right for this edition only:
 - **Its plot shades 5% either side of the typical value**, where its own introduction says the plot shows the therapeutic range, and where stanpumpR's default is the range.
 - **Its levels grid asks for a level in "mcg"**, the library's name for the unit, where the unit is mcg/mL.
+- **In weeks its plot ends at day 364**, a day short of the year its daily plot and its update reach (`MAX_TIMES`: 52 weeks against 365 days). A level entered for day 365 is fitted while the page is in days and set aside, as after the end of the plot, once it is in weeks (run on 2026-12-30: three levels used in days, two in weeks). This is the flaw Devin's review found in AmiodaroneR, one day wide where AmiodaroneR's was five.
+
+One was fixed for both, being in the code they share:
+- **A time shown in another unit came back changed.** A grid drawn again sends its rows back, and the grids wrote a time with seven digits: day 100 shown in weeks returned as day 99.99997, and the last day of an AmiodaroneR case, day 1,825, as day 1,825.0001, past the end. The grids now write and read a time with stanpumpR's own pair (`minutesToDisplayTime()`, `minutesInUnit()`), of which a kept time is a fixed point. In TDMEngineR the only visible change is more digits in a time that is no whole number in the unit shown (14.28571429 weeks where it showed 14.28571).
+
+## Reviews
+
+**Devin Review, 2026-12-30** (of 0040536; two findings, each reproduced with its own numbers before anything was changed):
+1. *Weekly display drops valid measurements.* Real, in both parts: the weekly plot ended five days before the daily one, and the schedule's default hold-to time was refused in weeks. Fixed in `amiodaroneAppLengths()`, held by the edition's own validation, and with it the time round trip above, without which the last day itself was still lost.
+2. *Conflicting forecasts for same-day doses.* Real: the summary read the last row where the simulation adds the rows of one time. Fixed in `amiodaroneAppSteadyState()`.
+
+**CodeRabbit, 2026-12-30** (of 0040536; two findings):
+1. *Use the same five-year endpoint for days and weeks.* Devin's first finding again.
+2. *Do not bypass `patientShown()` when the wait expires.* Right: an example whose patient the page's fields had not shown within the wait was placed all the same, and so fitted to the patient before. It is now given up, nothing placed, and the page says so. The larger defect was beside the finding, as with the external audits: on every load but a page's first the wait was taken to have run out at once (above), so the bypass was the usual path and not a slow connection's.
+
+Tests: the blocks of `test-amiodarone-app.R` that name a review; seventeen mutations of the fixes each turn one red.

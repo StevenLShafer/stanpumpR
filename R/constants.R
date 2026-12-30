@@ -1584,9 +1584,16 @@ TDM_LONG_AXIS_STEPS <- list(days = MINS_PER_DAY * c(60, 90, 120, 180, 365),
                             weeks = MINS_PER_WEEK * c(8, 13, 26, 52))
 TDM_LONG_AXIS_MAX_TICKS <- 13
 # How long an example loaded into an edition's page waits for the browser to
-# report the patient's fields it was asked to change, milliseconds, before
-# its doses and levels are placed all the same (tdmEngineServer())
-TDM_EXAMPLE_WAIT_MS <- 1500
+# report the patient's fields it was asked to change, milliseconds
+# (tdmEngineServer()).  Its doses and levels are placed when the fields hold
+# its patient, which takes a fraction of a second; after this long without
+# that it is given up, nothing placed, and the page says
+# TDM_EXAMPLE_NOT_LOADED.  Five seconds, so that a slow connection is not
+# taken for a failure.
+TDM_EXAMPLE_WAIT_MS <- 5000
+TDM_EXAMPLE_NOT_LOADED <- paste(
+  "The example was not loaded: the patient's fields did not take its values.",
+  "The doses and levels on the page are as they were. Choose Load this example again.")
 # The most segments a schedule has, the maintenance included: each costs a
 # simulation of the drug for its basis
 TDM_SCHEDULE_MAX_SEGMENTS <- 16L

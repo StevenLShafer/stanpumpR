@@ -117,11 +117,22 @@ AMIODARONE_APP_AHEAD_DAYS <- 182
 AMIODARONE_APP_PLOT_YEARS <- c(1.5, 2, 3, 4, 5)
 
 # The lengths a case's plot may have, minutes, by unit: stanpumpR's own up to
-# a year, then to AMIODARONE_APP_YEARS
+# a year, then to AMIODARONE_APP_YEARS.
+#
+# Both units end at the same time, the longest a case runs
+# (amiodaroneAppLongest()).  In whole weeks alone the weekly lengths ended at
+# 260 weeks, five days short of the 1,825 days the daily ones reach, so a
+# level entered in those five days was fitted while the page was in days and
+# set aside once it was in weeks, and Suggest a schedule's own default hold-to
+# time, which is counted to the longest time, was refused there (Devin's
+# review of PR 1483).  tdmEngineEdition() now refuses lengths that end
+# anywhere else.
 amiodaroneAppLengths <- function() {
   years <- AMIODARONE_APP_PLOT_YEARS[AMIODARONE_APP_PLOT_YEARS <= AMIODARONE_APP_YEARS]
-  list(days = c(MAX_TIMES[["days"]]$times, floor(365 * years) * MINS_PER_DAY),
-       weeks = c(MAX_TIMES[["weeks"]]$times, 52 * years * MINS_PER_WEEK))
+  longest <- amiodaroneAppLongest()
+  ends <- function(lengths) sort(unique(c(lengths[lengths < longest], longest)))
+  list(days = ends(c(MAX_TIMES[["days"]]$times, floor(365 * years) * MINS_PER_DAY)),
+       weeks = ends(c(MAX_TIMES[["weeks"]]$times, 52 * years * MINS_PER_WEEK)))
 }
 
 # The longest a case runs, minutes
@@ -184,16 +195,26 @@ amiodaroneAppSteadyState <- function(fit, drug = AMIODARONE_APP_DRUG, DT = NULL)
   }
   own <- if (is.null(entry)) NA_real_ else clearance(entry)
   if (!is.finite(own)) return(NULL)
-  # The dose running at the end of what was entered: the last row in time
+  # The dose running at the end of what was entered, as the simulation takes
+  # it: the rate set at the last time a row is entered for, and rows entered
+  # for ONE time add (doseLines(): "several rows at one time are summed").
+  # The last ROW alone was read here until Devin's review of PR 1483: with 400
+  # and 300 mg/day both entered for the last day the curve settled at 700
+  # mg/day's level, 3.06 mg/L, above the range, while this said 300 mg/day
+  # and 1.31 mg/L, "inside the range".  `rows` is how many were added, which
+  # the summary says, a second row for one day being more often a slip than
+  # two tablets.
   dose <- NA_real_
+  tied <- 0L
   if (!is.null(DT) && nrow(DT) > 0) {
     rows <- DT[as.character(DT$Drug) == drug & as.character(DT$Units) %in% poRateUnits, , drop = FALSE]
     time <- suppressWarnings(as.numeric(rows$Time))
     value <- suppressWarnings(as.numeric(rows$Dose))
     keep <- is.finite(time) & is.finite(value)
     if (any(keep)) {
-      last <- max(which(keep & time == max(time[keep])))
-      dose <- value[last]
+      last <- keep & time == max(time[keep])
+      dose <- sum(value[last])
+      tied <- sum(last)
     }
   }
   number <- function(x) { x <- suppressWarnings(as.numeric(x)); if (length(x) == 1 && is.finite(x) && x > 0) x else NA_real_ }
@@ -202,7 +223,7 @@ amiodaroneAppSteadyState <- function(fit, drug = AMIODARONE_APP_DRUG, DT = NULL)
   list(clearance = own,
        population = if (is.null(prior)) NA_real_ else clearance(prior),
        individualized = !is.null(entry$bayesian) && !is.null(entry$bayesian$clearance),
-       dose = dose,
+       dose = dose, rows = tied,
        steady = if (is.finite(dose)) dose / own else NA_real_,
        target = target, lower = lower, upper = upper,
        targetDose = target * own, lowerDose = lower * own, upperDose = upper * own,
@@ -228,9 +249,12 @@ amiodaroneAppSummary <- function(fit, drug = AMIODARONE_APP_DRUG, DT = NULL) {
              else if (is.finite(s$lower) && s$steady < s$lower) ", below the range"
              else if (is.finite(s$lower) && is.finite(s$upper)) ", inside the range"
              else ""
+    what <- if (s$rows > 1)
+        sprintf("the sum of the %d doses entered for the last time (doses entered for one time add)", s$rows)
+      else "the last dose entered"
     lines <- c(lines, list(sprintf(
-      "On %s mg/day, the last dose entered, the level settles at %s mg/L%s.",
-      shown(s$dose, 4), shown(s$steady), where)))
+      "On %s mg/day, %s, the level settles at %s mg/L%s.",
+      shown(s$dose, 4), what, shown(s$steady), where)))
   }
   if (is.finite(s$targetDose)) {
     range <- if (is.finite(s$lowerDose) && is.finite(s$upperDose))
@@ -292,7 +316,8 @@ amiodaroneEdition <- function(stanpumpRUrl = "https://stanpumpr.io/") {
       "patients on clearance, about 100% on the volumes, and 29% within a patient."),
     doseNote = paste(
       "Times count from the first dose entered, day 0. Each row is the average daily dose from",
-      "its day until the next row, and 0 stops the drug. A dose not taken every day is its",
+      "its day until the next row, and 0 stops the drug. Enter one row for a day: two rows",
+      "for the same time are added together. A dose not taken every day is its",
       "average: 200 mg on five days a week is 143 mg/day. The page holds",
       AMIODARONE_APP_YEARS, "years. For a patient treated longer, enter the last years, starting",
       "at least a year before the first level."),

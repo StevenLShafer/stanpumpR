@@ -30,6 +30,8 @@ A change to any of these reaches both apps at once. Its tests hold the two to th
 - TDMEngineR is the default edition. Every field's default is what TDMEngineR did before the mechanism existed, and its page was compared byte for byte before and after.
 - **AmiodaroneR** is the first edition for one drug (`R/amiodaroneApp.R`, `docs/amiodarone-r.md`). It is this page with the drug fixed to amiodarone, and a case there may run for five years.
 - A change to this page reaches every edition. A new field takes TDMEngineR's present behavior as its default.
+- An edition that names its own plot lengths ends them, in every unit, at its longest time. `tdmEngineEdition()` refuses one that does not: a unit that ends sooner shows less of a case than another and sets aside a level the other fits (Devin's review of PR 1483). TDMEngineR's own lengths are stanpumpR's (`MAX_TIMES`) and are not checked; in weeks they end at day 364, a day short of its year, which is recorded in `docs/amiodarone-r.md`.
+- The grids write a time with `minutesToDisplayTime()` and read it with `minutesInUnit()` (`tdmEngineGridMinutes()`), so a time shown in another unit comes back as it was kept.
 
 ## Decided
 
