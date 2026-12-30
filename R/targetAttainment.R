@@ -85,7 +85,9 @@
 # script or the HTTP endpoint (cefazolin's reference regimen 4.3 s, from a
 # script as from the endpoint, called directly or through the router; a tenth
 # to a seventh less for a model that reads its band, since the MIC table too
-# is built once, below).  That is still why no reactive output calls this on
+# is built once, and a fifth to a quarter less again since 2026-12-29, the
+# population model no longer being built beside each sampled patient's own,
+# both below).  That is still why no reactive output calls this on
 # every redraw.  A caller that
 # wants it on the plot must cache it on a key, as processdoseTable() caches a
 # simulation; the app does (targetAttainmentRuns() in app_server.R), and the
@@ -160,7 +162,8 @@
 # from a script or the endpoint, where simulateDrugsWithCovariates() builds a
 # patient with multipliers of their own twice: the patient's model, and the
 # population's for a TCI pump to plan on (PK$tciModel), whether or not the
-# dose table holds a target.  Measured in one process with the two by turns,
+# dose table holds a target (until 2026-12-29, next paragraph).  Measured in
+# one process with the two by turns,
 # medians of eight runs of 400 samples: on the app's path with three drugs
 # drawn, cefazolin 2.83 s to 2.55 s and gentamicin 2.96 s to 2.77 s, and
 # cefepime, whose model does not read the table, 2.29 s and 2.35 s, so 8.1 s
@@ -172,6 +175,36 @@
 # PROCESS.  The figures above this paragraph are from before it and were not
 # measured again.  Shipping the built table as a data file instead was
 # weighed and not done (R/antibioticThresholds.R says why).
+#
+# THE POPULATION MODEL IS BUILT ONLY WHERE A PUMP RUNS, since 2026-12-29
+# (pumpPlansOnPopulation() in R/simulateDrugsWithCovariates.R).  From a script
+# or the endpoint a sampled patient is a patient with pkMultipliers, and for
+# such a patient simulateDrugsWithCovariates() built the model twice: the
+# patient's own, and the population's for a TCI pump to plan on
+# (PK$tciModel), whether or not the dose table held a target row.  simCpCe()
+# reads that second model in one place, inside its own test for a target row,
+# so it is now built only where the drug has one, and a sampled patient is
+# built once, as on the app's path.  Nothing a simulation returns moved
+# (test-pump-population-model.R holds it with the old rule put back).
+# Measured in one process with the two rules by turns, medians of eight runs
+# of 400 samples, from a script: cefazolin's reference regimen 2.92 s to
+# 2.40 s, gentamicin 350 mg over 30 minutes across a day 3.15 s to 2.55 s,
+# cefepime 2.53 s to 2.17 s, a seventh to a fifth; through the endpoint
+# (apiTdmAttainment(), called directly) cefazolin 3.02 s to 2.26 s, a quarter
+# (2.63 s to 1.88 s in a run just before; and in a third, medians of five,
+# 0.61 s to 0.48 s for 100 samples, 1.21 s to 0.93 s for 200 and 5.96 s to
+# 4.58 s for 1,000).  The build is a smaller share of a longer simulation:
+# ninety doses over thirty days, 100 samples, 1.45 s to 1.32 s, a tenth.
+# The estimate made the day before, from the gap between the script's path
+# and the app's, was 1.2 s of 3.8 s, about twice what one build turned out
+# to cost: AN ESTIMATE FROM A GAP BETWEEN TWO PATHS IS NOT A MEASUREMENT OF
+# THE THING REMOVED.  That container took about a third less time for this
+# code than the one the 4.3 s above was measured in, so the figures here are
+# read against each other and not against those; the round figures in the
+# guides (inst/apidocs/api.md, inst/app-help/scripting.md) are the earlier
+# ones times the ratios measured here.  One Simulation API request with
+# pkMultipliers and no target saves one build, about a millisecond of
+# sixteen.  The app's path was already one build a sample and did not move.
 #
 # Until 2026-12-27 it was 0.067 s a sample and 27 s for the 400, as measured on
 # 2026-12-17 for cefazolin, and five sixths of it was not this calculation at

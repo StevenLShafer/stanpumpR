@@ -65,9 +65,24 @@ chooses the unit as the list would (`selectOption()`); it does not open or
 use the system's picker. On a phone the dose table's sidebar starts
 collapsed, so each case opens it with its toggle, as a user does.
 
-It runs as an iPhone 15 in Playwright's WebKit, so WebKit must be installed
-(`npx playwright install webkit`) as well as Chromium, or with
-`STANPUMPR_PHONE=android` as a Pixel 7 in Chromium:
+Its last two cases are the case kept in the browser (`R/session-restore.R`):
+the app opened again at its bare address offers the last visit's case in a
+card over the page, and the cases tap **Restore this case** (the table
+comes back, with no startup menu) and **Start fresh** (the case is
+forgotten and the startup menu underneath works). Every other case starts
+as a first visit: the suite has one page for the whole file, so before each
+case it forgets the case the one before left (`forgetKeptCase()`), by going
+to a page of the app's own origin that starts no session and clearing the
+entry there. Until 2026-12-29 nothing did, and from the second case on the
+offer lay over the startup menu's **Start**, so seven of the eight cases
+timed out.
+
+Asked for by name it runs as an iPhone 15 in Playwright's WebKit, so WebKit
+must be installed (`npx playwright install webkit`) as well as Chromium, or
+with `STANPUMPR_PHONE=android` as a Pixel 7 in Chromium. With no file named,
+`run.js` runs it with the rest as the Android phone, which needs no second
+browser: a suite that is run only when asked for goes stale unseen, as this
+one did.
 
 ```bash
 node tests/playwright/run.js phone.test.js

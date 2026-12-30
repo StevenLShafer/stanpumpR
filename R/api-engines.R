@@ -661,8 +661,10 @@ apiTdmFit <- function(request)
 # the app's 400 samples are 5 to 9 s (5.7 s for cefazolin's reference
 # regimen, the same called directly and through the router) and the request
 # answers in line, with no job and no cache (3 to 7 s and 4.3 s since
-# 2026-12-28, when the tidyr::gather() on every simulation's path went:
-# R/targetAttainment.R, WHAT IT COSTS):
+# 2026-12-28, when the tidyr::gather() on every simulation's path went, and
+# about a quarter less since 2026-12-29, when the population model stopped
+# being built beside each sampled patient's own: R/targetAttainment.R, WHAT
+# IT COSTS):
 #   * an asynchronous job needs somewhere to keep it, and this service keeps
 #     nothing: Cloud Run starts an instance per caller (--concurrency 1), a
 #     poll may reach another instance, and an instance gets no CPU between
