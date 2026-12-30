@@ -312,7 +312,9 @@ Tests: the `test-paper-review-*.R` files, `test-ui-audit-carbon4-paperreview-api
    Epstein's point; removed on Steven L. Shafer's decision of that day). The
    box, the tick and the attestation are gone, nothing in `app_server()`
    reads either input, and `generateBodyText()` has no argument to carry
-   one. What the body says of the patient is the age (held to `MAX_AGE` on
+   one. Both names stay in `bookmarksToExclude`: a bookmark carries every
+   input the browser sent, and the email links to it, so without them a
+   comment forged under the old name travelled in the emailed link. What the body says of the patient is the age (held to `MAX_AGE` on
    the server too), the sex, the weight and the height. Two things in the
    email still come from the sender; they are in section 6.
 3. **The recipient is never logged.**

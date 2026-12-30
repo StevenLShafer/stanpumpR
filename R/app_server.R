@@ -3738,8 +3738,9 @@ app_server <- function(input, output, session) {
   # L. Shafer, that day: "It's not worth this risk, which I never
   # considered.  Let's remove the 'text' field from the email dialog."  So
   # there is no comment: nothing reads input$emailComments or
-  # input$commentSafe, so one a page forges goes nowhere, and the
-  # attestation's own machinery went with them.  Do not add a free-text
+  # input$commentSafe, and both names stay in bookmarksToExclude, so one a
+  # page forges is neither sent nor carried in the link the email holds.
+  # The attestation's own machinery went with them.  Do not add a free-text
   # field to this form.
   observe({
     shinyjs::toggleState("sendSlide", condition = isEmailValid(input$recipient))
