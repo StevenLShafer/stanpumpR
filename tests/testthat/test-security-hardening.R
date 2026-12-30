@@ -11,7 +11,7 @@ local_mocked_bindings(outputComments = function(...) {})
 # ---- Email Slide ----------------------------------------------------------
 
 made <- character(0)
-stubEmail <- function(values, recipient, plotObject, allResults, plotResults, height, width, slide, drugs, dir) {
+stubEmail <- function(values, plotObject, allResults, plotResults, height, width, slide, drugs, dir) {
   made <<- c(made, dir)
   files <- file.path(dir, c("deck.pptx", "preview.png", "book.xlsx"))
   file.create(files)

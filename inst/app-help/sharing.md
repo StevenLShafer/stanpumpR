@@ -49,7 +49,7 @@ For a case you must not lose at all, email it to yourself from the Export panel 
 
 ## The URL in an emailed slide
 
-The email that the Export panel sends with the PowerPoint slide includes the same URL as a link, so a simulation can be reopened months later and reconstructed. A downloaded file does not carry it. See [Exporting a simulation](help:export).
+The email that the Export panel sends with the PowerPoint slide includes a link to the same case, so a simulation can be reopened months later and reconstructed. The server builds that link itself, at the address this copy of stanpumpR is configured with, from the settings and tables it has checked. A downloaded file does not carry it. See [Exporting a simulation](help:export).
 
 ## Linking to a scenario or a help page
 

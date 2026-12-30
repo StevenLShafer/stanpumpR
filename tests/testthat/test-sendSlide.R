@@ -13,8 +13,10 @@ test_that("it generates the email body", {
   weightUnit <- "pounds"
   heightUnit <- "inches"
   url <- "http://example.com"
-  bodyText <- generateBodyText(recipient, values, ageUnit, weightUnit, heightUnit, url)
-  expect_match(bodyText, "Dear test-name at test-domain.com:")
+  bodyText <- generateBodyText(values, ageUnit, weightUnit, heightUnit, url)
+  # it greets nobody by the address (below), which it is no longer given
+  expect_match(bodyText, "<p>Hello,<p>", fixed = TRUE)
+  expect_no_match(bodyText, "test-name|test-domain")
   expect_match(bodyText, "The simulation is for a 600 months-old F weighing 150 pounds and 67 inches tall")
   expect_match(bodyText, "file from <a href=\"http://example.com\">stanpumpR</a>")
   expect_match(bodyText, "Thank you for using stanpumpR")
@@ -30,7 +32,7 @@ test_that("the email and the workbook say what time units the plot was in", {
   values <- list(age = 50, ageUnit = 1, weight = 70, weightUnit = 1,
                  height = 170, heightUnit = 1, sex = "male",
                  timeUnit = "weeks", maximum = 52 * MINS_PER_WEEK)
-  bodyText <- generateBodyText("a@b.c", values, "years", "kilograms", "cms", "http://example.com")
+  bodyText <- generateBodyText(values, "years", "kilograms", "cms", "http://example.com")
   expect_match(bodyText, "The plot runs for 52 weeks. Times in the workbook are in minutes, each followed by the same time in weeks.", fixed = TRUE)
 
   expect_equal(plotTimeText(MINS_PER_DAY, "hours"),
@@ -171,7 +173,7 @@ test_that("the deck has the whole plot on the first slide and then one slide per
   local_mocked_bindings(outputComments = function(...) {})
 
   email <- generateEmail(
-    values, "a@b.c", built$plot$plotObject, built$plot$allResults, built$plot$plotResults,
+    values, built$plot$plotObject, built$plot$allResults, built$plot$plotResults,
     height = built$plot$plotHeight, width = 800, slide = 3,
     drugs = built$drugs, dir = dir
   )

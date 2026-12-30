@@ -3621,6 +3621,8 @@ app_server <- function(input, output, session) {
   # the doses, the options that change what was simulated, and the time
   # units.  Nothing in it is text the sender typed: the email's comment,
   # which was, is gone (2026-12-30; generateBodyText() in R/sendSlide.R).
+  # `url` is the session's own link, which no download writes; the email
+  # replaces it with one the server builds (emailLink(), R/email-link.R).
   exportValues <- function() {
     list(
       DT = doseTableClean(),
@@ -3773,6 +3775,12 @@ app_server <- function(input, output, session) {
       }
 
       values <- exportValues()
+      # The email's link is not the session's bookmark, whose address and
+      # inputs are the browser's own report: it is the address this
+      # deployment is configured at, with the parts of the bookmark the
+      # server has checked (emailLink(), R/email-link.R)
+      values$url <- emailLink(values$url, emailLinkBase(config), pageControls(),
+                              drugDefaults(), getEventDefaults())
 
       recordEmailSend(input$recipient)
       shinycssloaders::showPageSpinner(background = "#FFFFFFEE", caption = "Sending email...")

@@ -24,6 +24,10 @@ default:
   # inst/extdata/deploy.json that the page polls, so that editing pendingDeploy on master
   # warns every live session without redeploying.  Absent means no notice and no request.
   # deploy_notice_url: "https://raw.githubusercontent.com/StevenLShafer/stanpumpR/master/inst/extdata/deploy.json"
+  # The address this deployment is reached at, which is where the link in an Export email
+  # opens the case (R/email-link.R).  The email never uses the address a browser reports.
+  # Absent means the public app's, https://stanpumpr.io/; "" sends the email without a link.
+  # public_url: "https://stanpumpr.io/"
 
 # Every setting above may instead be given as an environment variable
 # (R/config-environment.R): STANPUMPR_ and the setting's own name in capitals,

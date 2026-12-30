@@ -19,7 +19,9 @@ A download needs nothing configured on the server, so it works in a copy you run
 1. Enter a recipient email address.
 2. Press **Send**.
 
-The message carries all three files. Its body describes the patient (age, sex, weight and height) and links to the URL that reconstructs the simulation (see [Sharing a simulation by URL](help:sharing)), which a downloaded file does not.
+The message carries all three files. Its body describes the patient (age, sex, weight and height) and links to an address that reconstructs the simulation (see [Sharing a simulation by URL](help:sharing)), which a downloaded file does not.
+
+The link in the email is built by the server, not copied from your address bar. It opens at the address this copy of stanpumpR is configured with (the public app's unless a copy you run names its own, as `public_url` in `config.yml`), and it carries the case as the program's own controls and tables hold it: the patient, the doses, the events, the options, the thresholds, Drug Library edits and measured concentrations. Anything else in the session's address is left out. The email does not repeat the recipient's address in its text.
 
 The email has no place for a comment. It had one until December 2026, with a box to tick confirming that the comment held no protected health information. It was removed because whatever was typed there was sent by stanpumpR itself, from its own email account, and a box to tick cannot stop somebody from typing a patient's name. To add a note of your own, forward the email, or attach the downloaded files to a message you write yourself.
 
@@ -27,8 +29,8 @@ A session may send at most 25 emails, to limit abuse. The server as a whole send
 
 ### When email is not available
 
-Sending mail needs an email account configured on the server. If the panel says "Email is not configured", the server has none; the downloads still work. The public app is configured; a copy you run yourself will not be until you fill in `email_username` and `email_password` in `config.yml` (a Gmail address and an app password). See [What is in the repository](help:repository).
+Sending mail needs an email account configured on the server. If the panel says "Email is not available on this deployment", the server has none, or its host does not allow mail to be sent; the downloads still work. The public app is configured; a copy you run yourself will not be until you fill in `email_username` and `email_password` in `config.yml` (a Gmail address and an app password). See [What is in the repository](help:repository).
 
 ## Privacy
 
-Exporting does not require a patient's name or record identifier. But the files hold more than "what is on the screen": the workbook includes the patient's covariates, the full dose table, the simulated concentrations and the pharmacokinetic parameters used for every drug — all of it, not only what is visible in the current view — and an email's body links to a bookmark URL that reconstructs the whole patient and dose-table state. A downloaded file is yours to keep or pass on; an email travels through your email provider and the recipient's inbox like any other message. Treat the files and the email as carrying patient-specific information subject to your own institution's privacy policies.
+Exporting does not require a patient's name or record identifier. But the files hold more than "what is on the screen": the workbook includes the patient's covariates, the full dose table, the simulated concentrations and the pharmacokinetic parameters used for every drug — all of it, not only what is visible in the current view — and an email's body links to an address that reconstructs the whole patient and dose-table state. A downloaded file is yours to keep or pass on; an email travels through your email provider and the recipient's inbox like any other message. Treat the files and the email as carrying patient-specific information subject to your own institution's privacy policies.
