@@ -127,11 +127,27 @@ pageControls <- memoise::memoise(function() pageControlsBuild())
 # shape of a plain web address (a setting read from a host's environment is
 # worth holding to what it is for, as deployNoticeUrl() does), or "" for no
 # link at all.  Never the address the browser reports (the header).
+#
+# https, because the case travels in the link: the patient's covariates and
+# the doses would cross the network in the clear at the moment the recipient
+# opened an http link.  Plain http is taken only for this machine itself
+# (localhost, 127.0.0.1), which is a copy somebody runs on their own computer
+# (Devin's review of PR 1496).
+#
+# NO LINK is any value that is not such an address, and the word for it is
+# EMAIL_LINK_NONE ("none").  Not the empty string alone: an environment
+# variable set to "" reads as unset (configEnvValue()), so on a host with no
+# config.yml an empty STANPUMPR_PUBLIC_URL fell through to the default and
+# the link was sent all the same (the same review).  "" in config.yml, which
+# is kept as written, still means no link.
 emailLinkBase <- function(config = .sprglobals$config)
 {
   url <- asScalarString(config$public_url)
   if (!nzchar(url) || nchar(url) > EMAIL_LINK_BASE_MAX) return("")
+  if (identical(tolower(url), EMAIL_LINK_NONE)) return("")
   if (!grepl("^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$", url)) return("")
+  if (!grepl("^https://", url) &&
+      !grepl("^http://(localhost|127[.]0[.]0[.]1)(:[0-9]{1,5})?(/|$)", url)) return("")
   url
 }
 

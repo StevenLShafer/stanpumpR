@@ -331,8 +331,9 @@ Tests: the `test-paper-review-*.R` files, `test-ui-audit-carbon4-paperreview-api
    browser sent: a name the page never had, a sentence where a number goes.
    So the email's link is built from what the server can vouch for:
    - the address is the `public_url` setting (`emailLinkBase()`; the public
-     app's by default, held to the shape of a plain web address, and with
-     none configured the email has no link), never the browser's report;
+     app's by default, held to the shape of a plain web address, https
+     unless it is the machine itself, since the case travels in the link;
+     set to `none` the email has no link), never the browser's report;
    - an input is kept only where the page has a control of that name
      (`pageControls()`, read off the page as written, so a new control
      joins by itself) and the value is one that control can hold: a number,

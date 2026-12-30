@@ -26,7 +26,9 @@ default:
   # deploy_notice_url: "https://raw.githubusercontent.com/StevenLShafer/stanpumpR/master/inst/extdata/deploy.json"
   # The address this deployment is reached at, which is where the link in an Export email
   # opens the case (R/email-link.R).  The email never uses the address a browser reports.
-  # Absent means the public app's, https://stanpumpr.io/; "" sends the email without a link.
+  # Absent means the public app's, https://stanpumpr.io/.  It must be https, or http on this
+  # machine itself (http://localhost:3838/).  "none" sends the email without a link (as an
+  # environment variable too: STANPUMPR_PUBLIC_URL=none, an empty variable reading as unset).
   # public_url: "https://stanpumpr.io/"
 
 # Every setting above may instead be given as an environment variable

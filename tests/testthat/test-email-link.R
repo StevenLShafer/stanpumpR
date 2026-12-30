@@ -297,9 +297,19 @@ test_that("the page's own controls: every kind is found, and no text box is amon
 test_that("the address is this deployment's setting, held to a plain web address", {
   expect_identical(DEFAULT_CONFIG$public_url, base)
   expect_identical(emailLinkBase(DEFAULT_CONFIG), base)
-  expect_identical(emailLinkBase(list(public_url = "http://localhost:3838/stanpumpr/")),
-                   "http://localhost:3838/stanpumpr/")
   expect_identical(emailLinkBase(list(public_url = "https://example.org")), "https://example.org")
+  expect_identical(emailLinkBase(list(public_url = "https://example.org:8443/a/b-c_d/")),
+                   "https://example.org:8443/a/b-c_d/")
+  # The case travels in the link, so it opens over https.  Plain http is for
+  # the machine itself, a copy run on one's own computer (Devin's review of
+  # PR 1496: a remote http address was taken)
+  for (local in c("http://localhost:3838/stanpumpr/", "http://localhost", "http://127.0.0.1:7411/")) {
+    expect_identical(emailLinkBase(list(public_url = local)), local)
+  }
+  for (remote in c("http://example.org/", "http://stanpumpr.io/", "http://localhost.example.org/",
+                   "http://127.0.0.1.example.org/", "http://localhostx/", "http://10.0.0.5:3838/")) {
+    expect_identical(emailLinkBase(list(public_url = remote)), "", label = remote)
+  }
   for (bad in list(NULL, "", NA_character_, 12, c("https://a.example/", "https://b.example/"),
                    "javascript:alert(1)", "ftp://example.org/", "https://example.org/Jane Roe/",
                    "https://example.org/?a=b", "https://example.org/#x", "https://user@example.org/",
@@ -308,6 +318,34 @@ test_that("the address is this deployment's setting, held to a plain web address
   }
   # a setting, so it can come from the environment like the others
   expect_identical(CONFIG_ENV_SETTINGS$public_url, "character")
+})
+
+test_that("no link can be asked for from the environment as well as from config.yml", {
+  # The word for it is "none".  The empty string alone could not be said from
+  # the environment, where an empty variable reads as unset: on a host with
+  # no config.yml, STANPUMPR_PUBLIC_URL="" fell through to the default and
+  # the email linked to the public app all the same (Devin's review of PR
+  # 1496, reproduced).
+  expect_identical(EMAIL_LINK_NONE, "none")
+  variable <- configEnvName("public_url")
+  expect_identical(variable, "STANPUMPR_PUBLIC_URL")
+  base <- function(config = list()) emailLinkBase(configWithEnvironment(config))
+  withr::with_envvar(stats::setNames(NA_character_, variable),
+                     expect_identical(base(), DEFAULT_CONFIG$public_url))
+  withr::with_envvar(stats::setNames("none", variable), expect_identical(base(), ""))
+  withr::with_envvar(stats::setNames(" None ", variable), expect_identical(base(), ""))
+  withr::with_envvar(stats::setNames("https://my.example/app/", variable),
+                     expect_identical(base(), "https://my.example/app/"))
+  # an empty variable is an unset one, as for every setting: the default
+  withr::with_envvar(stats::setNames("", variable),
+                     expect_identical(base(), DEFAULT_CONFIG$public_url))
+  # config.yml is kept as written, and wins: "" and "none" both mean no link
+  withr::with_envvar(stats::setNames("https://my.example/app/", variable), {
+    expect_identical(base(list(public_url = "")), "")
+    expect_identical(base(list(public_url = "none")), "")
+  })
+  # and with none, the email says nothing of reloading
+  expect_identical(emailLink("https://stanpumpr.io/?_values_&DT=1", base = ""), "")
 })
 
 test_that("the body greets nobody by the address, and says nothing of a link it does not have", {
