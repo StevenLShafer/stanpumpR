@@ -80,7 +80,7 @@
 # Sawers' measurements (below) its oral area is 0.85 of theirs where
 # Csajka's fit gave 1.14: the same size of difference, the other way, and
 # well inside either study's 35-38% between-subject variability in
-# clearance.  Its oral peak is 0.68 of theirs (Csajka's 0.92).
+# clearance.  Its oral peak is 0.70 of theirs (Csajka's 0.92).
 #
 # WHY THE ORAL PEAK IS LOW.  It is NOT a difference between the studies'
 # volumes, which is what this header said until 2026-12-24.  Blanchard and
@@ -112,11 +112,26 @@
 # of the bioavailability paper reads at about 9 where its Table 1 gives
 # 10.0.
 #
-# [decision] Shafer may judge the oral peak's shortfall large; then the
-# oral route would return to Csajka's own fit as a route-limited system.
-# The ground for calling it small is narrower than it was: the part the ka
-# causes belongs to the oral route alone and is not shared with an
-# intravenous peak, which is what the superseded volume reading claimed.
+# DECIDED, and not to be reopened without his word: ONE DISPOSITION STAYS.
+# Steven L. Shafer, 2026-12-30, shown the trade-off measured that day: "Keep
+# it as is".  Csajka's own fit would halve the peak's error (0.92 of
+# Blanchard's against 0.70) and trade the area's for one the same size the
+# other way (1.14 against 0.85, both inside either study's 35-38% between-
+# subject variability).  What decided it is what a route-limited system
+# costs.  Csajka's recorded CL/F is 710 times the clearance this model gives
+# a 1.1 kg, 28-week neonate at two weeks, and its V/F 46 times that volume,
+# so Cafcit's ORAL maintenance in the population the drug is for would run
+# on adult apparent parameters -- the error #1477 fixed, by another route;
+# applying the maturation to an apparent clearance instead has no source,
+# it having been estimated on intravenous data.  Parallel systems are summed
+# as disjoint bodies, so an intravenous load and an oral maintenance dose,
+# which is the ordinary sequence here, would not share a compartment.  And
+# physiologyUnsupported(), physiologyEventsBlocked() and pkParameterProblem()
+# each refuse parallelSystems, so the physiology sliders and events would go
+# dead for a drug that has a row, and target attainment would be foreclosed.
+# The ground for calling the shortfall small is narrower than it was: the
+# part the ka causes belongs to the oral route alone and is not shared with
+# an intravenous peak, which is what the superseded volume reading claimed.
 # Lammers' fixed ka (6 /h) would put the oral peak at 39 min, nearer
 # Blanchard's 29.8, at 0.70 of his peak; Csajka's estimate is used because
 # it is an estimate.
