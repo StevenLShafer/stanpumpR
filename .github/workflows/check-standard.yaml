@@ -122,12 +122,16 @@ jobs:
           # above is a record of it happening again.
           # test-robots.R joined on 2026-12-27: it reads www/robots.txt, which
           # is beside app.R and not in the built package.
+          # test-dependency-advisories.R joined on 2026-12-28: the weekly
+          # check it tests is data-raw/dependencyAdvisories.R and its workflow,
+          # neither of which is in the built package.
           for (f in c("test-agent-docs.R", "test-workflow-security.R",
                       "test-carbon-repository-audit.R",
                       "test-pending-work-register.R",
                       "test-video-manifests.R",
                       "test-audit-soak-round2.R",
-                      "test-robots.R"))
+                      "test-robots.R",
+                      "test-dependency-advisories.R"))
             testthat::test_file(file.path("tests", "testthat", f),
                                 reporter = "summary",
                                 stop_on_failure = TRUE)
