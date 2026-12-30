@@ -26,9 +26,106 @@ test_that("the drug choices are the drawn-range drugs that can be dosed", {
 })
 
 test_that("the concentration unit is the drug's plotted unit", {
+  # A unit, as the drug's panel is titled, and not the library's code for one:
+  # until 2026-12-30 these were "mcg", "ng", "ACT", "IUdL", "mgdL" and "mmol",
+  # so the levels column asked for a level in "mcg"
   expect_equal(tdmEngineConcentrationUnit("warfarin"), "INR")
-  expect_equal(tdmEngineConcentrationUnit("amiodarone"), "mcg")
-  expect_equal(tdmEngineConcentrationUnit("heparinCPB"), "ACT")
+  expect_equal(tdmEngineConcentrationUnit("amiodarone"), "mcg/ml")
+  expect_equal(tdmEngineConcentrationUnit("tacrolimus"), "ng/ml")
+  expect_equal(tdmEngineConcentrationUnit("heparinCPB"), "ACT (s)")
+  expect_equal(tdmEngineConcentrationUnit("humateP"), "IU/dL")
+  expect_equal(tdmEngineConcentrationUnit("fibrinogen"), "mg/dL")
+  expect_equal(tdmEngineConcentrationUnit("lithiumCarbonate"), "mmol/L")
+  # Every drug the page offers: the unit its panel is titled in, by the one
+  # function that titles it, and never the bare code for a mass or an activity
+  defaults <- getDrugDefaultsGlobal()
+  choices <- tdmEngineDrugChoices()
+  codes <- as.character(defaults$Concentration.Units[match(choices, defaults$Drug)])
+  labels <- vapply(choices, tdmEngineConcentrationUnit, character(1))
+  expect_identical(unname(labels), plottedUnitText(codes, choices))
+  expect_true(all(labels[codes != "INR"] != codes[codes != "INR"]))
+  expect_false(any(labels %in% c("mcg", "ng", "pg", "ACT", "IUdL", "mgdL", "mmol", "IU")))
+  # Outside the United States it is that panel's title there, as it was
+  expect_equal(tdmEngineConcentrationUnit("amiodarone", defaults, TRUE), "mg/L")
+  # A drug the library does not hold names no unit
+  expect_equal(tdmEngineConcentrationUnit("notADrug"), "concentration")
+})
+
+# The plot as the page draws it for one dose of a drug, and what it shades:
+# one row per shaded rectangle, with the panel it is on (as the panel is
+# titled, on one line) and its lower and upper edges.
+tdmTestBands <- function(drug, band = tdmEngineEdition()$band, maximum = 1440) {
+  defaults <- getDrugDefaultsGlobal()
+  none <- data.frame(Time = numeric(0), Event = character(0))
+  patient <- list(age = 40, weight = 70, height = 170, sex = "male", adjustToFFM = TRUE)
+  DT <- data.frame(Drug = drug, Time = 0, Dose = 1,
+                   Units = tdmEngineDoseUnits(drug, defaults)$default, stringsAsFactors = FALSE)
+  fit <- tdmEngineFit(drug, patient, DT, ET = NULL, observations = NULL, maximum = maximum)
+  drawn <- processdoseTable(DT, none, drawnDrugEntries(fit$drugs, drug), maximum, FALSE)
+  breaks <- axisTimeBreaks(0, maximum, axisTimeStep(0, maximum, "hours"))
+  plot <- simulationPlot(drugs = drawn, events = none, drugDefaults = defaults,
+    eventDefaults = getEventDefaults(), xBreaks = breaks, xLabels = breaks / 60,
+    xAxisLabel = "Time (Hours)", xMaximum = maximum, observations = NULL, typical = band)
+  built <- ggplot2::ggplot_build(plot$plotObject)
+  panels <- gsub("\n", " ", as.character(built$layout$layout$Wrap), fixed = TRUE)
+  out <- data.frame(panel = character(0), ymin = numeric(0), ymax = numeric(0))
+  for (i in seq_along(built$plot$layers)) {
+    if (!inherits(built$plot$layers[[i]]$geom, "GeomRect")) next
+    d <- built$data[[i]]
+    out <- rbind(out, data.frame(panel = panels[as.integer(d$PANEL)], ymin = d$ymin, ymax = d$ymax))
+  }
+  list(bands = unique(out), panels = panels)
+}
+
+test_that("the page shades the therapeutic range, as its introduction says", {
+  # The default edition is TDMEngineR, and its band is the range
+  ed <- tdmEngineEdition()
+  expect_identical(ed$band, "Range")
+  expect_match(paste(ed$intro, collapse = ""), "the therapeutic range", fixed = TRUE)
+  on <- function(b, panel) b$bands[b$bands$panel == panel, c("ymin", "ymax")]
+  # Amiodarone: 1.0 to 2.5 mg/L, where 5% about the typical 1.5 was 1.425 to
+  # 1.575; its metabolite, which has no range, is shaded nowhere above 0
+  amio <- tdmTestBands("amiodarone")
+  expect_equal(unlist(on(amio, "amiodarone (mcg/ml)"), use.names = FALSE), c(1, 2.5))
+  expect_equal(unlist(on(amio, "desethylamiodarone (mcg/ml)"), use.names = FALSE), c(0, 0))
+  # The level's column and the level's panel name one unit
+  expect_true(sprintf("amiodarone (%s)", tdmEngineConcentrationUnit("amiodarone")) %in% amio$panels)
+  # Warfarin: the INR's target, 2 to 3
+  expect_equal(unlist(on(tdmTestBands("warfarin"), "warfarin (INR)"), use.names = FALSE), c(2, 3))
+  # Heparin on bypass: 480 to 600 s.  Its typical value is the range's lower
+  # edge, so 5% about it shaded 456 to 504 s, a quarter of it BELOW the target
+  heparin <- tdmTestBands("heparinCPB")
+  expect_equal(unlist(on(heparin, "heparinCPB (ACT (s))"), use.names = FALSE), c(480, 600))
+  expect_true(sprintf("heparinCPB (%s)", tdmEngineConcentrationUnit("heparinCPB")) %in% heparin$panels)
+  old <- on(tdmTestBands("heparinCPB", band = "Mid"), "heparinCPB (ACT (s))")
+  expect_equal(unlist(old, use.names = FALSE), c(456, 504))
+  # A factor concentrate: 50 to 100 IU/dL, its typical value the UPPER edge,
+  # so 5% about it shaded 95 to 105, half of it above the range
+  factor <- tdmTestBands("humateP")
+  expect_equal(unlist(on(factor, "humateP (IU/dL)"), use.names = FALSE), c(50, 100))
+  expect_true(sprintf("humateP (%s)", tdmEngineConcentrationUnit("humateP")) %in% factor$panels)
+  # A range carried by the metabolite is drawn on the metabolite's panel
+  bupropion <- tdmTestBands("bupropion")
+  expect_equal(unlist(on(bupropion, "hydroxybupropion (ng/ml)"), use.names = FALSE), c(850, 1500))
+  expect_equal(unlist(on(bupropion, "bupropion (ng/ml)"), use.names = FALSE), c(0, 0))
+})
+
+test_that("every drug the page offers has a range for the page to shade", {
+  # The page offers the drugs with a drawn range, so the range is there to
+  # draw: on the drug's own library row, or, where the range is carried by a
+  # metabolite (bupropion's hydroxybupropion), on that metabolite's
+  defaults <- getDrugDefaultsGlobal()
+  tr <- therapeuticRanges()
+  for (d in tdmEngineDrugChoices()) {
+    own <- defaults[defaults$Drug == d, c("Lower", "Upper")]
+    status <- as.character(tr$band_status[tr$drug == d])
+    if ("drawn" %in% status) {
+      expect_true(is.finite(own$Upper) && own$Upper > 0, info = d)
+      expect_true(is.finite(own$Lower) && own$Lower >= 0 && own$Lower < own$Upper, info = d)
+    } else {
+      expect_identical(status, "drawn_on_metabolite", info = d)
+    }
+  }
 })
 
 test_that("the dose units are the drug's own, with a usable default", {
@@ -135,7 +232,7 @@ test_that("a case draws end to end", {
   res <- simulationPlot(drugs = drawn, events = data.frame(Time = numeric(0), Event = character(0)),
     drugDefaults = getDrugDefaultsGlobal(), eventDefaults = getEventDefaults(),
     xBreaks = br, xLabels = br / TIME_UNITS[["days"]], xAxisLabel = "Time (Days)",
-    xMaximum = maxm, observations = s$measurements, typical = "Mid")
+    xMaximum = maxm, observations = s$measurements, typical = tdmEngineEdition()$band)
   expect_s3_class(res$plotObject, "gg")
   expect_true(is.numeric(res$plotHeight) && res$plotHeight > 0)
 })
@@ -274,6 +371,28 @@ test_that("the server wires the grids to the fit", {
     f <- fit()
     expect_false(inherits(f, "tdmError"))
     expect_false(is.null(f$drugs[["amiodarone"]]$bayesian))
+  })
+})
+
+test_that("the levels column asks for a level in the unit the plot is titled in", {
+  header <- function(html) regmatches(html, regexpr("Level \\([^<]*\\)", html))
+  shiny::testServer(tdmEngineServer, {
+    session$setInputs(
+      tdmDrug = "amiodarone", tdmWeight = 70, tdmHeight = 170, tdmAge = 60,
+      tdmSex = "male", tdmAdjustToFFM = TRUE, tdmUnit = "days",
+      tdmPkCV = BAYES_PK_VARIABILITY_DEFAULT, tdmVolCV = BAYES_VOLUME_VARIABILITY_DEFAULT,
+      tdmResCV = BAYES_RESIDUAL_VARIABILITY_DEFAULT)
+    # "Level (mcg)" until 2026-12-30: mcg is a mass, and a level is mcg/mL
+    expect_identical(header(as.character(output$tdmLevelsGrid$html)), "Level (mcg/ml)")
+    # Outside the United States, as before
+    session$setInputs(internationalUnits = TRUE)
+    expect_identical(header(as.character(output$tdmLevelsGrid$html)), "Level (mg/L)")
+    session$setInputs(internationalUnits = FALSE)
+    # A drug whose level is not a concentration at all
+    session$setInputs(tdmDrug = "heparinCPB")
+    expect_identical(header(as.character(output$tdmLevelsGrid$html)), "Level (ACT (s))")
+    session$setInputs(tdmDrug = "humateP")
+    expect_identical(header(as.character(output$tdmLevelsGrid$html)), "Level (IU/dL)")
   })
 })
 

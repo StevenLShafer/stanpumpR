@@ -327,6 +327,8 @@ amiodaroneEdition <- function(stanpumpRUrl = "https://stanpumpr.io/") {
       "amiodarone's level only."),
     levelUnit = "mcg/mL",
     # the whole range, 1.0 to 2.5 mg/L, which is what a level is read against
+    # (TDMEngineR's own since 2026-12-30; said here because this page's words
+    # about the range depend on it)
     band = "Range",
     scheduleStep = AMIODARONE_APP_DOSE_STEP,
     scheduleLevels = AMIODARONE_APP_LEVEL_DAYS * MINS_PER_DAY,

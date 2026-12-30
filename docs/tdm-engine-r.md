@@ -27,11 +27,50 @@ A change to any of these reaches both apps at once. Its tests hold the two to th
 
 *Added 2026-12-30.* The page comes in editions. `tdmEngineEdition()` (`R/tdmEngineApp.R`) is a list of what differs between TDMEngineR and an app for one drug: the name, the drug, the time units, the plot lengths, the sliders' starting values, the plot's band, the schedule's defaults, examples to load and a summary under the estimate. `tdmEngineUI()` and `tdmEngineServer()` take one.
 
-- TDMEngineR is the default edition. Every field's default is what TDMEngineR did before the mechanism existed, and its page was compared byte for byte before and after.
+- TDMEngineR is the default edition. Every field's default is what TDMEngineR did before the mechanism existed, and its page was compared byte for byte before and after. Two things TDMEngineR shows were then changed on purpose, the same day: *The band and the level's unit*, below.
 - **AmiodaroneR** is the first edition for one drug (`R/amiodaroneApp.R`, `docs/amiodarone-r.md`). It is this page with the drug fixed to amiodarone, and a case there may run for five years.
 - A change to this page reaches every edition. A new field takes TDMEngineR's present behavior as its default.
 - An edition that names its own plot lengths ends them, in every unit, at its longest time. `tdmEngineEdition()` refuses one that does not: a unit that ends sooner shows less of a case than another and sets aside a level the other fits (Devin's review of PR 1483). TDMEngineR's own lengths are stanpumpR's (`MAX_TIMES`) and are not checked; in weeks they end at day 364, a day short of its year, which is recorded in `docs/amiodarone-r.md`.
 - The grids write a time with `minutesToDisplayTime()` and read it with `minutesInUnit()` (`tdmEngineGridMinutes()`), so a time shown in another unit comes back as it was kept.
+
+## The band and the level's unit
+
+*Changed 2026-12-30* (Steven L. Shafer: "Fix TDMEngineR's plot band and level label"). Both were found while AmiodaroneR was built on this page.
+
+**The plot shades the therapeutic range.** It shaded 5% either side of the range's typical value, `simulationPlot(typical = "Mid")`, under an introduction that says the plot shows the therapeutic range. For amiodarone that was a band from 1.425 to 1.575 mg/L where the range is 1.0 to 2.5. The default edition's `band` is now `"Range"`, which is also what stanpumpR's own plot opens with.
+
+Before the change every one of the 77 drugs the page offers was drawn both ways, with one dose in its default unit:
+
+- With the range, each draws a band above zero on the panel that carries its range, with no error and no warning. For bupropion that panel is hydroxybupropion's, 850 to 1,500 ng/mL, the range being the metabolite's. A metabolite with no range of its own (desethylamiodarone, norclozapine) is shaded nowhere.
+- With 5% about the typical value, three drugs were shaded partly outside the range the band stood for, because their typical value is the range's edge:
+
+| Drug | Range | What was shaded |
+|---|---|---|
+| heparinCPB (ACT) | 480 to 600 s | 456 to 504 s |
+| humateP | 50 to 100 IU/dL | 95 to 105 IU/dL |
+| vonicogAlfa | 50 to 100 IU/dL | 95 to 105 IU/dL |
+
+An edition can still ask for `"Mid"` or `"none"`.
+
+**The levels column names a unit.** It read "Level (mcg)" for a level in mcg/mL. `tdmEngineConcentrationUnit()` returned the library's `Concentration.Units`, which is a code for the unit and not the unit. It now returns the unit the drug's panel is titled in, from the function that titles it (`plottedUnitText()`, reached through `internationalConcentration()`), so the column and the panel cannot disagree:
+
+| Library code | The column read | It reads now | Drugs offered |
+|---|---|---|---|
+| `mcg` | Level (mcg) | Level (mcg/ml) | 29 |
+| `ng` | Level (ng) | Level (ng/ml) | 35 |
+| `IUdL` | Level (IUdL) | Level (IU/dL) | 7 |
+| `INR` | Level (INR) | Level (INR) | 3 |
+| `ACT` | Level (ACT) | Level (ACT (s)) | 1 |
+| `mgdL` | Level (mgdL) | Level (mg/dL) | 1 |
+| `mmol` | Level (mmol) | Level (mmol/L) | 1 |
+
+With the units used outside the United States the column was already right ("mg/L", or µmol/L and nmol/L for a drug reported in molar units) and has not changed. The schedule dialog already named its target this way.
+
+The number a level is entered as did not change, and neither did any fit: only the words in the column's heading and the band behind the curve.
+
+Not changed: in weeks the plot still ends at day 364, a day short of the year the daily plot and the update reach (`docs/amiodarone-r.md`, *Found on the way*). stanpumpR's own plot has the same lengths.
+
+Tests: `test-tdm-engine-app.R` (the band's edges read off the built plot for amiodarone, warfarin, heparinCPB, humateP and bupropion; the column's heading through the server, in both unit systems; every offered drug's label against the panel's own function).
 
 ## Decided
 

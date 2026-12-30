@@ -66,12 +66,22 @@
 #                 between-patient sliders) and residual
 #   variabilityNote, doseNote, levelNote  a sentence under the sliders, the
 #                 doses grid and the levels grid, or NULL
-#   levelUnit     NULL for the drug's own unit as the library names it, or the
-#                 words the levels grid asks for a level in
+#   levelUnit     NULL for the unit the drug's panel is titled in
+#                 (tdmEngineConcentrationUnit()), or the words the levels grid
+#                 asks for a level in
 #   band          what the plot shades on the drug's panel, one of
-#                 PLOT_TYPICAL_CHOICES: "Mid", 5% either side of the typical
-#                 value, which is what TDMEngineR draws, or "Range", the
-#                 therapeutic range from its lower edge to its upper
+#                 PLOT_TYPICAL_CHOICES: "Range", the therapeutic range from
+#                 its lower edge to its upper, which is what TDMEngineR draws,
+#                 its introduction says and stanpumpR's own plot opens with;
+#                 or "Mid", 5% either side of the typical value.  TDMEngineR
+#                 drew "Mid" until 2026-12-30 (Steven L. Shafer's "Fix
+#                 TDMEngineR's plot band and level label"): a band a tenth of
+#                 the typical value wide where the page promised the range,
+#                 and for three of the 77 drugs offered a band partly outside
+#                 the range it stood for, their typical value being the
+#                 range's edge (heparinCPB's ACT shaded 456 to 504 s against a
+#                 range of 480 to 600; humateP and vonicogAlfa 95 to 105 IU/dL
+#                 against 50 to 100)
 #   scheduleStep  NULL for the schedule's own default dose step, or this
 #                 edition's (the size of a tablet's half, say)
 #   scheduleLevels  NULL for the schedule's own default time between levels,
@@ -96,7 +106,7 @@ tdmEngineEdition <- function(name = "TDMEngineR", drug = NULL,
                              variabilityStep = list(between = BAYES_PK_VARIABILITY_STEP,
                                                     residual = BAYES_RESIDUAL_VARIABILITY_STEP),
                              variabilityNote = NULL, doseNote = NULL, levelNote = NULL,
-                             levelUnit = NULL, band = "Mid", scheduleStep = NULL,
+                             levelUnit = NULL, band = "Range", scheduleStep = NULL,
                              scheduleLevels = NULL, examples = NULL, about = NULL,
                              summary = NULL) {
   units <- intersect(names(TIME_UNITS), units)
@@ -179,18 +189,26 @@ tdmEngineDrugChoices <- function(drugDefaults = getDrugDefaultsGlobal()) {
   sort(intersect(drawn, visibleDrugNames(FALSE, drugDefaults)))
 }
 
-# The drug's plotted concentration unit, for the levels grid's column label
-# and the plot (drugDefaults$Concentration.Units: "mcg/mL", "ng/mL", and for
-# warfarin "INR", for heparinCPB "ACT", which is what a level of those drugs
-# is entered and plotted in).
+# The unit a level of the drug is entered in, as the levels grid's column
+# names it: the unit the drug's panel is titled in (plottedUnitText():
+# "mcg/ml", "ng/ml", "IU/dL", and for warfarin "INR", for heparinCPB
+# "ACT (s)"), which is also what stanpumpR's own panel asks a measured
+# concentration in and what this page's schedule dialog names its target in.
+# With the units used outside the United States (R/internationalUnits.R) it
+# is that panel's title there: "mg/L", or for a drug reported in molar units
+# micromol/L or nmol/L.  One function gives both, so the column and the panel
+# cannot name two units for one number.
+#
+# Until 2026-12-30 the United States' label was the library's own CODE for the
+# unit (drugDefaults$Concentration.Units), which is not a unit: the column
+# read "Level (mcg)" for a level in mcg/mL, "Level (ng)" for ng/mL,
+# "Level (IUdL)" for IU/dL and "Level (mgdL)" for mg/dL (Steven L. Shafer's
+# "Fix TDMEngineR's plot band and level label").
 tdmEngineConcentrationUnit <- function(drug, drugDefaults = getDrugDefaultsGlobal(),
                                        international = FALSE) {
   u <- as.character(drugDefaults$Concentration.Units[drugDefaults$Drug == drug])
   if (length(u) == 0 || is.na(u[1]) || !nzchar(u[1])) return("concentration")
-  # The units used outside the United States (R/internationalUnits.R): what
-  # the levels grid asks for and the plot draws, which for a drug reported in
-  # molar units is micromol/L or nmol/L
-  if (isTRUE(international)) internationalConcentration(u[1], drug, TRUE)$label else u[1]
+  internationalConcentration(u[1], drug, isTRUE(international))$label
 }
 
 # The drug's dose units (a vector, grouped by route) and the default, as the
