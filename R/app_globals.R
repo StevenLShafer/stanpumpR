@@ -115,8 +115,6 @@ bookmarksToExclude <- c(
   "editEventsOK",
   "sendSlide",
   "recipient",
-  "emailComments",
-  "commentSafe",
   "drugEditsOK",
   "editDrugsHTML",
   "editDrugs",

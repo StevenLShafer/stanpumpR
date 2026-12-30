@@ -370,16 +370,24 @@ test_that("a link the page cannot be built from is answered with a page that say
   for (query in c("?_inputs_&maximum=%7B%22a%22%3A%5B1%2C2%5D%7D",
                   "?_inputs_&minimum=%7B%22a%22%3A%5B1%2C2%5D%7D"))
     expect_false(inherits(build(query), "httpResponse"))
-  # The fields it did not try (a checkbox, a choice, a text area): Shiny's
-  # own inputs restore them, so the link is answered with a page saying so
+  # The fields it did not try (a checkbox, a choice, a text box): Shiny's
+  # own inputs restore them, so the link is answered with a page saying so.
+  # The third was the email's comment box, a text area, until that box was
+  # removed on 2026-12-30; the Procedure start is a text box that is always
+  # in the page, and is read first by the same rule (BOOKMARK_TEXT_INPUTS).
   for (query in c("?_inputs_&logY=%5B1%2C2%5D",
                   "?_inputs_&sex=%5B1%2C2%2C3%5D",
-                  "?_inputs_&emailComments=%5B1%2C2%2C3%5D")) {
+                  "?_inputs_&referenceTime=%5B1%2C2%2C3%5D")) {
     page <- build(query)
     expect_s3_class(page, "httpResponse")
     expect_equal(page$status, 400L)
     expect_match(page$content, "This link could not be opened", fixed = TRUE)
   }
+  # A link that names the comment box now names nothing in the page, so the
+  # page is built and the value is restored into no control
+  page <- build("?_inputs_&emailComments=%5B1%2C2%2C3%5D")
+  expect_false(inherits(page, "httpResponse"))
+  expect_no_match(as.character(htmltools::renderTags(page)$html), "emailComments", fixed = TRUE)
   # a readable link, and the plain page, are built as before
   expect_false(inherits(build("?_inputs_&maximum=240&logY=true"), "httpResponse"))
   expect_false(inherits(build(""), "httpResponse"))
@@ -434,8 +442,10 @@ test_that("Email Slide and the patient fields read only single values (F6D, F6E)
   expect_true(isEmailValid("a@b.co"))
   shiny::testServer(app_server, {
     startCarbon(session, fullTable(1))
-    session$setInputs(emailComments = NULL, recipient = "a@b.co", sendSlide = 1)
+    session$setInputs(recipient = "a@b.co", sendSlide = 1)
     expect_false(session$isClosed())
+    # (the comment box these two were found on is gone, 2026-12-30; a page
+    # that sends its inputs all the same is read by nothing)
     session$setInputs(emailComments = c("x", "y"), commentSafe = NULL, sendSlide = 2)
     expect_false(session$isClosed())
     session$setInputs(recipient = c("a@b.co", "c@d.co"), sendSlide = 3)

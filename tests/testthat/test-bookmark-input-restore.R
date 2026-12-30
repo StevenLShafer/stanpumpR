@@ -71,13 +71,14 @@ test_that("anything that is not one ordinary value is left out", {
 })
 
 test_that("a string longer than any control's is left out", {
-  held <- heldDefaults(list(referenceTime = "", emailComments = ""))
+  # (two names no control has: the rule is about the string, not the name)
+  held <- heldDefaults(list(tooLong = "", atTheLimit = ""))
   ok <- strrep("a", MAX_BOOKMARK_INPUT_CHARS)
-  link <- linkInputs(referenceTime = strrep("a", MAX_BOOKMARK_INPUT_CHARS + 1L),
-                     emailComments = ok)
+  link <- linkInputs(tooLong = strrep("a", MAX_BOOKMARK_INPUT_CHARS + 1L),
+                     atTheLimit = ok)
   sent <- restoredInputValues(link, held)
-  expect_identical(names(sent), "emailComments")
-  expect_identical(sent$emailComments, ok)
+  expect_identical(names(sent), "atTheLimit")
+  expect_identical(sent$atTheLimit, ok)
 })
 
 test_that("the time settings are left to the caller", {

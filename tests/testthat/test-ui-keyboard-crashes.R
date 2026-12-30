@@ -16,7 +16,7 @@ keyboardAppInputs <- list(
   plotWidth = 800, yaxisHeight = 200, plasmaLinetype = "blank", effectsiteLinetype = "solid",
   weight = 70, weightUnit = "1", height = 170, heightUnit = "1", age = 40, ageUnit = "1",
   sex = "male", showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE,
-  recipient = "someone@example.com", emailComments = "", commentSafe = FALSE
+  recipient = "someone@example.com"
 )
 
 propofolTable <- function(dose = "2", time = "0") {

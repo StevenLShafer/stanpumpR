@@ -1148,11 +1148,13 @@ app_ui <- function() {
                   tagList(
                     tags$p(class = "micro text-muted mb-2",
                            "All three files, with a link that reopens this simulation."),
+                    # No comment box (Steven L. Shafer, 2026-12-30): whatever
+                    # was typed there was sent, from stanpumpR's own
+                    # account, in the body of the email, so it was a way to
+                    # make stanpumpR mail a patient's identity to anybody.
+                    # See generateBodyText() in R/sendSlide.R; do not add a
+                    # free-text field to this form.
                     textInput("recipient", NULL, "", placeholder = "Enter email address"),
-                    textAreaInput("emailComments", NULL, "", placeholder = "Comments (optional)", rows = 3) |>
-                      addInputAttributes(maxlength = MAX_INPUT_TEXT),
-                    checkboxInput("commentSafe", "This comment does not contain PHI", FALSE) |>
-                      htmltools::tagAppendAttributes(class = "micro"),
                     actionButton("sendSlide", "Send", icon = icon("envelope"), class = "btn-primary")
                   )
                 }
@@ -1393,8 +1395,11 @@ withoutFormRestore <- function(ui) {
 # The page's text inputs.  A text area restores whatever the link holds as
 # its content, and one holding a list or a vector fails only when Shiny
 # writes the page, after app_ui()'s function has returned, so these are read
-# first (the bookmark fuzz of 2026-11-14 found emailComments)
-BOOKMARK_TEXT_INPUTS <- c("referenceTime", "recipient", "emailComments")
+# first (the bookmark fuzz of 2026-11-14 found the email's comment box, the
+# one text area the page was built with, which was removed on 2026-12-30;
+# the text boxes are still read here, which costs nothing and holds for a
+# text area added later)
+BOOKMARK_TEXT_INPUTS <- c("referenceTime", "recipient")
 
 # Is each of `ids` that a link restores one value?  Reading a value here
 # leaves it for the input itself (shiny::restoreInput() marks it used only

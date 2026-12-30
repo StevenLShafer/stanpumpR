@@ -302,13 +302,24 @@ Tests: the `test-paper-review-*.R` files, `test-ui-audit-carbon4-paperreview-api
    spellings (`emailAddressKey()`), and a send that fails before the mail
    server is asked is given back (`forgetEmailSend()`). The counts live in
    memory only.
-2. **The comment is sent only with its attestation ticked for the comment as
-   it stands**, kept on the server.
+2. **The email carries no comment, and its form has no free-text field.**
+   An email is the one place where stanpumpR itself sends what a user typed
+   to a third party, from its own account. Until 2026-12-30 the form had a
+   comment box, sent in the body behind a ticked "no protected health
+   information" box, whose attestation was kept on the server. A tick stops
+   a mistake, not somebody who means it: a patient's identity typed, the box
+   ticked, and stanpumpR's own email forwarded to the patient (Richard
+   Epstein's point; removed on Steven L. Shafer's decision of that day). The
+   box, the tick and the attestation are gone, nothing in `app_server()`
+   reads either input, and `generateBodyText()` has no argument to carry
+   one. What the body says of the patient is the age (held to `MAX_AGE` on
+   the server too), the sex, the weight and the height. Two things in the
+   email still come from the sender; they are in section 6.
 3. **The recipient is never logged.**
 4. **The mail credential exists only in production.** A pull request's
    preview has none.
 
-Tests: `test-security-app-hardening.R`, `test-sendSlide.R`,
+Tests: `test-security-app-hardening.R`, `test-export.R`, `test-sendSlide.R`,
 `test-email-available.R`.
 
 ### 2.9 The Visualizer and its windows
@@ -384,6 +395,7 @@ request that adds one of the following is merged:
 | An observer | No error may leave it. Check, notify, return. |
 | Work that can be long | Bound it before it starts, by a named constant. |
 | Text from outside shown in the page | Write it as text. Never build markup from it. |
+| Anything the email says or attaches | Nothing the sender typed as free text. The Export form has an address and a button and gains no text field (2.8). |
 | A request the page makes | Name its one origin in the policy, and send no credentials and no referrer. |
 | An upload | Accept only a path Shiny's upload wrote. Read, then delete. |
 | A message between windows | Check its origin and its source, and carry a token. |
@@ -504,6 +516,15 @@ here so that the list of defenses above is not read as complete.
   database is young and small, so a clean answer there is weak evidence.
 - **The email limit is per worker**, so a host that runs several workers
   multiplies it. The mail provider's quota is the last line.
+- **Two things in the email still come from its sender** (open: a decision
+  for Steven L. Shafer, asked 2026-12-30 when the comment was removed, 2.8).
+  The salutation repeats the recipient's address, which is whatever passed
+  `isEmailValid()`, in the body as well as in the To: line every email has.
+  And the link is the session's bookmark, built from the session's inputs as
+  the browser sent them, so what a sender puts into a link travels in the
+  link's address. Neither is in the words of the email as the comment was.
+  A number cannot be closed at all: a dose or a time is whatever number was
+  entered.
 - **A hand-made Visualizer run file with implausible values is drawn**, and
   the messages between Visualizer windows that play in step carry no token
   for the run: they are checked by origin and by source.

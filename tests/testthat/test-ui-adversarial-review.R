@@ -287,7 +287,7 @@ test_that("Suggest Dosing and Email Slide say why the simulation cannot run (fin
     expect_equal(spinner$shown, 0)
     expect_match(tail(errorsShown(sent), 1), "Suggest Dosing cannot run: .*Age")
 
-    session$setInputs(recipient = "user@example.com", emailComments = "", commentSafe = FALSE)
+    session$setInputs(recipient = "user@example.com")
     session$setInputs(sendSlide = 1)
     expect_false(session$isClosed())
     expect_match(tail(alerts, 1), "Age")

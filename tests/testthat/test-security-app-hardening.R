@@ -99,6 +99,30 @@ test_that("a table goes to the server's log as its size only", {
   expect_false(any(grepl("outputComments\\([^)]*recipient", src)))
 })
 
+test_that("the email has no free-text field: no comment box, and nothing reads one", {
+  # Until 2026-12-30 the Export panel had a comment box, sent in the body of
+  # the email behind a ticked "no PHI" box.  The hostile case is not a typing
+  # mistake but somebody who means it: a patient's identity typed, the box
+  # ticked, and stanpumpR's own email forwarded to the patient (Richard
+  # Epstein's point; removed on Steven L. Shafer's decision of that day).
+  # The form: an address and a button, with mail configured
+  old <- .sprglobals$config
+  on.exit(.sprglobals$config <- old, add = TRUE)
+  .sprglobals$config <- modifyList(DEFAULT_CONFIG, list(email_username = "u@example.org", email_password = "p"))
+  html <- as.character(htmltools::renderTags(app_ui()(list()))$html)
+  expect_match(html, "id=\"recipient\"", fixed = TRUE)
+  expect_no_match(html, "<textarea", fixed = TRUE)
+  expect_no_match(html, "emailComments|commentSafe")
+  # The server: no code reads either input, so one a page forges goes nowhere
+  # (the names of the calls, so a comment that mentions them does not count)
+  expect_false(any(c("emailComments", "commentSafe") %in% all.names(body(app_server))))
+  # The body: no argument to carry one, and no heading to put it under
+  expect_setequal(names(formals(generateBodyText)),
+                  c("recipient", "values", "ageUnit", "weightUnit", "heightUnit", "url"))
+  expect_false(any(c("comments", "comment") %in% all.names(body(generateBodyText))))
+  expect_false(any(c("comments", "comment") %in% all.names(body(generateEmail))))
+})
+
 test_that("Email Slide is bounded across sessions, per worker and per recipient", {
   old <- .emailSends$log
   on.exit(.emailSends$log <- old)

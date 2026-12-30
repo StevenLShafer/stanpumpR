@@ -3619,10 +3619,10 @@ app_server <- function(input, output, session) {
 
   # What the workbook and the email say about the simulation: the patient,
   # the doses, the options that change what was simulated, and the time
-  # units.  `comments` is the email's; a download has none.
-  exportValues <- function(comments = "") {
+  # units.  Nothing in it is text the sender typed: the email's comment,
+  # which was, is gone (2026-12-30; generateBodyText() in R/sendSlide.R).
+  exportValues <- function() {
     list(
-      comments = comments,
       DT = doseTableClean(),
       url = url(),
       ageUnit = ageUnit(),
@@ -3727,41 +3727,20 @@ app_server <- function(input, output, session) {
   })
 
   # Email: the three files, with a link that reopens the simulation.
-  # The comments as one string: a value no text box sends (NULL, a vector)
-  # is none.  Read as it came, the checks below stopped on it and ended the
-  # session (Carbon's UI audit, 2026-11-14, F6D).
-  emailComments <- function() asScalarString(input$emailComments)
-
-  # The attestation is about the comment as it stands: an edit unticks it,
-  # so a comment changed after the box was ticked (a patient's name added)
-  # is never sent on the earlier promise (Carbon's repository audit,
-  # 2026-11-18).
-  # The untick is a message to the browser, so input$commentSafe stays TRUE
-  # until the browser answers: an edited comment and a click of Send that
-  # reached the server together were sent on the earlier promise.  So the
-  # server also keeps the comment the box was ticked for, and Send needs the
-  # comment as it stands to be that one (Carbon's second repository audit,
-  # 2026-11-19, A2-F15).
-  lastComment <- reactiveVal("")
-  attestedComment <- reactiveVal(NULL)
-  observeEvent(input$emailComments, {
-    comment <- emailComments()
-    shinyjs::toggle("commentSafe", condition = nzchar(comment))
-    if (!identical(comment, lastComment())) {
-      lastComment(comment)
-      attestedComment(NULL)
-      if (isTRUE(input$commentSafe)) updateCheckboxInput(session, "commentSafe", value = FALSE)
-    }
-  })
-  observeEvent(input$commentSafe, {
-    attestedComment(if (isTRUE(input$commentSafe)) emailComments() else NULL)
-  }, ignoreNULL = FALSE, ignoreInit = TRUE)
-  commentAttested <- function() {
-    comment <- emailComments()
-    !nzchar(comment) ||
-      (isTRUE(input$commentSafe) && identical(attestedComment(), comment))
-  }
-
+  #
+  # The form is an address and a button.  Until 2026-12-30 it also had a
+  # comment box, with a box to tick saying the comment held no protected
+  # health information, and whatever was typed there was sent in the body of
+  # the email.  Richard Epstein pointed out what the tick could not stop:
+  # somebody who meant harm could type a patient's identity, tick the box,
+  # send it, and forward stanpumpR's own email to the patient, whose
+  # complaint would be about stanpumpR and the university it names.  Steven
+  # L. Shafer, that day: "It's not worth this risk, which I never
+  # considered.  Let's remove the 'text' field from the email dialog."  So
+  # there is no comment: nothing reads input$emailComments or
+  # input$commentSafe, so one a page forges goes nowhere, and the
+  # attestation's own machinery went with them.  Do not add a free-text
+  # field to this form.
   observe({
     shinyjs::toggleState("sendSlide", condition = isEmailValid(input$recipient))
   })
@@ -3779,10 +3758,6 @@ app_server <- function(input, output, session) {
         error <- EMAIL_UNAVAILABLE_MESSAGE
       } else if (!isEmailValid(input$recipient)) {
         error <- "Please enter a valid recipient email address."
-      } else if (!commentAttested()) {
-        error <- "Please click the box confirming there is no PHI in the comments."
-      } else if (nchar(emailComments()) > MAX_INPUT_TEXT) {
-        error <- glue::glue("Comment is too long, please limit to {MAX_INPUT_TEXT} characters.")
       } else if (emailSendCount() >= EMAIL_SESSION_LIMIT) {
         error <- "This session has reached its email limit."
       } else if (!is.null(emailRateProblem(input$recipient))) {
@@ -3796,7 +3771,7 @@ app_server <- function(input, output, session) {
         return()
       }
 
-      values <- exportValues(comments = emailComments())
+      values <- exportValues()
 
       recordEmailSend(input$recipient)
       shinycssloaders::showPageSpinner(background = "#FFFFFFEE", caption = "Sending email...")

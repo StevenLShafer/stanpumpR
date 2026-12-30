@@ -156,7 +156,7 @@ test_that("the deck has the whole plot on the first slide and then one slide per
   )
   built <- slideTestPlot(doseTable, plotEvents = FALSE)
   values <- list(
-    DT = doseTable, url = "http://example.com", comments = "",
+    DT = doseTable, url = "http://example.com",
     age = 50, ageUnit = 1, weight = 70, weightUnit = 1, height = 170, heightUnit = 1,
     sex = "male", pregnant = FALSE, adjustToFFM = TRUE,
     osmolality = NULL, creatinine = NULL,

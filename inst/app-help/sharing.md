@@ -45,7 +45,7 @@ For a case you must not lose at all, email it to yourself from the Export panel 
 ## What is not included
 
 - Which help page you were reading
-- Anything typed into the Export panel's email
+- The address typed into the Export panel's email
 
 ## The URL in an emailed slide
 
