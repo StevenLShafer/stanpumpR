@@ -214,7 +214,9 @@ test_that("TDMEngineR's page is the default edition's, and is as it was", {
                         volume = BAYES_VOLUME_VARIABILITY_DEFAULT,
                         residual = BAYES_RESIDUAL_VARIABILITY_DEFAULT))
   expect_null(ed$examples); expect_null(ed$summary); expect_null(ed$about)
-  expect_identical(ed$band, "Mid"); expect_equal(ed$ahead, 0)
+  # the range, as its introduction says (5% about the typical value until
+  # 2026-12-30, test-tdm-engine-app.R)
+  expect_identical(ed$band, "Range"); expect_equal(ed$ahead, 0)
   rendered <- htmltools::renderTags(tdmEngineUI())
   page <- paste(rendered$head, rendered$html)
   expect_match(page, "<title>TDMEngineR</title>", fixed = TRUE)
@@ -724,7 +726,7 @@ test_that("the server fits a case entered in its grids, over two years", {
   })
 })
 
-test_that("the plot is asked for the whole range on an axis of years, and TDMEngineR's as before", {
+test_that("the plot is asked for the whole range on an axis of years, and TDMEngineR's on its own of a year", {
   # What each page hands simulationPlot(): recorded, and an empty plot returned
   asked <- NULL
   local_mocked_bindings(simulationPlot = function(..., xBreaks, xMaximum, typical, observations) {
@@ -749,8 +751,8 @@ test_that("the plot is asked for the whole range on an axis of years, and TDMEng
   shiny::testServer(tdmEngineServer, {
     do.call(session$setInputs, c(list(tdmDrug = "amiodarone"), inputs))
     output$tdmPlot
-    # TDMEngineR: 5% about the typical value, and its own longest plot, a year
-    expect_identical(asked$typical, "Mid")
+    # TDMEngineR: the range too, and its own longest plot, a year
+    expect_identical(asked$typical, "Range")
     expect_equal(asked$xMaximum, 365 * 1440)
     expect_equal(asked$xBreaks / 1440, seq(0, 360, by = 30))
   })

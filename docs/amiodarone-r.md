@@ -28,7 +28,7 @@ AmiodaroneR is therapeutic drug monitoring for long-term oral amiodarone on a pa
 | Longest case | one year | five years |
 | Time units | minutes, hours, days, weeks; opens in hours | days and weeks; opens in days |
 | Variability sliders start at | 35%, 35%, 23%, the library's medians | 33%, 100%, 29%, amiodarone's own |
-| The plot shades | 5% either side of the typical value | the whole range, 1.0 to 2.5 mg/L |
+| The plot shades | the therapeutic range (5% either side of the typical value until 2026-12-30) | the whole range, 1.0 to 2.5 mg/L |
 | The plot runs | a tenth past the last entry | at least half a year past it |
 | Suggest a schedule rounds to | a step taken from the dose running | 100 mg/day, half of the scored 200 mg tablet |
 | Suggest a schedule draws a level | every week (an oral drug) | every four weeks |
@@ -130,9 +130,13 @@ Each is one constant or one line, and each has the value Claude chose so that th
 
 ## Found on the way, in TDMEngineR
 
-Three are in the page AmiodaroneR shares, are left as they are in TDMEngineR, and are set right for this edition only:
-- **Its plot shades 5% either side of the typical value**, where its own introduction says the plot shows the therapeutic range, and where stanpumpR's default is the range.
-- **Its levels grid asks for a level in "mcg"**, the library's name for the unit, where the unit is mcg/mL.
+Three were in the page AmiodaroneR shares and were at first set right for this edition only.
+
+Two were then set right in TDMEngineR too, the same day (Steven L. Shafer, 2026-12-30: "Fix TDMEngineR's plot band and level label"; `docs/tdm-engine-r.md`, *The band and the level's unit*):
+- **Its plot shaded 5% either side of the typical value**, where its own introduction says the plot shows the therapeutic range, and where stanpumpR's default is the range. It now shades the range.
+- **Its levels grid asked for a level in "mcg"**, the library's code for the unit, where the unit is mcg/mL. It now names the unit its panel is titled in. AmiodaroneR keeps its own words for it, "mcg/mL".
+
+One is left as it is:
 - **In weeks its plot ends at day 364**, a day short of the year its daily plot and its update reach (`MAX_TIMES`: 52 weeks against 365 days). A level entered for day 365 is fitted while the page is in days and set aside, as after the end of the plot, once it is in weeks (run on 2026-12-30: three levels used in days, two in weeks). This is the flaw Devin's review found in AmiodaroneR, one day wide where AmiodaroneR's was five.
 
 One was fixed for both, being in the code they share:
