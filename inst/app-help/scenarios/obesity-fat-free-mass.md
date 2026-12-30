@@ -10,4 +10,4 @@ A 120 kg, 170 cm man given fentanyl 2 mcg/kg and sufentanil 0.2 mcg/kg, both per
 
 ## Background
 
-[Scaling to fat-free mass](help:models/fat-free-mass) explains why clearance tracks lean tissue, how the scaling is anchored to the reference man, and which models it affects. Propofol and remifentanil would not respond to the switch, because they already carry fat-free mass inside their models.
+[Scaling to fat-free mass](help:models/fat-free-mass) explains why clearance tracks lean tissue, how the scaling is anchored to the reference man, and which models it affects. Propofol and remifentanil would not respond to the switch, because they already carry fat-free mass inside their models. [A five-year-old: adult models scaled to fat-free mass](help:scenarios/child-fat-free-mass) shows the same scaling in a child.

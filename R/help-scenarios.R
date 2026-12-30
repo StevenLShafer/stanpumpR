@@ -921,6 +921,29 @@ helpScenarioDefinitions <- function() {
       ),
       maximum = 240, plasmaLinetype = "dashed"
     ),
+    # Two models fitted in ADULTS, scaled to a child by fat-free mass:
+    # ketamine's (Ihmsen 2001, ten men, published per kilogram) and
+    # midazolam's (Buhrer 1990, five men, one set of values for every
+    # patient).  With the switch off the two published scalings do opposite
+    # things with a 20 kg boy, as fentanyl's and sufentanil's do with the
+    # 120 kg man above.  Every number its page quotes is recomputed by
+    # tests/testthat/test-child-fat-free-mass-scenario.R.  (Claude Code,
+    # 2026-12-30, at the request of Steven L. Shafer, for his letter asking
+    # the authors of the fat-free mass equations to comment on the scaling.)
+    helpScenario(
+      "child-fat-free-mass",
+      "A five-year-old: adult models scaled to fat-free mass",
+      "Special populations",
+      "Per-kilogram boluses of ketamine and midazolam in a 20 kg boy, with two models fitted in adults scaled to his fat-free mass; untick the box to see what each published model does with a child.",
+      age = 5, weight = 20, height = 110, sex = SEX_MALE,
+      doses = helpDoses(
+        c("ketamine", 0, 1, "mg/kg"),
+        c("midazolam", 0, 0.05, "mg/kg")
+      ),
+      # The effect-site lines alone: the page quotes them, and the plasma
+      # spike of a bolus would set each panel's axis
+      maximum = 120
+    ),
     helpScenario(
       "james-lean-body-mass",
       "Obesity: the James lean body mass in the Schnider and Minto models",
