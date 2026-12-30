@@ -120,7 +120,7 @@ def main(argv):
         names = names[:limit]
 
     missing, wrong_size, wrong_hash, ok, repaired = [], [], [], 0, 0
-    verified_stats = {}      # only what this run actually hashed and matched may be written back
+    verified_stats = {}      # name -> (size, mtime_ms, hash) for what this run hashed and matched
     started = time.time()
     for i, name in enumerate(names, 1):
         path = os.path.join(ARCH, name)
@@ -139,7 +139,7 @@ def main(argv):
                 continue
             stamp = st.st_mtime_ns // 1_000_000
             if repair:
-                verified_stats[name] = (st.st_size, stamp)
+                verified_stats[name] = (st.st_size, stamp, got)
                 if rec.get("mtime_ms") != stamp:
                     repaired += 1
         ok += 1
@@ -180,10 +180,25 @@ def main(argv):
         # Only the files hashed and matched in THIS run.  Writing the whole baseline back would
         # restore PRE-MOVE times over entries an earlier full run had already repaired, which with
         # --limit would undo thousands of them (Devin, same review).
-        for n, (size, stamp) in verified_stats.items():
-            if n in live and isinstance(live[n], dict):
-                live[n]["mtime_ms"] = stamp
-                live[n]["size"] = size
+        #
+        # And only where the live record already holds the hash this run verified.  A record that
+        # holds a DIFFERENT hash describes different bytes -- the source changed after the baseline
+        # was taken and the cache was read again before _build was copied -- and stamping it would
+        # make pdf_cache.py trust that hash for the bytes actually on disk, so a later real change
+        # could read as none (CodeRabbit on PR #1487).  Such a record keeps its old stamp, which is
+        # what makes pdf_cache.py read the file again and correct itself.
+        left = 0
+        for n, (size, stamp, digest) in verified_stats.items():
+            if n not in live or not isinstance(live[n], dict):
+                continue
+            if live[n].get("sha256") != digest:
+                left += 1
+                continue
+            live[n]["mtime_ms"] = stamp
+            live[n]["size"] = size
+        if left:
+            print("  %d record(s) left for pdf_cache.py to re-read: the cached hash is not the one "
+                  "verified here" % left)
         fd, tmp = tempfile.mkstemp(dir=HERE, suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(live, f, indent=0, sort_keys=True)
