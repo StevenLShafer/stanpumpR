@@ -170,7 +170,9 @@ test('a name the page has not is said, and the page opens as it always does', as
   assert.equal(s.heading, 'TDMEngineR');
   assert.equal(s.title, 'TDMEngineR');
   assert.equal(s.menu, true, 'the page offers its drugs');
-  assert.match(s.notice, /^TDMEngineR has no drug named "cefazolim"\. The nearest name in stanpumpR's library is cefazolin , which TDMEngineR does not offer/);
+  // read as the page shows it: no blank before the comma that follows the name
+  assert.match(s.notice, /^TDMEngineR has no drug named "cefazolim"\. The nearest name in stanpumpR's library is cefazolin, which TDMEngineR does not offer/);
+  assert.match(s.notice, /library: stanpumpR\. Choose a drug below\.$/);
   assert.ok(!s.noticeLinks.some(h => /drug=/.test(h)), 'nothing is offered that the page cannot open');
   assert.deepEqual(page.pageErrors, []);
   await page.close();
@@ -180,7 +182,7 @@ test('a name the page has not is said, and the page opens as it always does', as
   page = await open(context, '?drug=tacrolimis');
   s = await shown(page);
   assert.equal(s.heading, 'TDMEngineR');
-  assert.match(s.notice, /Did you mean tacrolimus \?/);
+  assert.match(s.notice, /Did you mean tacrolimus\? Choose a drug below\.$/);
   assert.deepEqual(s.noticeLinks, ['?drug=tacrolimus']);
   await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.click('.tdm-notice a')]);
   await page.waitForFunction(() => (document.querySelector('.tdm-side h3') || {}).textContent === 'TDMEngineR: tacrolimus',

@@ -797,9 +797,9 @@ tdmEngineDrugAbout <- function(drug, stanpumpRUrl = "https://stanpumpr.io/") {
     shiny::p(class = "small",
       "The model, its source and its therapeutic range are stanpumpR's: ",
       shiny::tags$a(href = page, target = "_blank", rel = "noopener noreferrer",
-                    paste0(drug, " in stanpumpR's help")), "."),
+                    paste0(drug, " in stanpumpR's help"), .noWS = "after"), "."),
     shiny::p(class = "small",
-      shiny::tags$a(href = "./", "TDMEngineR for another drug"), "."))
+      shiny::tags$a(href = "./", "TDMEngineR for another drug", .noWS = "after"), "."))
 }
 
 # The edition of the page for one of the drugs it offers, made from data: the
@@ -927,8 +927,11 @@ tdmEngineLinkSuggestions <- function(asked, names, most = TDM_LINK_SUGGESTIONS, 
 # where it is name-shaped, and as text.
 tdmEngineLinkNotice <- function(asked, offered, drugDefaults = getDrugDefaultsGlobal(),
                                 stanpumpRUrl = "https://stanpumpr.io/") {
+  # (.noWS: a tag's children are written a line each, which a browser shows as
+  # a blank, and a link here is followed by a comma, a full stop or a question
+  # mark)
   linkTo <- function(name)
-    shiny::tags$a(href = paste0("?", TDM_LINK_PARAMETER, "=", name), name)
+    shiny::tags$a(href = paste0("?", TDM_LINK_PARAMETER, "=", name), name, .noWS = "after")
   listed <- function(names) {
     parts <- list()
     for (i in seq_along(names))
@@ -941,7 +944,7 @@ tdmEngineLinkNotice <- function(asked, offered, drugDefaults = getDrugDefaultsGl
   inStanpumpR <- shiny::tagList(
     "stanpumpR's Therapeutic Drug Monitoring panel fits measured levels of any drug in its library: ",
     shiny::tags$a(href = sub("[?#].*$", "", stanpumpRUrl), target = "_blank",
-                  rel = "noopener noreferrer", "stanpumpR"), ".")
+                  rel = "noopener noreferrer", "stanpumpR", .noWS = "after"), ".")
   choose <- shiny::p("Choose a drug below.")
   box <- function(...) shiny::div(class = "tdm-notice", role = "alert", ...)
   if (!tdmEngineLinkNameShaped(asked))
@@ -953,8 +956,8 @@ tdmEngineLinkNotice <- function(asked, offered, drugDefaults = getDrugDefaultsGl
   if (!is.null(inLibrary))
     return(box(
       shiny::p(shiny::tags$strong(paste0("TDMEngineR does not offer ", inLibrary, "."))),
-      shiny::p(inLibrary, " is in stanpumpR's library, but no therapeutic range is drawn for it. ",
-               notOffered),
+      shiny::p(paste0(inLibrary, " is in stanpumpR's library, but no therapeutic range is drawn ",
+                      "for it. ", notOffered)),
       # "heparin" is not offered, and heparinCPB is
       if (length(near)) do.call(shiny::p, c(list("It does offer "), listed(near), list("."))),
       shiny::p(inStanpumpR),
@@ -972,8 +975,9 @@ tdmEngineLinkNotice <- function(asked, offered, drugDefaults = getDrugDefaultsGl
     shiny::p(shiny::tags$strong(paste0("TDMEngineR has no drug named \"", asked, "\"."))),
     if (length(near)) do.call(shiny::p, c(list("Did you mean "), listed(near), list("?"))),
     if (!is.null(beyond))
-      shiny::p("The nearest name in stanpumpR's library is ", beyond,
-               ", which TDMEngineR does not offer: no therapeutic range is drawn for it. ", inStanpumpR),
+      shiny::p(paste0("The nearest name in stanpumpR's library is ", beyond,
+                      ", which TDMEngineR does not offer: no therapeutic range is drawn for it. "),
+               inStanpumpR),
     choose)
 }
 
@@ -1287,7 +1291,7 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       if (is.null(d)) return(NULL)
       shiny::p(class = "small",
         shiny::tags$a(href = paste0("?", TDM_LINK_PARAMETER, "=", d),
-                      paste0("A page for ", d, " alone")),
+                      paste0("A page for ", d, " alone"), .noWS = "after"),
         ": this page with the drug fixed, for a bookmark or a link.")
     })
   # The unit the times are in: one the edition offers, else the one it opens in

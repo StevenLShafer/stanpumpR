@@ -16,9 +16,14 @@ linkServer <- function(drug) {
   server
 }
 
-# The text of a notice, its tags and runs of blanks gone
+# The text of a notice as a browser shows it: its tags gone, and every run of
+# blanks, line ends included, one blank
 linkNoticeText <- function(notice)
-  trimws(gsub("\\s+", " ", gsub("<[^>]+>", " ", as.character(notice))))
+  trimws(gsub("\\s+", " ", gsub("<[^>]+>", "", as.character(notice))))
+
+# No blank between a link and the punctuation after it.  htmltools writes a
+# tag's children a line each, which a browser shows as a blank: "tacrolimus ?"
+linkPunctuated <- function(html) !grepl("</a>\\s+[?.,:;]", as.character(html))
 
 # One drug's rows for a registry that stands in for the package's
 linkRegistry <- function(drug, parameter, value, scale = "cv_percent",
@@ -131,6 +136,9 @@ test_that("a drug page's address for stanpumpR loses its query and is the help p
   about <- as.character(tdmEngineDrugAbout("tacrolimus", "https://example.org/app/?x=1#y"))
   expect_match(about, 'href="https://example.org/app/?help=drugs/tacrolimus"', fixed = TRUE)
   expect_match(about, 'rel="noopener noreferrer"', fixed = TRUE)
+  # a link's full stop follows it with no blank between
+  expect_true(linkPunctuated(about))
+  expect_match(about, "TDMEngineR for another drug</a>.", fixed = TRUE)
 })
 
 # ---- The starting priors -------------------------------------------------
@@ -488,8 +496,10 @@ test_that("a misspelled name is said, with the nearest the page has, and never o
   expect_null(typo$drug)
   expect_null(typo$edition)
   expect_identical(linkNoticeText(typo$notice), paste(
-    "TDMEngineR has no drug named \"tacrolimis\". Did you mean tacrolimus ?",
+    "TDMEngineR has no drug named \"tacrolimis\". Did you mean tacrolimus?",
     "Choose a drug below."))
+  expect_true(linkPunctuated(typo$notice))
+  expect_match(as.character(typo$notice), "tacrolimus</a>?", fixed = TRUE)
   expect_match(as.character(typo$notice), '<a href="?drug=tacrolimus">tacrolimus</a>', fixed = TRUE)
   expect_match(as.character(typo$notice), 'role="alert"', fixed = TRUE)
 
@@ -501,8 +511,9 @@ test_that("a misspelled name is said, with the nearest the page has, and never o
   expect_identical(levo[1], "levodopa")
   expect_lte(length(tdmEngineLinkSuggestions("a", tdmEngineDrugChoices())), TDM_LINK_SUGGESTIONS)
   expect_match(linkNoticeText(tdmEngineLink("?drug=levo")$notice),
-               "Did you mean levodopa , levodopaSimon , levodopaIntestinalGel or levodopaEntacaponeIntestinalGel ?",
+               "Did you mean levodopa, levodopaSimon, levodopaIntestinalGel or levodopaEntacaponeIntestinalGel?",
                fixed = TRUE)
+  expect_true(linkPunctuated(tdmEngineLink("?drug=levo")$notice))
   # nothing near: nothing suggested
   expect_identical(linkNoticeText(tdmEngineLink("?drug=zzzzzz")$notice),
                    "TDMEngineR has no drug named \"zzzzzz\". Choose a drug below.")
@@ -517,16 +528,18 @@ test_that("a drug of the library that the page does not offer is said to be one"
   expect_null(typed$edition)
   expect_identical(linkNoticeText(typed$notice), paste(
     "TDMEngineR has no drug named \"cefazolim\". The nearest name in stanpumpR's library is",
-    "cefazolin , which TDMEngineR does not offer: no therapeutic range is drawn for it.",
+    "cefazolin, which TDMEngineR does not offer: no therapeutic range is drawn for it.",
     "stanpumpR's Therapeutic Drug Monitoring panel fits measured levels of any drug in its",
-    "library: stanpumpR . Choose a drug below."))
+    "library: stanpumpR. Choose a drug below."))
+  expect_true(linkPunctuated(typed$notice))
   meant <- tdmEngineLink("?drug=Cefazolin", "https://stanpumpr.io/?x=1")
   expect_null(meant$edition)
   expect_identical(linkNoticeText(meant$notice), paste(
     "TDMEngineR does not offer cefazolin. cefazolin is in stanpumpR's library, but no",
     "therapeutic range is drawn for it. TDMEngineR offers the drugs that have a therapeutic",
     "range to read a level against. stanpumpR's Therapeutic Drug Monitoring panel fits measured",
-    "levels of any drug in its library: stanpumpR . Choose a drug below."))
+    "levels of any drug in its library: stanpumpR. Choose a drug below."))
+  expect_true(linkPunctuated(meant$notice))
   expect_match(as.character(meant$notice), 'href="https://stanpumpr.io/"', fixed = TRUE)
   # no link opens what the page does not offer
   expect_false(grepl("?drug=cefazolin", as.character(meant$notice), fixed = TRUE))
@@ -534,7 +547,8 @@ test_that("a drug of the library that the page does not offer is said to be one"
 
   # heparin is not offered, and heparinCPB is
   expect_match(linkNoticeText(tdmEngineLink("?drug=heparin")$notice),
-               "TDMEngineR does not offer heparin. .* It does offer heparinCPB \\.")
+               "TDMEngineR does not offer heparin\\. .* It does offer heparinCPB\\. ")
+  expect_true(linkPunctuated(tdmEngineLink("?drug=heparin")$notice))
   # a far name of the library is not put forward for a near miss of nothing
   expect_false(grepl("codeine", linkNoticeText(tdmEngineLink("?drug=cocaine")$notice), fixed = TRUE))
   # a model the program chooses for the patient, and a hidden drug, are no drugs here
@@ -677,7 +691,7 @@ test_that("the page that offers every drug links to the page for the one chosen"
   shiny::testServer(server, {
     session$setInputs(tdmDrug = "tacrolimus")
     link <- as.character(output$tdmDrugLink$html)
-    expect_match(link, '<a href="?drug=tacrolimus">A page for tacrolimus alone</a>', fixed = TRUE)
+    expect_match(link, '<a href="?drug=tacrolimus">A page for tacrolimus alone</a>:', fixed = TRUE)
     session$setInputs(tdmDrug = "digoxinIV")
     expect_match(as.character(output$tdmDrugLink$html), 'href="?drug=digoxinIV"', fixed = TRUE)
     # a forged choice is no drug, and gets no link
