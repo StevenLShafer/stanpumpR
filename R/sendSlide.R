@@ -554,9 +554,17 @@ writeWorkbook <- function(values, allResults, plotResults, drugs, file) {
     " weighing ", values$weight / values$weightUnit, " ",weightUnit,
     " and ", values$height / values$heightUnit, " ", heightUnit, " tall.</p><p>&nbsp;</p>",
     plotTimeText(values$maximum, values$timeUnit),
-    if (nzchar(url)) paste0(
-      "<p>You should be able to reload the file from ",
-      "<a href=\"",htmltools::htmlEscape(url, attribute = TRUE),"\">stanpumpR</a>.</p><p>&nbsp;</p>"),
+    if (nzchar(url)) {
+      link <- paste0("<a href=\"", htmltools::htmlEscape(url, attribute = TRUE), "\">stanpumpR</a>")
+      if (emailLinkHasCase(url)) {
+        paste0("<p>You should be able to reload the file from ", link, ".</p><p>&nbsp;</p>")
+      } else {
+        # the plain address: the case could not be sent (emailLink())
+        paste0("<p>This simulation could not be carried in a link, so the link to ", link,
+               " opens the program without it. The attached spreadsheet records what was entered.",
+               "</p><p>&nbsp;</p>")
+      }
+    },
     "<p>If you have any questions or suggestions, please just reply to this e-mail. This is an early release of stanpumpR. ",
     "If you encounter any errors or crashes, please also contact me at steven.shafer@stanford.edu.</p><p>&nbsp;</p>",
     "<p>Thank you for using stanpumpR.</p><p>&nbsp;</p>",

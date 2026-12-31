@@ -285,8 +285,9 @@ emailLinkQuery <- function(url, controls, drugDefaults, eventDefaults)
 #' @param base the address this deployment is reached at (emailLinkBase())
 #' @param controls,drugDefaults,eventDefaults as emailLinkQuery()
 #' @returns the link, the plain address where the bookmark has no case the
-#'   server can vouch for, or "" where no address is configured, which the
-#'   email then says nothing of (generateBodyText())
+#'   server can vouch for or the link would be longer than the server opens,
+#'   or "" where no address is configured, which the email then says nothing
+#'   of (generateBodyText())
 #' @noRd
 emailLink <- function(url, base = emailLinkBase(), controls = pageControls(),
                       drugDefaults = getDrugDefaultsGlobal(),
@@ -296,5 +297,32 @@ emailLink <- function(url, base = emailLinkBase(), controls = pageControls(),
   # Whatever goes wrong, the answer is less of a link, never the bookmark
   query <- tryCatch(emailLinkQuery(url, controls, drugDefaults, eventDefaults),
                     error = function(e) "")
-  if (nzchar(query)) paste0(base, "?", query) else base
+  if (!nzchar(query)) return(base)
+  link <- paste0(base, "?", query)
+  # A link longer than the server opens is answered 414 and reopens nothing
+  # (MAX_BOOKMARK_URL_CHARS), so it is not sent: the session's own bookmark is
+  # held to that length at its own address (bookmarkForAddressBar()), and this
+  # deployment's may be the longer of the two, by up to EMAIL_LINK_BASE_MAX.
+  # A case 7,872 characters long at the session's address was 8,031 at a
+  # configured one of 181 (CodeRabbit on PR 1496, reproduced first).  Counted
+  # in bytes, which is what a request line is measured in and which never
+  # fails on text that is not valid in the session's encoding.
+  if (nchar(link, type = "bytes") > MAX_BOOKMARK_URL_CHARS) return(base)
+  link
+}
+
+#' Does an email's link reopen the case?
+#'
+#' emailLink() answers the configured address alone where it cannot send the
+#' case, and that address, which emailLinkBase() holds to one with no query,
+#' opens the program with nothing in it.  The email says which it has
+#' (generateBodyText()): "you should be able to reload the file" beside a link
+#' that reopens nothing is a false statement over the author's name.
+#'
+#' @param link emailLink()'s answer
+#' @returns TRUE where the link carries a case
+#' @noRd
+emailLinkHasCase <- function(link)
+{
+  grepl("?", asScalarString(link), fixed = TRUE)
 }

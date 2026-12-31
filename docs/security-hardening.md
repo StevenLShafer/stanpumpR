@@ -346,7 +346,12 @@ Tests: the `test-paper-review-*.R` files, `test-ui-audit-carbon4-paperreview-api
      where it is stored: a measured level's drug is a grid's cell.
    A part is kept as written or left out, never rewritten; without its dose
    table a link reopens no case, so the email then carries the plain
-   address. The address bar, the kept case and Reload this case are the
+   address, and so does one whose link at the configured address would be
+   longer than the server opens (`MAX_BOOKMARK_URL_CHARS`: the session's
+   bookmark is held to that length at its own address, which may be the
+   shorter). The email says which it has (`emailLinkHasCase()`): it promises
+   a reload only beside a link that carries the case. The address bar, the
+   kept case and Reload this case are the
    sender's own browser showing the sender's own session, and are not
    changed.
 5. **The recipient is never logged.**

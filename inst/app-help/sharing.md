@@ -30,7 +30,7 @@ The band is news rather than something to act on, so the amber band above wins t
 
 The warning is read from a file in stanpumpR's public source repository, which the page looks at every few minutes, so that announcing an installation does not itself need one. The request carries no cookie and no referrer, so nothing of you or your case goes with it; the file is public, and a copy of stanpumpR run anywhere other than the two hosts does not look for it at all. A band left behind by an installation that has been and gone stops appearing after two hours, so a forgotten announcement cannot nag.
 
-For a case you must not lose at all, email it to yourself from the Export panel before you put the tablet down: that email carries the link, and reopens the case months later. The exception is a case the app has already told you is too long to save — there the link in the email is the plain program address and reopens nothing, and only the spreadsheet attached beside it records what you entered.
+For a case you must not lose at all, email it to yourself from the Export panel before you put the tablet down: that email carries the link, and reopens the case months later. The exception is a case the app has already told you is too long to save — there the link in the email is the plain program address and reopens nothing, the email says so, and only the spreadsheet attached beside it records what you entered.
 
 ## What is included
 
@@ -49,7 +49,9 @@ For a case you must not lose at all, email it to yourself from the Export panel 
 
 ## The URL in an emailed slide
 
-The email that the Export panel sends with the PowerPoint slide includes a link to the same case, so a simulation can be reopened months later and reconstructed. The server builds that link itself, at the address this copy of stanpumpR is configured with, from the settings and tables it has checked. A downloaded file does not carry it. See [Exporting a simulation](help:export).
+The email that the Export panel sends with the PowerPoint slide includes a link to the same case, so a simulation can be reopened months later and reconstructed. The server builds that link itself, at the address this copy of stanpumpR is configured with, from the settings and tables it has checked. A downloaded file does not carry it.
+
+The link reopens the case only where the case fits in a link. Where it does not (a case too long to save, as above, or a dose table the server could not check), the email links to the plain program address and says in its text that the simulation could not be carried in a link. A copy of stanpumpR configured with no address (`public_url` set to `none`) sends no link at all. In both cases the attached spreadsheet records what was entered. See [Exporting a simulation](help:export).
 
 ## Linking to a scenario or a help page
 

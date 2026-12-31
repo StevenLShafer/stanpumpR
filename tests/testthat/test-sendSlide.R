@@ -18,7 +18,15 @@ test_that("it generates the email body", {
   expect_match(bodyText, "<p>Hello,<p>", fixed = TRUE)
   expect_no_match(bodyText, "test-name|test-domain")
   expect_match(bodyText, "The simulation is for a 600 months-old F weighing 150 pounds and 67 inches tall")
-  expect_match(bodyText, "file from <a href=\"http://example.com\">stanpumpR</a>")
+  # The address alone reopens no case, and the email says so; it promises a
+  # reload only beside a link that carries the case (emailLinkHasCase()).
+  expect_match(bodyText, "could not be carried in a link, so the link to <a href=\"http://example.com\">stanpumpR</a> opens the program without it",
+               fixed = TRUE)
+  expect_no_match(bodyText, "reload the file", fixed = TRUE)
+  withCase <- generateBodyText(values, ageUnit, weightUnit, heightUnit, "http://example.com/?_values_&DT=1")
+  expect_match(withCase, "reload the file from <a href=\"http://example.com/?_values_&amp;DT=1\">stanpumpR</a>",
+               fixed = TRUE)
+  expect_no_match(withCase, "could not be carried", fixed = TRUE)
   expect_match(bodyText, "Thank you for using stanpumpR")
   # A caller that predates time units says nothing about the plot's length
   expect_no_match(bodyText, "The plot runs for")

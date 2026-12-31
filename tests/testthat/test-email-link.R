@@ -362,9 +362,75 @@ test_that("the body greets nobody by the address, and says nothing of a link it 
   expect_no_match(body, "Dear |john[.]doe|mrn12345|example[.]com")
   expect_match(body, paste0("reload the file from <a href=\"", base, "?_values_&amp;DT=1\">stanpumpR</a>"), fixed = TRUE)
   none <- generateBodyText(values, "years", "kilograms", "cms", "")
-  expect_no_match(none, "reload the file|href=\"\"")
+  expect_no_match(none, "reload the file|carried in a link|href=\"\"")
   expect_match(none, "50 years-old male weighing 70 kilograms and 170 cms tall", fixed = TRUE)
   expect_match(none, "Thank you for using stanpumpR", fixed = TRUE)
+})
+
+test_that("the body promises a reload only beside a link that carries the case", {
+  # emailLink() answers the plain address where it cannot send the case, and
+  # that address opens the program with nothing in it.  "You should be able to
+  # reload the file" beside it was a false statement over the author's name
+  # (CodeRabbit on PR 1496: a user who relies on the email to reopen every
+  # case can lose work).
+  values <- list(age = 50, ageUnit = 1, weight = 70, weightUnit = 1, height = 170, heightUnit = 1,
+                 sex = "male", timeUnit = "minutes", maximum = 60)
+  expect_true(emailLinkHasCase(paste0(base, "?_values_&DT=1")))
+  expect_false(emailLinkHasCase(base))
+  expect_false(emailLinkHasCase(""))
+  expect_false(emailLinkHasCase(NULL))
+  plain <- generateBodyText(values, "years", "kilograms", "cms", base)
+  expect_no_match(plain, "reload the file", fixed = TRUE)
+  expect_match(plain, paste0("This simulation could not be carried in a link, so the link to <a href=\"",
+                             base, "\">stanpumpR</a> opens the program without it."), fixed = TRUE)
+  expect_match(plain, "The attached spreadsheet records what was entered.", fixed = TRUE)
+  # and the two sentences are never both there
+  whole <- generateBodyText(values, "years", "kilograms", "cms", paste0(base, "?_values_&DT=1"))
+  expect_match(whole, "reload the file", fixed = TRUE)
+  expect_no_match(whole, "could not be carried", fixed = TRUE)
+  # what emailLink() answers for a case it cannot send is such a plain address
+  forged <- emailLink(bookmark(values = list(DT = "not a table")), base, pageControls(), library, events)
+  expect_identical(forged, base)
+  expect_match(generateBodyText(values, "years", "kilograms", "cms", forged), "could not be carried", fixed = TRUE)
+})
+
+test_that("a link longer than the server opens is not sent", {
+  # The server answers a request line past MAX_BOOKMARK_URL_CHARS with 414, so
+  # such a link reopens nothing.  The session's bookmark is held to that
+  # length at its own address, and this deployment's may be longer: a case of
+  # 7,872 characters there was 8,031 at a configured address of 181
+  # (CodeRabbit on PR 1496, reproduced first).
+  doses <- function(n) data.frame(Drug = rep("propofol", n), Time = as.character(seq_len(n)),
+                                  Dose = rep("2", n), Units = rep("mg/kg", n), stringsAsFactors = FALSE)
+  session <- function(n) bookmark(values = list(DT = doses(n)), address = "http://127.0.0.1/")
+  query <- function(n) sub("^[^?]*[?]", "", session(n))
+  # the largest case the default address can carry
+  room <- MAX_BOOKMARK_URL_CHARS - nchar(base) - 1L
+  fits <- vapply(1:300, function(n) nchar(query(n)) <= room, TRUE)
+  expect_true(any(fits) && !all(fits))
+  n <- max(which(fits))
+  # one the address bar keeps, so the session's own link is a working one
+  expect_null(bookmarkForAddressBar(session(n))$problem)
+  kept <- emailLink(session(n), base, pageControls(), library, events)
+  expect_identical(kept, paste0(base, "?", query(n)))
+  expect_true(emailLinkHasCase(kept))
+  # a longer address this deployment could be configured with
+  longer <- function(extra) paste0("https://", strrep("a", extra), "stanpumpr.io/")
+  spare <- MAX_BOOKMARK_URL_CHARS - nchar(kept)
+  expect_identical(emailLinkBase(list(public_url = longer(spare + 1L))), longer(spare + 1L))
+  # exactly the limit is sent
+  atLimit <- emailLink(session(n), longer(spare), pageControls(), library, events)
+  expect_identical(nchar(atLimit), MAX_BOOKMARK_URL_CHARS)
+  expect_identical(atLimit, paste0(longer(spare), "?", query(n)))
+  # one character more is not: the plain address, never a link that fails
+  over <- emailLink(session(n), longer(spare + 1L), pageControls(), library, events)
+  expect_identical(over, longer(spare + 1L))
+  expect_false(emailLinkHasCase(over))
+  # and so for the next case up at the default address
+  expect_identical(emailLink(session(n + 1L), base, pageControls(), library, events), base)
+  # a session link that was already too long is no different
+  expect_false(is.null(bookmarkForAddressBar(session(300))$problem))
+  expect_identical(emailLink(session(300), base, pageControls(), library, events), base)
 })
 
 test_that("Send hands the email this link, whatever the session's own link says", {
