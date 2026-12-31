@@ -8,6 +8,8 @@ This is phase 1 of the tool, described in `docs/tdm-dose-schedule.md` in the rep
 
 ## The dialog
 
+Each time the dialog is opened, its entries start from the case as it is then: the doses, the measured levels, the Time units and the plot's length. What was typed in it the time before, and the schedule it suggested, are not kept. Close it, change the case, and open it again, and its times, its defaults and the level it says it was fitted to are the new case's.
+
 - **Drug.** The drugs in the dose table that can be scheduled. Those that cannot be scheduled yet are listed below the menu. Among them is a drug the table holds only as part of a combination product (amoxicillin, given as Augmentin): the table holds the product's rows, so Apply could not replace the drug's doses without replacing the product's.
 - **Start.** The time the schedule starts, typed as the dose table's times are. It must be after the drug's last measured level. It may be at the level's time only where it changes no dose given then: a rate may change there, but a dose given at the level's time is in the level the update fitted. The default is the next dose of a running schedule after the level. For a schedule of doses with a dose given at the level and none running, it is the next whole hour.
 - **Dose unit.** One of the drug's own rate or repeated-dose units.

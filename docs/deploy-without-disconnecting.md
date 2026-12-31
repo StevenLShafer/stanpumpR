@@ -329,8 +329,12 @@ out with the next-publish readout filled:
 | stanpumpR (production) | 11:00 PM daily | `01a28147-3df5-917d-af5b-0d3ac20ea79d` |
 | GasEngineR | 11:15 PM daily | `01a286c7-d54d-a4af-cbe6-fedacaa13662` |
 | TDMEngineR | 11:30 PM daily | `01a29b02-1acd-eda4-ac98-809c9dfd9906` |
+| AmiodaroneR | 11:45 PM daily | not recorded |
 
-Skip weekends is unchecked on all three. **The stagger is a judgement, not a
+AmiodaroneR's row was added on 2026-12-30, when Steven L. Shafer created that
+content item and set its schedule himself (`docs/amiodarone-r.md`, *As
+published*); the three above it are the ones this section was written about.
+Skip weekends is unchecked on all four. **The stagger is a judgement, not a
 measurement**: whether Connect Cloud serialises builds across an account is
 undocumented and was not tested, and fifteen minutes is cheap insurance that
 stanpumpR --- the only one of the three with users --- is not queued behind two

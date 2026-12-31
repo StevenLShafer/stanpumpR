@@ -1,6 +1,7 @@
-# robots.txt for stanpumpr.io, gasenginer.io and tdmenginer.io.
+# robots.txt for stanpumpr.io, gasenginer.io, tdmenginer.io and
+# amiodaroner.io.
 #
-# All three are served from this repository's root app.R, and Shiny serves
+# All four are served from this repository's root app.R, and Shiny serves
 # the www folder beside it at the root of the site.  Posit Connect Cloud asks
 # the app for /robots.txt when it is published and uses this file in place
 # of its own, which asks nearly every crawler to stay away.

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Run the browser suite: the dose grid (dose-grid.test.js), the dialogs'
 // grids (table-grid.test.js), Back into the app (back-navigation.test.js),
-// the Help tab and back (help-return.test.js) and the phone suite
-// (phone.test.js), against one app.
+// the Help tab and back (help-return.test.js), Suggest a schedule opened
+// twice (schedule-reopen.test.js) and the phone suite (phone.test.js),
+// against one app.
 //
 //   node tests/playwright/run.js                       # all of it
 //   node tests/playwright/run.js dose-grid.test.js     # one of its files
@@ -25,7 +26,7 @@ const { startApp } = require('./harness');
 
 (async () => {
   const defaults = ['dose-grid.test.js', 'table-grid.test.js', 'back-navigation.test.js',
-                    'help-return.test.js', 'phone.test.js'];
+                    'help-return.test.js', 'schedule-reopen.test.js', 'phone.test.js'];
   const named = process.argv.slice(2);
   const files = (named.length ? named : defaults).map(f => path.join(__dirname, f));
   const env = Object.assign({}, process.env);
