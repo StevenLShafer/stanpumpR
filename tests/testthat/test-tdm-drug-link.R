@@ -54,6 +54,19 @@ test_that("the address names a drug, none, or one that cannot be read", {
   long <- paste0("?drug=", strrep("a", TDM_LINK_SEARCH_MAX))
   for (bad in c("?drug=a&drug=b", "?drug=a%00b", "?drug=%ff%fe", long))
     expect_identical(asked(bad), NA_character_, info = substr(bad, 1, 30))
+
+  # A value with an "=" of its own.  Shiny's reader cuts a pair at every "="
+  # and keeps the piece after the first, so these came back as warfarin and
+  # opened warfarin's page (Devin's review of PR 1502)
+  expect_identical(shiny::parseQueryString("?drug=warfarin=tacrolimus")$drug, "warfarin")
+  for (bad in c("?drug=warfarin=tacrolimus", "?drug=warfarin=", "?drug==warfarin",
+                "?x=1&drug=warfarin=tacrolimus&y=2", "?%64rug=warfarin=x", "?drug=warfarin=="))
+    expect_identical(asked(bad), NA_character_, info = bad)
+  # written as an encoded character it is part of the value, which is then no
+  # name; and an "=" in another parameter's value is nothing to this one
+  expect_identical(asked("?drug=warfarin%3Dtacrolimus"), "warfarin=tacrolimus")
+  expect_identical(asked("?x=a=b&drug=warfarin"), "warfarin")
+  expect_identical(asked("?drug=warfarin&x=a=b=c"), "warfarin")
   # the longest address it reads
   fits <- paste0("?drug=", strrep("a", TDM_LINK_SEARCH_MAX - nchar("?drug=")))
   expect_identical(nchar(fits), as.integer(TDM_LINK_SEARCH_MAX))
@@ -568,6 +581,9 @@ test_that("a name is shown back only where it is name-shaped, and as text", {
     "?drug=a&drug=b",
     "?drug=a%00b",
     "?drug=%ff%fe",
+    "?drug=warfarin=tacrolimus",
+    "?drug=warfarin=",
+    "?drug=warfarin%3Dtacrolimus",
     paste0("?drug=", strrep("a", TDM_LINK_NAME_MAX + 1)),
     paste0("?drug=", strrep("a", 5000)))
   for (search in hostile) {

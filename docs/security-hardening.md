@@ -399,6 +399,10 @@ Tests: `test-viewer.R`, `test-ui-audit-carbon3-viewer.R`,
     once and valid UTF-8; anything else is unreadable, and an address
     `shiny::parseQueryString()` cannot decode (an encoded NUL stops it) does
     not reach an error;
+  - the drug's pair has one `=`, counted as written. That reader cuts a pair
+    at every `=` and keeps the piece after the first, so
+    `?drug=warfarin=tacrolimus` came back as warfarin and opened its page
+    (Devin's review of PR 1502);
   - the drug is the name itself or the one that differs only in capitals,
     among the drugs the page already offers (`tdmEngineLinkMatch()`). A near
     name is offered as a link and never opened: a page for another drug than

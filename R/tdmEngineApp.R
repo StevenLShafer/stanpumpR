@@ -861,6 +861,13 @@ tdmEngineLinkEdition <- function(drug, stanpumpRUrl = "https://stanpumpr.io/",
 # to say of an address that never mentions a drug.  A name given twice, or
 # one that is not valid UTF-8, is unreadable.  An empty name ("?drug=") names
 # no drug.
+#
+# A value with an "=" of its own is unreadable too.  shiny::parseQueryString()
+# cuts a pair at EVERY "=" and keeps the piece after the first, so
+# "?drug=warfarin=tacrolimus" came back as warfarin and opened warfarin's
+# page, for a value that is no drug's name (Devin's review of PR 1502).  The
+# pairs are therefore counted as written, before anything is decoded: the
+# drug's pair has one "=", or the address is not read.
 tdmEngineLinkAsked <- function(search) {
   if (!is.character(search) || length(search) != 1 || is.na(search) || !nzchar(search))
     return(NULL)
@@ -872,6 +879,14 @@ tdmEngineLinkAsked <- function(search) {
   named <- query[names(query) == TDM_LINK_PARAMETER]
   if (length(named) == 0) return(NULL)
   if (length(named) > 1) return(NA_character_)
+  # the drug's own pair, as written: one "=", between its name and its value
+  pairs <- strsplit(sub("^[?]", "", search), "&", fixed = TRUE)[[1]]
+  several <- pairs[lengths(regmatches(pairs, gregexpr("=", pairs, fixed = TRUE))) > 1]
+  for (pair in several) {
+    key <- tryCatch(names(shiny::parseQueryString(paste0(sub("=.*$", "", pair), "=x"))),
+                    error = function(e) NULL)
+    if (is.null(key) || TDM_LINK_PARAMETER %in% key) return(NA_character_)
+  }
   value <- named[[1]]
   if (!is.character(value) || length(value) != 1 || is.na(value) || !validUTF8(value))
     return(NA_character_)

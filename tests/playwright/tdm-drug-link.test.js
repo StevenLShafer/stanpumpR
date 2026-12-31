@@ -196,6 +196,17 @@ test('a name the page has not is said, and the page opens as it always does', as
   assert.equal(await page.evaluate(() => window.__hit), undefined);
   assert.equal(await page.evaluate(() => document.querySelectorAll('.tdm-notice img').length), 0);
   assert.deepEqual(page.pageErrors, []);
+  await page.close();
+
+  // a value with an "=" of its own is no drug's name, whatever it starts with:
+  // Shiny's reader keeps the piece before the second "=", and this opened
+  // warfarin's page (Devin's review of pull request 1502)
+  page = await open(context, '?drug=warfarin=tacrolimus');
+  s = await shown(page);
+  assert.equal(s.heading, 'TDMEngineR');
+  assert.equal(s.menu, true);
+  assert.equal(s.notice, 'This link names a drug in a way TDMEngineR cannot read. Choose a drug below.');
+  assert.deepEqual(page.pageErrors, []);
   await context.close();
 });
 
