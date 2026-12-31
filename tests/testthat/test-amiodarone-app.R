@@ -136,12 +136,40 @@ test_that("the starting variabilities are the re-estimate's, as log-domain SDs",
   # docs/bayesian-tdm-review/amiodarone.md: the paper's 76 patients, every
   # typical value fixed at Table II, a log-transformed residual.  The slider
   # holds a CV, which bayesianSD() turns back into the log-domain SD.
-  v <- AMIODARONE_APP_VARIABILITY
+  v <- amiodaroneEdition()$variability
+  # The values the page has opened with since it was written, 33%, 100% and
+  # 29%.  They were a constant in R/amiodaroneApp.R until 2026-12-31 and are
+  # now amiodarone's rows of the variability registry, which every drug's
+  # page reads (tdmEnginePriors())
+  expect_identical(v, list(clearance = 33, volume = 100, residual = 29))
+  expect_identical(v, tdmEnginePriors("amiodarone")$variability)
   expect_equal(round(bayesianSD(v$clearance), 2), 0.32)
   expect_equal(round(bayesianSD(v$residual), 2), 0.28)
   # One slider for V2/F (0.86) and CL2/F (0.82): the slider's top, 100%, is
   # a log-domain SD of 0.83, between the two
   expect_equal(round(bayesianSD(v$volume), 2), 0.83)
+
+  # The registry's rows are the re-estimate's own log-domain SDs, marked as a
+  # re-estimate, which no source prints
+  rows <- pkVariabilityTable()
+  rows <- rows[rows$drug == "amiodarone", ]
+  expect_identical(rows$parameter, c("cl1", "v2", "cl2", "residual_proportional"))
+  expect_identical(rows$value, c(0.32, 0.86, 0.82, 0.28))
+  expect_true(all(rows$scale == "omega_sd"))
+  expect_true(all(rows$verification == PK_VARIABILITY_REESTIMATED))
+  # the volume slider starts from V2/F's, the data supporting none on V1: 105%,
+  # which the slider shows as 100
+  prior <- pkVariabilityPrior("amiodarone")
+  expect_identical(prior$volume$parameter, "v2")
+  expect_equal(prior$volume$cv, 100 * sqrt(exp(0.86^2) - 1))
+  expect_equal(round(prior$volume$cv), 105)
+  expect_true(tdmEnginePriors("amiodarone")$own$volume$capped)
+  expect_equal(round(prior$clearance$cv), 33)
+  expect_equal(round(prior$residual$cv), 29)
+  # and the page's own sentence still says what they are
+  expect_match(amiodaroneEdition()$variabilityNote,
+               "33% between patients on clearance, about 100% on the volumes, and 29% within a patient",
+               fixed = TRUE)
 })
 
 test_that("every example is a case of amiodarone the page can hold", {

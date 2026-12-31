@@ -33,6 +33,19 @@
 # Shafer, 2026-12-30: "It will be TDM, but just for amiodarone").  So a
 # change to this file reaches every edition, as a change to the engine
 # reaches both this page and stanpumpR.
+#
+# AN EDITION CAN BE ASKED FOR IN THE ADDRESS (the drug link, below; Steven L.
+# Shafer, 2026-12-31: "call TDM engine with a drug name, and have it create
+# something that looks like the bespoke amiodarone TDM we built ...
+# https://TDMEngineR?drug=cefazolim ... If a drug was listed, TDM engine would
+# ... start with that drug.  If the drug was not listed, then there would be a
+# message to the user").  "?drug=<name>" opens the page as that drug's
+# edition: AmiodaroneR's own for amiodarone (tdmEngineDrugEditions()), and for
+# any other drug the page offers one made from data (tdmEngineDrugEdition()):
+# the drug fixed, its starting priors read from the variability registry
+# where it has rows there (tdmEnginePriors()), and its teaching cases as
+# examples.  A name the page has not is said, with the nearest it has, and
+# never replaced by one.
 
 # ---- Editions ------------------------------------------------------------
 
@@ -168,16 +181,84 @@ tdmEngineOwnLengths <- function(unit, longest = BAYES_MAX_TIME) {
 # the patient, the doses and the measured levels, with times in minutes and
 # levels in the drug's own units, as the scenario holds them.  NULL where the
 # scenario is not one of `drug` alone, so an edition cannot load another
-# drug's case into its page.
+# drug's case into its page, and NULL where its patient has a covariate the
+# page cannot be given (tdmEngineExampleCovariates()), so that no example is
+# fitted to another patient than its scenario's.
 tdmEngineScenarioExample <- function(id, drug, label = NULL) {
   s <- tryCatch(helpScenarioById(id), error = function(e) NULL)
   if (is.null(s) || nrow(s$doses) == 0 || any(as.character(s$doses$Drug) != drug)) return(NULL)
+  covariates <- tdmEngineExampleCovariates(s$patient, drug)
+  if (is.null(covariates)) return(NULL)
   levels <- s$measurements[as.character(s$measurements$Drug) == drug, c("Time", "Concentration"),
                            drop = FALSE]
   list(id = id, label = if (is.null(label)) s$title else label, summary = s$summary,
        patient = s$patient[c("weight", "height", "age", "sex", "adjustToFFM")],
+       covariates = covariates,
        doses = s$doses[, c("Time", "Dose", "Units"), drop = FALSE],
        levels = levels)
+}
+
+# The covariates of a scenario's patient that the drug's model reads
+# (tdmEngineCovariates()), as the page's own fields hold them, named by field:
+# a choice as its value, pulmonary hypertension as "yes" or "no", Pregnant as
+# TRUE or FALSE, and a laboratory field (TDM_EXAMPLE_NUMBER_FIELDS) the
+# scenario leaves blank as NA, which empties the page's.  Loading the case
+# sets each (tdmEngineServer()), so that the case is fitted to the scenario's
+# patient whatever the page held before: voriconazole's teaching case is an
+# intermediate CYP2C19 metabolizer, and loaded as the page's default, a normal
+# one, it would be another patient.
+#
+# NULL where the scenario gives a laboratory field a NUMBER.  That number is
+# in the model's units and the page's field in whichever units the page is
+# showing, and writing it there is not built; such a scenario is not offered
+# as an example rather than loaded without its creatinine.
+tdmEngineExampleCovariates <- function(patient, drug) {
+  out <- list()
+  for (field in tdmEngineCovariates(drug)) {
+    value <- patient[[field]]
+    if (field %in% TDM_EXAMPLE_NUMBER_FIELDS) {
+      if (length(value) > 0 && !all(is.na(value))) return(NULL)
+      out[[field]] <- NA_real_
+    } else if (identical(field, "pregnant")) {
+      out[[field]] <- isTRUE(value)
+    } else if (identical(field, "pulmonaryHypertension")) {
+      out[[field]] <- if (isTRUE(value)) "yes" else "no"
+    } else if (is.character(value) && length(value) == 1 && !is.na(value) && nzchar(value)) {
+      out[[field]] <- value
+    }
+  }
+  out
+}
+
+# The time unit a case needs: `unit`, the one the page is in, where its
+# longest plot holds the case's last dose or level, else the first of the
+# edition's units whose plot does.  TDMEngineR opens in hours, whose plot
+# ends at a day, and a teaching case of a week loaded there had its level set
+# aside, "after the end of the plot (1 day)" (seen in a browser, 2026-12-31),
+# so loading a case moves the page to the unit it needs.  AmiodaroneR's units
+# hold every case it has, and it is never moved.
+tdmEngineExampleUnit <- function(example, edition, unit) {
+  times <- suppressWarnings(as.numeric(c(example$doses$Time, example$levels$Time)))
+  last <- max(times[is.finite(times)], 0)
+  holds <- function(u) max(tdmEngineLengths(edition, u)) >= last - 1e-6
+  if (unit %in% edition$units && holds(unit)) return(unit)
+  for (u in edition$units) if (holds(u)) return(u)
+  unit
+}
+
+# Every stanpumpR teaching scenario of `drug` alone that carries measured
+# levels, as examples for the drug's page: the cases written to teach its
+# monitoring.  A scenario added to R/help-scenarios.R joins by itself.
+tdmEngineDrugExamples <- function(drug) {
+  scenarios <- tryCatch(helpScenarios(), error = function(e) list())
+  examples <- list()
+  for (s in scenarios) {
+    m <- s$measurements
+    if (!is.data.frame(m) || nrow(m) == 0 || !any(as.character(m$Drug) == drug)) next
+    example <- tdmEngineScenarioExample(s$id, drug)
+    if (!is.null(example) && nrow(example$levels) > 0) examples <- c(examples, list(example))
+  }
+  examples
 }
 
 # An example's rows as the page keeps them (tdmEngineServer()'s keptDoses and
@@ -634,6 +715,290 @@ tdmEngineScheduleForm <- function(seed, entry, levels, format, reference, concUn
       "than a steady miss of the size shown would cost."))
 }
 
+# ---- A drug's own page: its starting priors and its edition ---------------
+
+# The three variability sliders' starting values for a drug, CV per cent: the
+# drug's own where the variability registry has rows for it
+# (pkVariabilityPrior(), R/pkVariability.R: inst/extdata/pkVariability.csv),
+# and the general defaults, the medians of the library's models, where it has
+# not.  So a drug whose variability is read into the registry opens with it at
+# the next publish, with nothing here changed (Steven L. Shafer, 2026-12-31,
+# asked whether a drug's page would expand by itself as variability is read:
+# "Build it that way").
+#
+# A registry value is rounded to a whole per cent and held to what a slider
+# can show, 1 to TDM_VARIABILITY_SLIDER_MAX; `capped` says where the top held
+# it (amiodarone's volume, recorded as 105%).  A slider that starts at a
+# registry value steps by 1, since such a value is seldom a multiple of the
+# general step.
+#
+# Returns `variability` and `step` as tdmEngineEdition() takes them, and
+# `own`, by slider, what the registry gave: its row (cv, parameter, printed,
+# source, verification), the value `shown` and `capped`.  A registry that
+# cannot be read gives the general defaults, a page being better opened at
+# those than not at all; test-pk-variability.R holds the registry itself.
+tdmEnginePriors <- function(drug) {
+  shown <- list(clearance = BAYES_PK_VARIABILITY_DEFAULT,
+                volume = BAYES_VOLUME_VARIABILITY_DEFAULT,
+                residual = BAYES_RESIDUAL_VARIABILITY_DEFAULT)
+  recorded <- tryCatch(pkVariabilityPrior(drug), error = function(e) NULL)
+  own <- list()
+  for (what in names(shown)) {
+    row <- recorded[[what]]
+    if (is.null(row) || !is.finite(row$cv)) next
+    value <- min(max(round(row$cv), 1), TDM_VARIABILITY_SLIDER_MAX)
+    shown[[what]] <- value
+    own[[what]] <- c(row, list(shown = value, capped = round(row$cv) > TDM_VARIABILITY_SLIDER_MAX))
+  }
+  list(variability = shown, own = own,
+       step = list(between = if (any(c("clearance", "volume") %in% names(own))) 1
+                             else BAYES_PK_VARIABILITY_STEP,
+                   residual = if ("residual" %in% names(own)) 1 else BAYES_RESIDUAL_VARIABILITY_STEP))
+}
+
+# The sentence under a drug's sliders: which values are the drug's own, where
+# they were read, and which are the general ones
+tdmEnginePriorNote <- function(drug, priors = tdmEnginePriors(drug)) {
+  own <- priors$own
+  words <- c(clearance = "between patients on clearance", volume = "between patients on volume",
+             residual = "within a patient")
+  if (length(own) == 0)
+    return(paste0("These are TDMEngineR's general starting values, the medians of the models in ",
+                  "stanpumpR's library: no variability of ", drug, "'s own model is recorded yet."))
+  listed <- function(x) if (length(x) < 2) x
+                        else paste(paste(x[-length(x)], collapse = ", "), "and", x[length(x)])
+  theirs <- vapply(names(own), function(what) sprintf("%d%% %s", own[[what]]$shown, words[[what]]),
+                   character(1))
+  general <- setdiff(names(words), names(own))
+  capped <- names(own)[vapply(own, function(x) isTRUE(x$capped), logical(1))]
+  sources <- unique(vapply(own, function(x) as.character(x$source), character(1)))
+  paste0(
+    "These start at ", drug, "'s own values: ", listed(unname(theirs)), ".",
+    if (length(capped))
+      paste0(" Recorded as ",
+             listed(vapply(capped, function(what) sprintf("%d%% %s", round(own[[what]]$cv), words[[what]]),
+                           character(1), USE.NAMES = FALSE)),
+             "; a slider stops at ", TDM_VARIABILITY_SLIDER_MAX, "."),
+    if (length(general))
+      paste0(" No value of its own is recorded for the variability ", listed(unname(words[general])),
+             ", which ", if (length(general) > 1) "start at the general values."
+                         else "starts at the general value."),
+    " Source: ", paste(sources, collapse = "; "), ".")
+}
+
+# What a drug's page says of its model, above the intended-use statement: the
+# model is the library's, so its source, its parameters and its range are on
+# its stanpumpR help page; and the way back to the page that offers every drug
+tdmEngineDrugAbout <- function(drug, stanpumpRUrl = "https://stanpumpr.io/") {
+  page <- paste0(sub("[?#].*$", "", stanpumpRUrl), "?help=drugs/",
+                 utils::URLencode(drug, reserved = TRUE))
+  shiny::tagList(
+    shiny::h4("The model"),
+    shiny::p(class = "small",
+      "The model, its source and its therapeutic range are stanpumpR's: ",
+      shiny::tags$a(href = page, target = "_blank", rel = "noopener noreferrer",
+                    paste0(drug, " in stanpumpR's help")), "."),
+    shiny::p(class = "small",
+      shiny::tags$a(href = "./", "TDMEngineR for another drug"), "."))
+}
+
+# The edition of the page for one of the drugs it offers, made from data: the
+# drug fixed, its sliders at its own values where the registry has them
+# (tdmEnginePriors()), its teaching cases as examples
+# (tdmEngineDrugExamples()), and a link to its help page.  Everything else is
+# TDMEngineR's own, so its fit and its schedule are TDMEngineR's at the same
+# sliders.
+tdmEngineDrugEdition <- function(drug, stanpumpRUrl = "https://stanpumpr.io/",
+                                 drugDefaults = getDrugDefaultsGlobal()) {
+  stopifnot(is.character(drug), length(drug) == 1, drug %in% tdmEngineDrugChoices(drugDefaults))
+  priors <- tdmEnginePriors(drug)
+  examples <- tdmEngineDrugExamples(drug)
+  # The page opens in the unit its first teaching case needs, so that a drug
+  # whose case runs a week opens in days; with no case, in TDMEngineR's own.
+  # Claude's choice, a [decision] for Shafer.
+  own <- tdmEngineEdition()
+  unit <- if (length(examples)) tdmEngineExampleUnit(examples[[1]], own, own$unit) else own$unit
+  tdmEngineEdition(
+    name = paste0("TDMEngineR: ", drug),
+    drug = drug,
+    unit = unit,
+    intro = c(paste0("Therapeutic drug monitoring for ", drug, ". "),
+              "Enter the patient, the doses given and the levels measured. ",
+              "The plot shows the model's prediction, this patient's, the levels and the ",
+              "therapeutic range."),
+    variability = priors$variability,
+    variabilityStep = priors$step,
+    variabilityNote = tdmEnginePriorNote(drug, priors),
+    examples = if (length(examples)) examples else NULL,
+    about = tdmEngineDrugAbout(drug, stanpumpRUrl))
+}
+
+# The editions written by hand, by drug, each a function of stanpumpR's
+# address.  A drug link opens one of these where the drug has one, so
+# "?drug=amiodarone" is AmiodaroneR's own page (R/amiodaroneApp.R), and
+# tdmEngineDrugEdition()'s for every other drug.  A drug that deserves more
+# than the data give it (its own time units, a longer case, a dose step, a
+# summary) gets its edition here.
+tdmEngineDrugEditions <- function() list(amiodarone = amiodaroneEdition)
+
+# The edition a drug link opens for one of the drugs the page offers
+tdmEngineLinkEdition <- function(drug, stanpumpRUrl = "https://stanpumpr.io/",
+                                 drugDefaults = getDrugDefaultsGlobal()) {
+  made <- tdmEngineDrugEditions()
+  if (drug %in% names(made)) return(made[[drug]](stanpumpRUrl))
+  tdmEngineDrugEdition(drug, stanpumpRUrl, drugDefaults)
+}
+
+# ---- The drug link ---------------------------------------------------------
+
+# The drug an address names: NULL where it names none, the name as written
+# where it names one, and NA where it names one in a way that cannot be read.
+# `search` is the browser's own account of the page's address
+# (session$clientData$url_search), so everything here is untrusted.  A query
+# string longer than TDM_LINK_SEARCH_MAX, or one shiny::parseQueryString()
+# cannot decode (an encoded NUL stops it), is unreadable where it holds the
+# parameter's name and is otherwise no link at all, the page having nothing
+# to say of an address that never mentions a drug.  A name given twice, or
+# one that is not valid UTF-8, is unreadable.  An empty name ("?drug=") names
+# no drug.
+tdmEngineLinkAsked <- function(search) {
+  if (!is.character(search) || length(search) != 1 || is.na(search) || !nzchar(search))
+    return(NULL)
+  unreadable <- function()
+    if (grepl(TDM_LINK_PARAMETER, search, fixed = TRUE, useBytes = TRUE)) NA_character_ else NULL
+  if (nchar(search, type = "bytes") > TDM_LINK_SEARCH_MAX) return(unreadable())
+  query <- tryCatch(shiny::parseQueryString(search), error = function(e) NULL)
+  if (is.null(query)) return(unreadable())
+  named <- query[names(query) == TDM_LINK_PARAMETER]
+  if (length(named) == 0) return(NULL)
+  if (length(named) > 1) return(NA_character_)
+  value <- named[[1]]
+  if (!is.character(value) || length(value) != 1 || is.na(value) || !validUTF8(value))
+    return(NA_character_)
+  value <- trimws(value)
+  if (!nzchar(value)) return(NULL)
+  value
+}
+
+# Whether a name asked for has the shape of a library name, which is the only
+# kind the page shows back: letters and digits, at most TDM_LINK_NAME_MAX
+tdmEngineLinkNameShaped <- function(asked)
+  is.character(asked) && length(asked) == 1 && !is.na(asked) &&
+    grepl(sprintf("^[A-Za-z][A-Za-z0-9]{0,%d}$", TDM_LINK_NAME_MAX - 1), asked)
+
+# The one of `names` a name asked for is: itself, or the one that differs
+# only in capitals.  NULL for none, and for a name that is not name-shaped.
+# Nothing nearer than that is taken for the drug: a page for another drug
+# than the one asked for is the failure a link must not have.
+tdmEngineLinkMatch <- function(asked, names) {
+  if (!tdmEngineLinkNameShaped(asked)) return(NULL)
+  if (asked %in% names) return(asked)
+  hit <- names[tolower(names) == tolower(asked)]
+  if (length(hit) == 1) hit else NULL
+}
+
+# The drugs of `names` nearest a name asked for, nearest first, at most
+# `most`: those the name is part of ("lithium" for lithiumCarbonate), then
+# those a letter or two away ("tacrolimis"): one for a name of up to five
+# letters, two up to eleven, three beyond.  `closer` asks for one letter
+# fewer and no part-names, for a name the page can only mention, not open.
+# Offered as links, never opened.
+tdmEngineLinkSuggestions <- function(asked, names, most = TDM_LINK_SUGGESTIONS, closer = FALSE) {
+  if (!tdmEngineLinkNameShaped(asked) || length(names) == 0) return(character(0))
+  a <- tolower(asked)
+  n <- tolower(names)
+  apart <- as.numeric(utils::adist(a, n)[1, ])
+  within <- if (nchar(a) <= 5) 1 else if (nchar(a) <= 11) 2 else 3
+  if (closer) within <- max(within - 1, 1)
+  part <- !closer & nchar(a) >= 3 &
+    vapply(n, function(x) grepl(a, x, fixed = TRUE), logical(1), USE.NAMES = FALSE)
+  starts <- part & startsWith(n, a)
+  keep <- part | apart <= within
+  rank <- ifelse(starts, 0, ifelse(part, 1, 2))
+  found <- names[keep][order(rank[keep], apart[keep], names[keep])]
+  utils::head(found, most)
+}
+
+# What the page says of a drug link it cannot open, as tags: the name was
+# unreadable; or it is a drug of stanpumpR's library that this page does not
+# offer; or it is no drug, with the nearest the page has as links and, where
+# the nearest of all is one it does not offer, that said too ("cefazolim":
+# cefazolin, which has no range drawn).  The name asked for is shown only
+# where it is name-shaped, and as text.
+tdmEngineLinkNotice <- function(asked, offered, drugDefaults = getDrugDefaultsGlobal(),
+                                stanpumpRUrl = "https://stanpumpr.io/") {
+  linkTo <- function(name)
+    shiny::tags$a(href = paste0("?", TDM_LINK_PARAMETER, "=", name), name)
+  listed <- function(names) {
+    parts <- list()
+    for (i in seq_along(names))
+      parts <- c(parts, list(linkTo(names[i])),
+                 if (i < length(names) - 1) list(", ") else if (i == length(names) - 1) list(" or "))
+    parts
+  }
+  notOffered <- paste(
+    "TDMEngineR offers the drugs that have a therapeutic range to read a level against.")
+  inStanpumpR <- shiny::tagList(
+    "stanpumpR's Therapeutic Drug Monitoring panel fits measured levels of any drug in its library: ",
+    shiny::tags$a(href = sub("[?#].*$", "", stanpumpRUrl), target = "_blank",
+                  rel = "noopener noreferrer", "stanpumpR"), ".")
+  choose <- shiny::p("Choose a drug below.")
+  box <- function(...) shiny::div(class = "tdm-notice", role = "alert", ...)
+  if (!tdmEngineLinkNameShaped(asked))
+    return(box(shiny::p(shiny::tags$strong("This link names a drug in a way TDMEngineR cannot read.")),
+               choose))
+  known <- setdiff(visibleDrugNames(FALSE, drugDefaults), offered)
+  inLibrary <- tdmEngineLinkMatch(asked, known)
+  near <- tdmEngineLinkSuggestions(asked, offered)
+  if (!is.null(inLibrary))
+    return(box(
+      shiny::p(shiny::tags$strong(paste0("TDMEngineR does not offer ", inLibrary, "."))),
+      shiny::p(inLibrary, " is in stanpumpR's library, but no therapeutic range is drawn for it. ",
+               notOffered),
+      # "heparin" is not offered, and heparinCPB is
+      if (length(near)) do.call(shiny::p, c(list("It does offer "), listed(near), list("."))),
+      shiny::p(inStanpumpR),
+      choose))
+  elsewhere <- tdmEngineLinkSuggestions(asked, known, 1, closer = TRUE)
+  # the nearest name of all, where it is one this page does not offer and no
+  # offered name is as near
+  beyond <- NULL
+  if (length(elsewhere)) {
+    apart <- function(name) as.numeric(utils::adist(tolower(asked), tolower(name)))
+    if (length(near) == 0 || apart(elsewhere) < min(vapply(near, apart, numeric(1))))
+      beyond <- elsewhere
+  }
+  box(
+    shiny::p(shiny::tags$strong(paste0("TDMEngineR has no drug named \"", asked, "\"."))),
+    if (length(near)) do.call(shiny::p, c(list("Did you mean "), listed(near), list("?"))),
+    if (!is.null(beyond))
+      shiny::p("The nearest name in stanpumpR's library is ", beyond,
+               ", which TDMEngineR does not offer: no therapeutic range is drawn for it. ", inStanpumpR),
+    choose)
+}
+
+# What a page's address asks of it (tdmEngineAppServer()): `asked`, the name
+# as tdmEngineLinkAsked() read it; `drug` and `edition`, the drug it is and
+# the edition to show, or NULL; and `notice`, what to say where the name is
+# no drug the page offers, or NULL.
+tdmEngineLink <- function(search, stanpumpRUrl = "https://stanpumpr.io/",
+                          drugDefaults = getDrugDefaultsGlobal()) {
+  asked <- tdmEngineLinkAsked(search)
+  if (is.null(asked)) return(list(asked = NULL, drug = NULL, edition = NULL, notice = NULL))
+  offered <- tdmEngineDrugChoices(drugDefaults)
+  drug <- tdmEngineLinkMatch(asked, offered)
+  if (is.null(drug))
+    return(list(asked = asked, drug = NULL, edition = NULL,
+                notice = tdmEngineLinkNotice(asked, offered, drugDefaults, stanpumpRUrl)))
+  edition <- tryCatch(tdmEngineLinkEdition(drug, stanpumpRUrl, drugDefaults), error = function(e) NULL)
+  if (is.null(edition))
+    return(list(asked = asked, drug = NULL, edition = NULL,
+                notice = shiny::div(class = "tdm-notice", role = "alert",
+                  shiny::p(shiny::tags$strong(paste0("The page for ", drug, " could not be made."))),
+                  shiny::p("Choose ", drug, " below."))))
+  list(asked = asked, drug = drug, edition = edition, notice = NULL)
+}
+
 # ---- The app -------------------------------------------------------------
 
 #' Run TDMEngineR, the therapeutic-drug-monitoring workflow
@@ -646,14 +1011,109 @@ tdmEngineScheduleForm <- function(seed, entry, levels, format, reference, concUn
 #' 1 and 2 (docs/tdm-engine-r.md): the links, the reload store and the chart
 #' record follow.
 #'
-#' @param stanpumpRUrl stanpumpR's address (for phase 3's \emph{Open in
-#'   stanpumpR}; unused so far).
+#' With \code{?drug=<name>} in its address the page opens for that one drug,
+#' as AmiodaroneR is for amiodarone: the drug fixed, its variability sliders
+#' at the drug's own values where the registry has them, and its teaching
+#' cases as examples (\code{tdmEngineAppServer()}).  A name the page does not
+#' offer is said on the page, which then opens as usual.
+#'
+#' @param stanpumpRUrl stanpumpR's address, for a drug page's link to the
+#'   drug's help page (and for phase 3's \emph{Open in stanpumpR}).
 #' @param ... passed to \code{shiny::shinyApp()}'s options.
 #' @returns a Shiny app object.
 #' @export
 run_tdm_app <- function(stanpumpRUrl = "https://stanpumpr.io/", ...) {
-  server <- function(input, output, session) tdmEngineServer(input, output, session, stanpumpRUrl)
+  server <- function(input, output, session) tdmEngineAppServer(input, output, session, stanpumpRUrl)
   shiny::shinyApp(tdmEngineUI(), server, options = list(...))
+}
+
+#' TDMEngineR's server, for the edition its address asks for
+#'
+#' The page is built before anything knows its address: Posit Connect Cloud,
+#' where TDMEngineR is published, does not give the page build its query
+#' string at all (measured on the soak, 2026-12-11).  So the page served is
+#' always TDMEngineR's own, and the server, which the browser tells its
+#' address as it connects, puts the drug's edition in its place where the
+#' address names a drug the page offers: the page's shell is taken out and the
+#' edition's put in (\code{tdmEngineShell()}), and the rest of the session
+#' runs as that edition.  The page hides its shell until the server has
+#' answered, where its address names a drug, so that TDMEngineR's own page is
+#' not seen first (\code{tdmEngineLinkHead()}).
+#'
+#' @param input,output,session the Shiny session's.
+#' @param stanpumpRUrl stanpumpR's address.
+#' @param search the query string of the page's address, as the browser
+#'   reports it; untrusted (\code{tdmEngineLinkAsked()}).
+#' @param show what puts an edition on the page, \code{function(session,
+#'   edition, linked)}: \code{tdmEngineShowEdition()}, or a test's own.
+#' @keywords internal
+tdmEngineAppServer <- function(input, output, session, stanpumpRUrl = "https://stanpumpr.io/",
+                               search = shiny::isolate(session$clientData$url_search),
+                               show = tdmEngineShowEdition) {
+  # An address is whatever somebody wrote, and an error here would end the
+  # session: anything that goes wrong reading it leaves TDMEngineR's own page
+  link <- tryCatch(tdmEngineLink(search, stanpumpRUrl),
+                   error = function(e) list(edition = NULL, notice = NULL))
+  linked <- !is.null(link$edition)
+  edition <- if (linked) link$edition else tdmEngineEdition()
+  show(session, edition, linked)
+  output$tdmLinkNotice <- shiny::renderUI(link$notice)
+  tdmEngineServer(input, output, session, stanpumpRUrl, edition = edition)
+}
+
+# Puts an edition on the page a browser was served (tdmEngineAppServer()).
+# For a drug link the page's shell is taken out and the edition's put in its
+# place, in that order and at once, so that no control is on the page twice.
+# Then, a drug named or not, the page is told which edition it is
+# ("tdm-link"): that is what shows a page that hid its shell while it waited,
+# and what names a drug's edition in the browser's tab.
+tdmEngineShowEdition <- function(session, edition, linked) {
+  if (linked) {
+    shiny::removeUI(selector = ".tdm-shell", immediate = TRUE, session = session)
+    shiny::insertUI(selector = "#tdm-busy", where = "afterEnd", ui = tdmEngineShell(edition),
+                    immediate = TRUE, session = session)
+  }
+  session$sendCustomMessage("tdm-link", list(title = if (linked) edition$name else ""))
+}
+
+# The drug link's half of TDMEngineR's page, for its <head>: the notice's
+# style, and a script.  Where the address names a drug the script hides the
+# page's shell at once, before anything is drawn, and shows it when the
+# server says which edition the page is ("tdm-link"), which is also when the
+# browser's tab takes the edition's name; it shows it after ten seconds
+# whatever happens, and when the connection closes.  Only the page that reads
+# a link has it: an edition served as an app of its own (AmiodaroneR) has no
+# server that answers, and its page is as it was.
+tdmEngineLinkHead <- function() {
+  shiny::tagList(
+    shiny::tags$style(shiny::HTML(paste(
+      paste0(".tdm-notice { border: 1px solid #c9a227; background: #fff8e1; border-radius: 6px; ",
+             "padding: 8px 10px 2px; margin: 8px 0; font-size: 13px; }"),
+      ".tdm-notice p { margin: 0 0 6px; }",
+      "html.tdm-link-pending .tdm-shell { visibility: hidden; }",
+      sep = "\n"))),
+    shiny::tags$script(shiny::HTML(paste(
+      "(function(){",
+      "  var root = document.documentElement;",
+      sprintf("  var named = /[?&]%s=[^&#]/.test(window.location.search);", TDM_LINK_PARAMETER),
+      "  var settle = function(){ root.classList.remove('tdm-link-pending'); };",
+      "  if (named) { root.classList.add('tdm-link-pending'); setTimeout(settle, 10000); }",
+      "  var register = function(){",
+      "    if (!window.Shiny || !window.Shiny.addCustomMessageHandler) return false;",
+      "    window.Shiny.addCustomMessageHandler('tdm-link', function(message){",
+      "      if (message && typeof message.title === 'string' && message.title)",
+      "        document.title = message.title;",
+      "      settle();",
+      "    });",
+      "    return true;",
+      "  };",
+      "  if (!register())",
+      "    document.addEventListener('DOMContentLoaded', function(){ if (!register()) settle(); });",
+      "  window.addEventListener('load', function(){",
+      "    if (window.jQuery) window.jQuery(document).on('shiny:disconnected', settle);",
+      "  });",
+      "})();",
+      sep = "\n"))))
 }
 
 #' TDMEngineR's page
@@ -662,10 +1122,6 @@ run_tdm_app <- function(stanpumpRUrl = "https://stanpumpr.io/", ...) {
 #'   TDMEngineR's own by default, or one drug's, as AmiodaroneR's is.
 #' @keywords internal
 tdmEngineUI <- function(edition = tdmEngineEdition()) {
-  choices <- tryCatch(tdmEngineDrugChoices(), error = function(e) character(0))
-  default <- if ("warfarin" %in% choices) "warfarin" else if (length(choices)) choices[1] else ""
-  # A sentence under a control, where the edition has one
-  note <- function(text) if (is.null(text)) NULL else shiny::p(class = "small", text)
   shiny::fluidPage(
     title = edition$name,
     shiny::tags$head(shiny::tags$style(shiny::HTML(paste(
@@ -703,82 +1159,105 @@ tdmEngineUI <- function(edition = tdmEngineEdition()) {
         "    var c = cover(); if (c) c.classList.remove('show');",
         "  });",
         "});",
-        sep = "\n")))),
+        sep = "\n"))),
+      # The page that offers every drug is the one that reads a drug link
+      if (is.null(edition$drug)) tdmEngineLinkHead()),
     shiny::div(id = "tdm-busy", shiny::div(class = "box", "Working. This may take a moment...")),
-    shiny::div(class = "tdm-shell",
-      shiny::div(class = "tdm-side",
-        shiny::h3(edition$name),
-        do.call(shiny::p, c(list(class = "small"), as.list(edition$intro))),
+    tdmEngineShell(edition))
+}
 
-        # The drug: a choice, or, in an edition for one drug, no control at
-        # all (the server reads the edition, never an input)
-        if (is.null(edition$drug)) shiny::tagList(
-          shiny::h4("Drug"),
-          shiny::selectizeInput("tdmDrug", NULL, choices = choices, selected = default, width = "100%")),
+#' The page's shell: everything an edition shows, under the page's head
+#'
+#' Apart from the page so that the server can put one edition's in another's
+#' place (\code{tdmEngineAppServer()}, for a drug link).
+#'
+#' @param edition the edition of the page (\code{tdmEngineEdition()}).
+#' @keywords internal
+tdmEngineShell <- function(edition = tdmEngineEdition()) {
+  choices <- tryCatch(tdmEngineDrugChoices(), error = function(e) character(0))
+  default <- if ("warfarin" %in% choices) "warfarin" else if (length(choices)) choices[1] else ""
+  # A sentence under a control, where the edition has one
+  note <- function(text) if (is.null(text)) NULL else shiny::p(class = "small", text)
+  shiny::div(class = "tdm-shell",
+    shiny::div(class = "tdm-side",
+      shiny::h3(edition$name),
+      # What the page says of a drug link it could not open
+      if (is.null(edition$drug)) shiny::uiOutput("tdmLinkNotice"),
+      do.call(shiny::p, c(list(class = "small"), as.list(edition$intro))),
 
-        # Cases the page can load, where the edition has any
-        if (length(edition$examples)) shiny::tagList(
-          shiny::h4("Examples"),
-          shiny::selectInput("tdmExample", NULL, width = "100%",
-            choices = stats::setNames(vapply(edition$examples, function(e) e$id, character(1)),
-                                      vapply(edition$examples, function(e) e$label, character(1)))),
-          shiny::actionButton("tdmExampleLoad", "Load this example"),
-          shiny::uiOutput("tdmExampleNote")),
+      # The drug: a choice, or, in an edition for one drug, no control at
+      # all (the server reads the edition, never an input)
+      if (is.null(edition$drug)) shiny::tagList(
+        shiny::h4("Drug"),
+        shiny::selectizeInput("tdmDrug", NULL, choices = choices, selected = default, width = "100%"),
+        # the link that opens the page for the drug chosen, alone
+        shiny::uiOutput("tdmDrugLink")),
 
-        shiny::h4("Patient"),
-        shiny::numericInput("tdmWeight", "Weight (kg)", edition$patient$weight, min = 1, max = 250),
-        shiny::numericInput("tdmHeight", "Height (cm)", edition$patient$height, min = 40, max = 230),
-        shiny::numericInput("tdmAge", "Age (years)", edition$patient$age, min = 0, max = 100),
-        shiny::selectInput("tdmSex", "Sex", c(Male = "male", Female = "female")),
-        shiny::checkboxInput("tdmAdjustToFFM", "Adjust weight to fat-free mass", TRUE),
-        shiny::uiOutput("tdmCovariates"),
+      # Cases the page can load, where the edition has any
+      if (length(edition$examples)) shiny::tagList(
+        shiny::h4("Examples"),
+        shiny::selectInput("tdmExample", NULL, width = "100%",
+          choices = stats::setNames(vapply(edition$examples, function(e) e$id, character(1)),
+                                    vapply(edition$examples, function(e) e$label, character(1)))),
+        shiny::actionButton("tdmExampleLoad", "Load this example"),
+        shiny::uiOutput("tdmExampleNote")),
 
-        shiny::h4("Time"),
-        shiny::selectInput("tdmUnit", "Times are in",
-                           stats::setNames(edition$units, tools::toTitleCase(edition$units)),
-                           selected = edition$unit),
+      shiny::h4("Patient"),
+      shiny::numericInput("tdmWeight", "Weight (kg)", edition$patient$weight, min = 1, max = 250),
+      shiny::numericInput("tdmHeight", "Height (cm)", edition$patient$height, min = 40, max = 230),
+      shiny::numericInput("tdmAge", "Age (years)", edition$patient$age, min = 0, max = 100),
+      shiny::selectInput("tdmSex", "Sex", c(Male = "male", Female = "female")),
+      shiny::checkboxInput("tdmAdjustToFFM", "Adjust weight to fat-free mass", TRUE),
+      shiny::uiOutput("tdmCovariates"),
 
-        shiny::h4("Doses given"),
-        shiny::uiOutput("tdmDosesGrid"),
-        note(edition$doseNote),
+      shiny::h4("Time"),
+      shiny::selectInput("tdmUnit", "Times are in",
+                         stats::setNames(edition$units, tools::toTitleCase(edition$units)),
+                         selected = edition$unit),
 
-        shiny::h4("Levels measured"),
-        shiny::uiOutput("tdmLevelsGrid"),
-        note(edition$levelNote),
+      shiny::h4("Doses given"),
+      shiny::uiOutput("tdmDosesGrid"),
+      note(edition$doseNote),
 
-        shiny::h4("Units"),
-        shiny::checkboxInput(INTERNATIONAL_UNITS_INPUT, INTERNATIONAL_UNITS_LABEL, FALSE),
-        shiny::p(class = "small",
-                 "Levels and the plot in mg/L and \u00b5g/L, which are the same numbers as ",
-                 "mcg/mL and ng/mL, or in \u00b5mol/L for a drug whose concentration is ",
-                 "reported in molar units; the laboratory fields in \u00b5mol/L and g/L. ",
-                 "It changes only what is shown and what a field asks you to type."),
+      shiny::h4("Levels measured"),
+      shiny::uiOutput("tdmLevelsGrid"),
+      note(edition$levelNote),
 
-        shiny::h4("Variability"),
-        shiny::sliderInput("tdmPkCV", "Between-patient, clearance (CV %)",
-                           0, 100, edition$variability$clearance, step = edition$variabilityStep$between),
-        shiny::sliderInput("tdmVolCV", "Between-patient, volume (CV %)",
-                           0, 100, edition$variability$volume, step = edition$variabilityStep$between),
-        shiny::sliderInput("tdmResCV", "Within-patient (CV %)",
-                           0, 100, edition$variability$residual, step = edition$variabilityStep$residual),
-        note(edition$variabilityNote),
+      shiny::h4("Units"),
+      shiny::checkboxInput(INTERNATIONAL_UNITS_INPUT, INTERNATIONAL_UNITS_LABEL, FALSE),
+      shiny::p(class = "small",
+               "Levels and the plot in mg/L and \u00b5g/L, which are the same numbers as ",
+               "mcg/mL and ng/mL, or in \u00b5mol/L for a drug whose concentration is ",
+               "reported in molar units; the laboratory fields in \u00b5mol/L and g/L. ",
+               "It changes only what is shown and what a field asks you to type."),
 
-        shiny::h4("Schedule"),
-        shiny::uiOutput("tdmScheduleArea"),
+      shiny::h4("Variability"),
+      shiny::sliderInput("tdmPkCV", "Between-patient, clearance (CV %)",
+                         0, TDM_VARIABILITY_SLIDER_MAX, edition$variability$clearance,
+                         step = edition$variabilityStep$between),
+      shiny::sliderInput("tdmVolCV", "Between-patient, volume (CV %)",
+                         0, TDM_VARIABILITY_SLIDER_MAX, edition$variability$volume,
+                         step = edition$variabilityStep$between),
+      shiny::sliderInput("tdmResCV", "Within-patient (CV %)",
+                         0, TDM_VARIABILITY_SLIDER_MAX, edition$variability$residual,
+                         step = edition$variabilityStep$residual),
+      note(edition$variabilityNote),
 
-        edition$about,
+      shiny::h4("Schedule"),
+      shiny::uiOutput("tdmScheduleArea"),
 
-        shiny::p(class = "small", style = "margin-top: 16px;",
-                 "An advisory simulator intended to facilitate perioperative patient care, teaching ",
-                 "and research. It does not control drug delivery, has not been reviewed or cleared by ",
-                 "any regulatory agency, and how its predictions apply to a patient is a matter of ",
-                 "clinical judgment.")
-      ),
-      shiny::div(class = "tdm-main",
-        shiny::uiOutput("tdmEstimate"),
-        if (is.function(edition$summary)) shiny::uiOutput("tdmSummary"),
-        shiny::plotOutput("tdmPlot", height = "520px")
-      )
+      edition$about,
+
+      shiny::p(class = "small", style = "margin-top: 16px;",
+               "An advisory simulator intended to facilitate perioperative patient care, teaching ",
+               "and research. It does not control drug delivery, has not been reviewed or cleared by ",
+               "any regulatory agency, and how its predictions apply to a patient is a matter of ",
+               "clinical judgment.")
+    ),
+    shiny::div(class = "tdm-main",
+      shiny::uiOutput("tdmEstimate"),
+      if (is.function(edition$summary)) shiny::uiOutput("tdmSummary"),
+      shiny::plotOutput("tdmPlot", height = "520px")
     )
   )
 }
@@ -799,6 +1278,18 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     d <- if (is.null(edition$drug)) input$tdmDrug else edition$drug
     if (is.character(d) && length(d) == 1 && d %in% tdmEngineDrugChoices(defaults)) d else NULL
   })
+  # On the page that offers every drug, the link that opens it for the drug
+  # chosen alone (the drug link, tdmEngineAppServer()): the same page with
+  # that drug fixed, for a bookmark or a link from elsewhere
+  if (is.null(edition$drug))
+    output$tdmDrugLink <- shiny::renderUI({
+      d <- drug()
+      if (is.null(d)) return(NULL)
+      shiny::p(class = "small",
+        shiny::tags$a(href = paste0("?", TDM_LINK_PARAMETER, "=", d),
+                      paste0("A page for ", d, " alone")),
+        ": this page with the drug fixed, for a bookmark or a link.")
+    })
   # The unit the times are in: one the edition offers, else the one it opens in
   unit <- shiny::reactive({
     u <- validTimeUnit(input$tdmUnit)
@@ -1052,7 +1543,8 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
   # held to the edition's own list.
   #
   # The rows are placed once the patient's fields hold the example's patient,
-  # and never before.  Those fields are the browser's: the server asks it to
+  # its covariates included, and the page is in the unit the case needs
+  # (tdmEngineExampleUnit()), and never before.  Those fields are the browser's: the server asks it to
   # change them and reads them back a moment later, and rows placed at once
   # were fitted to the PREVIOUS patient first, a wrong estimate on the screen
   # for the three seconds the fit of a long history takes, and then fitted
@@ -1084,14 +1576,28 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       loadedExample(example)
     }
     sexOf <- function(x) if (identical(x, "female")) "female" else "male"
-    patientShown <- function(p) {
+    # An example's covariates (tdmEngineExampleCovariates()), each in the
+    # page's own field: a choice is a string, Pregnant a logical, and NA
+    # empties a laboratory field
+    covariateId <- function(field) paste0("tdmCov_", field)
+    covariateShown <- function(field, want) {
+      v <- input[[covariateId(field)]]
+      if (is.character(want)) return(identical(asScalarString(v), want))
+      if (is.logical(want)) return(identical(isTRUE(v), want))
+      # an emptied number reads as NULL or NA
+      n <- suppressWarnings(as.numeric(v))
+      length(n) == 0 || (length(n) == 1 && is.na(n))
+    }
+    patientShown <- function(p, covariates = list()) {
       same <- function(x, y) {
         x <- suppressWarnings(as.numeric(x))
         length(x) == 1 && is.finite(x) && isTRUE(all.equal(x, as.numeric(y)))
       }
       same(input$tdmWeight, p$weight) && same(input$tdmHeight, p$height) &&
         same(input$tdmAge, p$age) && identical(sexOf(input$tdmSex), sexOf(p$sex)) &&
-        identical(!isFALSE(input$tdmAdjustToFFM), !isFALSE(p$adjustToFFM))
+        identical(!isFALSE(input$tdmAdjustToFFM), !isFALSE(p$adjustToFFM)) &&
+        all(vapply(names(covariates), function(field) covariateShown(field, covariates[[field]]),
+                   logical(1)))
     }
     shiny::observeEvent(input$tdmExampleLoad, {
       example <- exampleById(input$tdmExample)
@@ -1102,9 +1608,18 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       shiny::updateNumericInput(session, "tdmAge", value = p$age)
       shiny::updateSelectInput(session, "tdmSex", selected = sexOf(p$sex))
       shiny::updateCheckboxInput(session, "tdmAdjustToFFM", value = !isFALSE(p$adjustToFFM))
+      for (field in names(example$covariates)) {
+        want <- example$covariates[[field]]
+        if (is.character(want)) shiny::updateSelectInput(session, covariateId(field), selected = want)
+        else if (is.logical(want)) shiny::updateCheckboxInput(session, covariateId(field), value = want)
+        else shiny::updateNumericInput(session, covariateId(field), value = NA)
+      }
+      # the unit the case needs, where the page's own plot would end before it
+      needed <- tdmEngineExampleUnit(example, edition, unit())
+      if (!identical(needed, unit())) shiny::updateSelectInput(session, "tdmUnit", selected = needed)
       exampleStamp <<- exampleStamp + 1L
       failedExample(FALSE)
-      pendingExample(list(example = example, stamp = exampleStamp))
+      pendingExample(list(example = example, stamp = exampleStamp, unit = needed))
     })
     # The stamp of an example that has waited TDM_EXAMPLE_WAIT_MS, COPIED by
     # an observer at the moment its wait runs out.  The debounced reactive
@@ -1121,7 +1636,8 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     shiny::observe({
       pending <- pendingExample()
       if (is.null(pending)) return()
-      if (patientShown(pending$example$patient)) {
+      if (patientShown(pending$example$patient, pending$example$covariates) &&
+          identical(unit(), pending$unit)) {
         pendingExample(NULL)
         placeExample(pending$example)
       } else if (identical(overdueExample(), pending$stamp)) {

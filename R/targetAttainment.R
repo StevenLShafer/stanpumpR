@@ -249,6 +249,11 @@ targetAttainmentProblem <- function(drug, X = NULL, verified = TRUE)
   if (is.null(pkVariabilityOmega(drug, verified)))
     return(if (pkVariabilityPending(drug))
              "its published between-patient variability has not yet been read in its source"
+           # a re-estimate is used for a monitoring page's starting priors
+           # (pkVariabilityPrior()), never here: nobody published the number
+           else if (pkVariabilityReestimated(drug))
+             paste("its between-patient variability is this project's own re-estimate,",
+                   "not a value read in a published source")
            else "no between-patient variability has been recorded for it")
   if (!is.null(X)) {
     problem <- pkParameterProblem(X)

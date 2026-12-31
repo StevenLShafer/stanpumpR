@@ -44,10 +44,12 @@
 #    two compartments with a constant daily rate, in closed form, and five
 #    years cost what one does, a fraction of a second.
 #
-# 3. The variability sliders start at amiodarone's own values
-#    (AMIODARONE_APP_VARIABILITY), where TDMEngineR's start at the library's
-#    medians.  docs/bayesian-tdm-review/amiodarone.md has the re-estimate
-#    they come from.
+# 3. The variability sliders start at amiodarone's own values, where
+#    TDMEngineR's start at the library's medians.  They are read from the
+#    variability registry (inst/extdata/pkVariability.csv, through
+#    tdmEnginePriors(), R/tdmEngineApp.R), as every drug's page reads its
+#    own; docs/bayesian-tdm-review/amiodarone.md has the re-estimate they
+#    come from.
 #
 # 4. Suggest a schedule rounds to 100 mg/day, the half of a scored 200 mg
 #    tablet, and draws a level every four weeks, where its own defaults are a
@@ -83,23 +85,30 @@ AMIODARONE_APP_DRUG <- "amiodarone"
 # years after it.
 AMIODARONE_APP_YEARS <- 5
 
-# The sliders' starting values, CV per cent: between patients on clearance
-# and on volume, and within a patient.  They are the fit of the paper's own
-# 76 patients with every typical value held at Table II and a log-transformed
-# residual, which is the form the update uses
-# (docs/bayesian-tdm-review/amiodarone.md, "The variability, re-estimated
-# with NONMEM"): log-domain SDs of 0.32 on CL1/F, 0.86 on V2/F and 0.82 on
-# CL2/F, which one volume slider carries together, and 0.28 on the residual.
-# The paper prints no residual at all, and its own between-patient figures
-# are 31% on clearance and 58% and 56% on the two volume terms.  The volume
-# slider stops at 100.
+# THE SLIDERS' STARTING VALUES are not in this file.  Until 2026-12-31 they
+# were a constant here, 33%, 100% and 29%; they are now amiodarone's rows of
+# the variability registry (inst/extdata/pkVariability.csv), which
+# tdmEnginePriors() reads for every drug's page, so that a drug's priors are
+# data in one place (Steven L. Shafer, 2026-12-31, of drug pages that take up
+# variability as it is read: "Build it that way").  The values are the same,
+# and test-amiodarone-app.R pins them.
+#
+# They are the fit of the paper's own 76 patients with every typical value
+# held at Table II and a log-transformed residual, which is the form the
+# update uses (docs/bayesian-tdm-review/amiodarone.md, "The variability,
+# re-estimated with NONMEM"): log-domain SDs of 0.32 on CL1/F, 0.86 on V2/F
+# and 0.82 on CL2/F, and 0.28 on the residual.  The one volume slider starts
+# from V2/F's, 105%, shown as 100, where the slider stops; the data support
+# no variability on V1.  The paper prints no residual at all, and its own
+# between-patient figures are 31% on clearance and 58% and 56% on the two
+# volume terms.  The registry marks the rows as a re-estimate, which no
+# source prints.
 #
 # A [decision] for Shafer.  He chose, on 2026-12-11, the fit with the
 # paper's own error model as the one that matches the paper; its residual is
 # proportional plus additive (19.4% and 0.173 mg/L), which the update cannot
 # carry, and how it should is still open in that document.  These are the
 # values he gave Pollak on 2026-12-09 for use with the sliders, 33% and 29%.
-AMIODARONE_APP_VARIABILITY <- list(clearance = 33, volume = 100, residual = 29)
 
 # Suggest a schedule's dose step, mg/day: half of the scored 200 mg tablet
 AMIODARONE_APP_DOSE_STEP <- 100
@@ -309,7 +318,8 @@ amiodaroneEdition <- function(stanpumpRUrl = "https://stanpumpr.io/") {
     lengths = amiodaroneAppLengths(), longest = amiodaroneAppLongest(),
     ahead = AMIODARONE_APP_AHEAD_DAYS * MINS_PER_DAY,
     patient = list(weight = 70, height = 170, age = 65),
-    variability = AMIODARONE_APP_VARIABILITY,
+    # amiodarone's own, from the variability registry
+    variability = tdmEnginePriors(AMIODARONE_APP_DRUG)$variability,
     variabilityStep = list(between = 1, residual = 1),
     variabilityNote = paste(
       "These start at amiodarone's own values, from the 76 patients of the 2000 paper: 33% between",

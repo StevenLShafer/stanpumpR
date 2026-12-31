@@ -7,8 +7,8 @@
 run_tdm_app(stanpumpRUrl = "https://stanpumpr.io/", ...)
 }
 \arguments{
-\item{stanpumpRUrl}{stanpumpR's address (for phase 3's \emph{Open in
-stanpumpR}; unused so far).}
+\item{stanpumpRUrl}{stanpumpR's address, for a drug page's link to the
+drug's help page (and for phase 3's \emph{Open in stanpumpR}).}
 
 \item{...}{passed to \code{shiny::shinyApp()}'s options.}
 }
@@ -23,4 +23,11 @@ holds the target (\emph{Suggest a schedule}).  A second app of the package,
 aligned with stanpumpR: it shares the engine (see the file header).  Phases
 1 and 2 (docs/tdm-engine-r.md): the links, the reload store and the chart
 record follow.
+}
+\details{
+With \code{?drug=<name>} in its address the page opens for that one drug,
+as AmiodaroneR is for amiodarone: the drug fixed, its variability sliders
+at the drug's own values where the registry has them, and its teaching
+cases as examples (\code{tdmEngineAppServer()}).  A name the page does not
+offer is said on the page, which then opens as usual.
 }
