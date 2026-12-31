@@ -146,13 +146,18 @@ jobs:
           # The whole file is run, not the one block: a block picked out by
           # its name runs nothing, and passes, once the block is renamed.
           # The twelve add about four and a half minutes to a check that
-          # takes 80 to 125 (the whole step, twenty-one files, ran in under
-          # six minutes on a cloud container that day).
+          # takes 80 to 125 (the whole step, twenty-one files then, ran in
+          # under six minutes on a cloud container that day).
           # THE LIST IS NOW HELD TO THE TESTS: test-workflow-security.R, which
           # is itself run here, fails when a test file reads two levels above
           # tests/testthat and is neither in this list nor named there with
           # the reason it need not be.  A new such test joins the list in the
           # pull request that adds it.
+          # test-caffeine-retirement-review.R was that test's first catch, the
+          # same day: a block that holds the caffeine model's header to the
+          # figures the model gives reads R/, and had merged two hours before
+          # (pull request 1492) with a comment saying it skips under R CMD
+          # check and no entry here.
           for (f in c("test-agent-docs.R", "test-workflow-security.R",
                       "test-carbon-repository-audit.R",
                       "test-pending-work-register.R",
@@ -172,7 +177,8 @@ jobs:
                       "test-international-units.R",
                       "test-lengthening-invariant.R",
                       "test-race.R",
-                      "test-standalone-apps.R"))
+                      "test-standalone-apps.R",
+                      "test-caffeine-retirement-review.R"))
             testthat::test_file(file.path("tests", "testthat", f),
                                 reporter = "summary",
                                 stop_on_failure = TRUE)
