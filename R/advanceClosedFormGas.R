@@ -630,6 +630,7 @@ gasCircuitBlend <- function(Q, VA, MV = VA, circuit = "ideal", u = 0, cE = 0, pa
 gasInspiredFresh <- function(bl, Q)
   if (is.null(bl$total) || !is.finite(bl$total) || bl$total <= 0) 1 else min(Q / bl$total, 1)
 
+#' The volume of the circle's reservoir of exhaled gas, liters
 #'
 #' @param body a gas body
 #' @returns \code{body$circleVolume}, 0 without one
