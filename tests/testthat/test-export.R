@@ -210,8 +210,12 @@ test_that("the email sends the same three files, and its slide is numbered by th
     expect_equal(sent$values$sex, "female")
     expect_true(sent$values$pregnant)
     expect_equal(sent$slide, 1)
-    # the values a download writes are the email's
-    expect_equal(sent$values, exportValues())
+    # the values a download writes are the email's, but for the link, which
+    # the email builds for itself on this deployment's own address
+    # (emailLink(), R/email-link.R; test-email-link.R)
+    own <- exportValues()
+    expect_equal(sent$values[names(sent$values) != "url"], own[names(own) != "url"])
+    expect_identical(sent$values$url, DEFAULT_CONFIG$public_url)
   })
 })
 
@@ -252,7 +256,7 @@ test_that("the email carries no comment, whatever the page sends", {
   expect_false("comments" %in% names(formals(generateBodyText)))
   values <- list(age = 50, ageUnit = 1, weight = 70, weightUnit = 1, height = 170, heightUnit = 1,
                  sex = "male", timeUnit = "minutes", maximum = 60, comments = typed)
-  body <- generateBodyText("a@b.c", values, "years", "kilograms", "cms", "http://example.com")
+  body <- generateBodyText(values, "years", "kilograms", "cms", "http://example.com")
   expect_no_match(body, typed, fixed = TRUE)
   expect_no_match(body, "Additional comments", fixed = TRUE)
   # what it does say of the patient
@@ -347,7 +351,7 @@ test_that("the writers each write one file, and the email is built from them", {
     writeWorkbook = function(values, allResults, plotResults, drugs, file) { written <<- c(written, "book"); file.create(file); file },
     writePlotImage = function(plotObject, file, ...) { written <<- c(written, "image"); file.create(file); file }
   )
-  email <- generateEmail(values, "a@b.c", built$plotObject, built$allResults, built$plotResults,
+  email <- generateEmail(values, built$plotObject, built$allResults, built$plotResults,
                          height = built$plotHeight, width = 800, slide = 2, drugs = drugs, dir = dir)
   expect_setequal(written, c("deck", "book", "image"))
   expect_true(all(file.exists(c(email$pptxfileName, email$xlsxfileName, email$pngfileName))))

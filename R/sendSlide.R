@@ -43,7 +43,7 @@ sendSlide <- function(
       stop("Email password missing")
     }
 
-    emailData <- generateEmail(values, recipient, plotObject, allResults, plotResults, height, width, slide, drugs, dir)
+    emailData <- generateEmail(values, plotObject, allResults, plotResults, height, width, slide, drugs, dir)
 
     outputComments("Sending email")
 
@@ -95,7 +95,7 @@ sendSlide <- function(
 #
 # dir: the private directory the files are written to (sendSlide() makes and
 # removes it)
-generateEmail <- function(values, recipient, plotObject, allResults, plotResults, height, width, slide, drugs, dir) {
+generateEmail <- function(values, plotObject, allResults, plotResults, height, width, slide, drugs, dir) {
   title <- exportTitle()
 
   outputComments("In function sendSlide()")
@@ -112,7 +112,7 @@ generateEmail <- function(values, recipient, plotObject, allResults, plotResults
 
   outputComments("Creating e-mail")
   units <- exportUnitNames(values)
-  bodyText <- generateBodyText(recipient, values, units$age, units$weight, units$height, values$url)
+  bodyText <- generateBodyText(values, units$age, units$weight, units$height, values$url)
 
   return(list(
     title = title,
@@ -525,29 +525,46 @@ writeWorkbook <- function(values, allResults, plotResults, drugs, file) {
 # checkNumericCovariates()), the sex (one of SEX_VALUES), the weight and the
 # height, none of which identifies anybody.
 #
-# Two things in it still come from the sender, and are recorded here so that
-# the list above is not read as complete.  [decision] for Steven L. Shafer,
-# asked 2026-12-30, neither changed without his word:
-#   - the salutation repeats the recipient's address, which is whatever
-#     passed isEmailValid(): letters, digits and separators of the sender's
-#     choosing, in the body as well as in the To: line every email has;
-#   - the link is the session's bookmark (url() in app_server()), which is
-#     built from the session's inputs as the browser sent them, and a link is
-#     text anybody can write (R/bookmark-restore.R).  What rides in it is in
-#     the link's address, percent-encoded, not in the words of the email.
- generateBodyText <- function(recipient, values, ageUnit, weightUnit, heightUnit, url){
+# NOR DOES ANYTHING ELSE IN IT COME FROM THE SENDER (Steven L. Shafer,
+# 2026-12-30, "Yes to the follow-up").  Two things still did once the comment
+# was gone, both found while removing it:
+#   - the salutation repeated the recipient's address ("Dear name at
+#     domain:"), which is whatever passed isEmailValid(): letters, digits
+#     and separators of the sender's choosing, in the words of the email as
+#     well as in the To: line every email has.  The body is not given the
+#     address now, and greets nobody by it.
+#   - the link was the session's bookmark, whose address is the browser's
+#     own report of where the page is and whose inputs are whatever the
+#     browser sent (R/email-link.R, which says what was reproduced).  The
+#     link is now built by emailLink(): the address this deployment is
+#     configured at, and the parts of the bookmark the server has checked.
+#     `url` is that link, or "" where no address is configured, and then
+#     the email says nothing of reloading.
+# What is left is numbers: the doses, times and covariates of the case,
+# each within its field's limits, in the link and the attached files.
+ generateBodyText <- function(values, ageUnit, weightUnit, heightUnit, url){
+  url <- asScalarString(url)
   return(paste0(
     "<html><head><style><!-- p 	{margin:0in;	font-size:12.0pt;	font-family:\"Times New Roman\",\"serif\"	} --></style>",
     "<body><div>",
     "<p>&nbsp;</p>",
-    "<p>Dear ",htmltools::htmlEscape(gsub("@", " at ",as.character(recipient))),":<p>&nbsp;</p>",
+    "<p>Hello,<p>&nbsp;</p>",
     "<p>Here is the simulation you requested from stanpumpR on ", Sys.Date(),".</p><p>&nbsp;</p>",
     "<p>The simulation is for a ",values$age / values$ageUnit, " ", ageUnit, "-old ",htmltools::htmlEscape(values$sex),
     " weighing ", values$weight / values$weightUnit, " ",weightUnit,
     " and ", values$height / values$heightUnit, " ", heightUnit, " tall.</p><p>&nbsp;</p>",
     plotTimeText(values$maximum, values$timeUnit),
-    "<p>You should be able to reload the file from ",
-    "<a href=\"",htmltools::htmlEscape(url, attribute = TRUE),"\">stanpumpR</a>.</p><p>&nbsp;</p>",
+    if (nzchar(url)) {
+      link <- paste0("<a href=\"", htmltools::htmlEscape(url, attribute = TRUE), "\">stanpumpR</a>")
+      if (emailLinkHasCase(url)) {
+        paste0("<p>You should be able to reload the file from ", link, ".</p><p>&nbsp;</p>")
+      } else {
+        # the plain address: the case could not be sent (emailLink())
+        paste0("<p>This simulation could not be carried in a link, so the link to ", link,
+               " opens the program without it. The attached spreadsheet records what was entered.",
+               "</p><p>&nbsp;</p>")
+      }
+    },
     "<p>If you have any questions or suggestions, please just reply to this e-mail. This is an early release of stanpumpR. ",
     "If you encounter any errors or crashes, please also contact me at steven.shafer@stanford.edu.</p><p>&nbsp;</p>",
     "<p>Thank you for using stanpumpR.</p><p>&nbsp;</p>",

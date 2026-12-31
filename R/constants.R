@@ -298,6 +298,11 @@ EMAIL_SESSION_LIMIT <- 25
 # are blocked, could do nothing about it (Steven L. Shafer, 2026-12-14; the
 # blocked ports are docs/audits/ui-soak/README.md).  The reason is said on the
 # server's log at startup instead, where whoever can act on it will see it.
+# The longest `public_url` an email's link is built on (emailLinkBase()), and
+# the value of that setting that means the email carries no link.  A word,
+# because an environment variable set to the empty string reads as unset.
+EMAIL_LINK_BASE_MAX <- 200L
+EMAIL_LINK_NONE <- "none"
 EMAIL_UNAVAILABLE_MESSAGE <- paste(
   "Email is not available on this deployment.",
   "The three files above can still be downloaded."
@@ -1247,7 +1252,15 @@ DEFAULT_CONFIG <- list(
   email_enabled = TRUE,
   # The audit's button that ends the session on purpose (R/self-test.R).
   # FALSE here, so it exists only where a deployment asks for it.
-  self_test = FALSE
+  self_test = FALSE,
+  # The address this deployment is reached at, which is where the link in
+  # an Export email opens the case (emailLinkBase(), R/email-link.R).  A
+  # setting and never the address a session's browser reports, which a page
+  # can make anything.  The public app's by default, as the email's own text
+  # and signature are its author's; a deployment at another address names
+  # its own (https, or http on the machine itself), and "none" sends the
+  # email without a link (EMAIL_LINK_NONE).
+  public_url = "https://stanpumpr.io/"
 )
 
 # Which of the package's apps a deployment runs (R/standalone-apps.R).  A host

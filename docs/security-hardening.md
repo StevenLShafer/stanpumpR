@@ -294,7 +294,7 @@ Tests: the `test-paper-review-*.R` files, `test-ui-audit-carbon4-paperreview-api
 
 ### 2.8 Mail: Export
 
-`R/sendSlide.R`, `R/email-limits.R`.
+`R/sendSlide.R`, `R/email-link.R`, `R/email-limits.R`.
 
 1. **Three limits**: per session (`EMAIL_SESSION_LIMIT`), per worker
    (`EMAIL_WORKER_LIMIT_PER_HOUR`) and per recipient
@@ -314,15 +314,52 @@ Tests: the `test-paper-review-*.R` files, `test-ui-audit-carbon4-paperreview-api
    reads either input, and `generateBodyText()` has no argument to carry
    one. Both names stay in `bookmarksToExclude`: a bookmark carries every
    input the browser sent, and the email links to it, so without them a
-   comment forged under the old name travelled in the emailed link. What the body says of the patient is the age (held to `MAX_AGE` on
-   the server too), the sex, the weight and the height. Two things in the
-   email still come from the sender; they are in section 6.
-3. **The recipient is never logged.**
-4. **The mail credential exists only in production.** A pull request's
+   comment forged under the old name travelled in the emailed link. What the
+   body says of the patient is the age (held to `MAX_AGE` on the server
+   too), the sex, the weight and the height.
+3. **The body is not given the recipient's address.** Until 2026-12-30 it
+   greeted the recipient by it ("Dear name at domain:"), and an address is
+   letters, digits and separators of the sender's choosing
+   (`isEmailValid()`). `generateBodyText()` and `generateEmail()` take no
+   `recipient`; the address is in the To: line and nowhere else.
+4. **The email's link is not the session's bookmark** (`emailLink()`).
+   A bookmark is two things the sender's browser supplies. Its address is
+   the browser's own report of where the page is (`session$clientData`),
+   which a page can send as anything: reproduced in a browser on
+   2026-12-30, two messages made the session's link open at another site,
+   with words of the sender's in its path. And its inputs are whatever the
+   browser sent: a name the page never had, a sentence where a number goes.
+   So the email's link is built from what the server can vouch for:
+   - the address is the `public_url` setting (`emailLinkBase()`; the public
+     app's by default, held to the shape of a plain web address, https
+     unless it is the machine itself, since the case travels in the link;
+     set to `none` the email has no link), never the browser's report;
+   - an input is kept only where the page has a control of that name
+     (`pageControls()`, read off the page as written, so a new control
+     joins by itself) and the value is one that control can hold: a number,
+     a tick, one of its own choices, and for the Procedure start, the one
+     text box a link restores, a time of day;
+   - a saved value is kept only where it is one `onBookmark()` writes and
+     the reader that reopens a link accepts it whole (`restoredDoseTable()`,
+     `restoredEventTable()`, `restoredBayesObservations()`,
+     `restoredDrugLibrary()` and their kin). One of them was not checked
+     where it is stored: a measured level's drug is a grid's cell.
+   A part is kept as written or left out, never rewritten; without its dose
+   table a link reopens no case, so the email then carries the plain
+   address, and so does one whose link at the configured address would be
+   longer than the server opens (`MAX_BOOKMARK_URL_CHARS`: the session's
+   bookmark is held to that length at its own address, which may be the
+   shorter). The email says which it has (`emailLinkHasCase()`): it promises
+   a reload only beside a link that carries the case. The address bar, the
+   kept case and Reload this case are the
+   sender's own browser showing the sender's own session, and are not
+   changed.
+5. **The recipient is never logged.**
+6. **The mail credential exists only in production.** A pull request's
    preview has none.
 
-Tests: `test-security-app-hardening.R`, `test-export.R`, `test-sendSlide.R`,
-`test-email-available.R`.
+Tests: `test-email-link.R`, `test-security-app-hardening.R`,
+`test-export.R`, `test-sendSlide.R`, `test-email-available.R`.
 
 ### 2.9 The Visualizer and its windows
 
@@ -397,7 +434,9 @@ request that adds one of the following is merged:
 | An observer | No error may leave it. Check, notify, return. |
 | Work that can be long | Bound it before it starts, by a named constant. |
 | Text from outside shown in the page | Write it as text. Never build markup from it. |
-| Anything the email says or attaches | Nothing the sender typed as free text. The Export form has an address and a button and gains no text field (2.8). |
+| Anything the email says or attaches | Nothing the sender typed as free text, and no address the browser reported. The Export form has an address and a button and gains no text field; the body is not given the recipient's address; a link goes through `emailLink()` (2.8). |
+| An input a link should carry into an email | Nothing, if it is a number, a tick or a choice of a control the page is built with: `pageControls()` finds it. A text box is not carried unless `emailLinkInputKept()` is given a rule that reads it as something narrower than text. |
+| A value `onBookmark()` saves | Its check in `emailLinkValueKept()`, by the reader that restores it, or the email's link leaves it out. |
 | A request the page makes | Name its one origin in the policy, and send no credentials and no referrer. |
 | An upload | Accept only a path Shiny's upload wrote. Read, then delete. |
 | A message between windows | Check its origin and its source, and carry a token. |
@@ -518,15 +557,17 @@ here so that the list of defenses above is not read as complete.
   database is young and small, so a clean answer there is weak evidence.
 - **The email limit is per worker**, so a host that runs several workers
   multiplies it. The mail provider's quota is the last line.
-- **Two things in the email still come from its sender** (open: a decision
-  for Steven L. Shafer, asked 2026-12-30 when the comment was removed, 2.8).
-  The salutation repeats the recipient's address, which is whatever passed
-  `isEmailValid()`, in the body as well as in the To: line every email has.
-  And the link is the session's bookmark, built from the session's inputs as
-  the browser sent them, so what a sender puts into a link travels in the
-  link's address. Neither is in the words of the email as the comment was.
-  A number cannot be closed at all: a dose or a time is whatever number was
-  entered.
+- **A number in the email cannot be closed.** The link and the attached
+  files carry the case's doses, times and covariates, each a number the
+  sender entered within its field's limits. Nothing else in the email is
+  the sender's (2.8): no comment, no address in the body, and a link built
+  by `emailLink()`.
+- **The address in the To: line is the sender's choice**, as it is for any
+  email: what passed `isEmailValid()`.
+- **A link outside an email is still the browser's own.** The address bar,
+  the kept case and a link a user copies carry whatever that browser sent,
+  and are shown to that browser; a link is read as untrusted input when it
+  is opened (2.2).
 - **A hand-made Visualizer run file with implausible values is drawn**, and
   the messages between Visualizer windows that play in step carry no token
   for the run: they are checked by origin and by source.
