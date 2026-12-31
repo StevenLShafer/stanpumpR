@@ -32,6 +32,7 @@ CONFIG_ENV_SETTINGS <- list(
   email_enabled                 = "logical",
   gas_engine_url                = "character",
   deploy_notice_url             = "character",
+  public_url                    = "character",
   paper_review_shared_key       = "logical",
   paper_review_shared_key_limit = "numeric",
   paper_review_usage_email      = "character",
@@ -47,7 +48,25 @@ CONFIG_ENV_SETTINGS <- list(
 # test can tell a deliberate omission from an oversight (Devin on PR 1261
 # found two settings missing because they are read through
 # paperReviewConfig("<name>") and config.yml.sample does not list them).
-CONFIG_ENV_ELSEWHERE <- "anthropic_api_key"
+#
+#   anthropic_api_key  has its own path from the environment (the header).
+#   deployed           when the running copy was deployed (deployedAt(),
+#                      R/app_globals.R, which says why at length): a deploy
+#                      workflow writes it into config.yml at publish time.  A
+#                      host with no config.yml has no step that could write a
+#                      variable either, so a person would type it, nothing
+#                      would rewrite it at the next publish, and it outranks
+#                      the checkout's own date: it would freeze at what was
+#                      typed and then state a deployment time that is false,
+#                      on every figure the program exports.
+#
+# deployed was read from the day deployedAt() was written (2026-12-23) and was
+# not listed here, so the test that holds this list to the code failed from
+# then on, unseen: it reads R/, so it skips under R CMD check, and it was not
+# among the tests CI runs from the checkout.  It is now
+# (.github/workflows/check-standard.yaml).  A setting the code reads belongs
+# in CONFIG_ENV_SETTINGS or here, with its reason.
+CONFIG_ENV_ELSEWHERE <- c("anthropic_api_key", "deployed")
 
 CONFIG_ENV_TRUE  <- c("true", "t", "yes", "y", "1")
 CONFIG_ENV_FALSE <- c("false", "f", "no", "n", "0")

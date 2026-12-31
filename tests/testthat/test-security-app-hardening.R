@@ -117,8 +117,10 @@ test_that("the email has no free-text field: no comment box, and nothing reads o
   # (the names of the calls, so a comment that mentions them does not count)
   expect_false(any(c("emailComments", "commentSafe") %in% all.names(body(app_server))))
   # The body: no argument to carry one, and no heading to put it under
+  # (nor, since the follow-up of the same day, the recipient's address:
+  # test-email-link.R)
   expect_setequal(names(formals(generateBodyText)),
-                  c("recipient", "values", "ageUnit", "weightUnit", "heightUnit", "url"))
+                  c("values", "ageUnit", "weightUnit", "heightUnit", "url"))
   expect_false(any(c("comments", "comment") %in% all.names(body(generateBodyText))))
   expect_false(any(c("comments", "comment") %in% all.names(body(generateEmail))))
 })
@@ -148,6 +150,43 @@ test_that("what a page sends under the retired comment's names does not travel i
   expect_no_match(kept, "John Doe|emailComments|commentSafe")
   # and it is the list that keeps them out: without the two names, they travel
   expect_match(link(setdiff(bookmarksToExclude, retired)), "John Doe MRN 12345", fixed = TRUE)
+})
+
+test_that("the email's link is the server's own: a configured address and checked parts", {
+  # The email linked to the session's bookmark, whose address is the
+  # browser's report of where the page is and whose inputs are whatever the
+  # browser sent (R/email-link.R; reproduced in a browser on 2026-12-30: two
+  # messages from the page and the link opened at another site).  The hostile
+  # link below is such a bookmark; test-email-link.R has each case on its own.
+  old <- .sprglobals$config
+  on.exit(.sprglobals$config <- old, add = TRUE)
+  .sprglobals$config <- DEFAULT_CONFIG
+  part <- function(name, json) paste0(name, "=", utils::URLencode(json, reserved = TRUE))
+  doses <- part("DT", '{"Drug":["propofol"],"Time":["0"],"Dose":["2"],"Units":["mg/kg"]}')
+  hostile <- paste0(
+    "http://elsewhere.example:7411/Jane%20Roe%20MRN%204471/?_inputs_&",
+    paste(part("age", "50"), part("sex", '"female"'),
+          part("anything", '"John Doe DOB 1950-01-01"'),       # no such control
+          part("creatinine", '"Mary Major, room 12"'),         # text where a number goes
+          part("referenceTime", '"Jane Roe MRN 4471"'),        # the one text box a link restores
+          part("recipient", '"john.doe@example.com"'),
+          sep = "&"),
+    "&_values_&", doses, "&",
+    part("bayes", '{"Drug":["John Doe MRN 12345"],"Time":[20],"Concentration":[3]}'), "&",
+    part("note", '"John Doe"'))
+  link <- emailLink(hostile, emailLinkBase(DEFAULT_CONFIG))
+  expect_identical(link, paste0("https://stanpumpr.io/?_inputs_&", part("age", "50"), "&",
+                                part("sex", '"female"'), "&_values_&", doses))
+  expect_no_match(utils::URLdecode(link), "elsewhere|John|Jane|Mary|4471|anything|recipient|note|bayes")
+  # a dose table the reader would blank leaves no case, and no address
+  # configured leaves no link
+  unknown <- sub("propofol", "John%20Doe", hostile, fixed = TRUE)
+  expect_identical(emailLink(unknown, emailLinkBase(DEFAULT_CONFIG)), "https://stanpumpr.io/")
+  expect_identical(emailLink(hostile, emailLinkBase(list(public_url = "javascript:alert(1)"))), "")
+  # Send is where it is applied, and the body is never given the address
+  expect_true("emailLink" %in% all.names(body(app_server)))
+  expect_false("recipient" %in% names(formals(generateBodyText)))
+  expect_false("recipient" %in% names(formals(generateEmail)))
 })
 
 test_that("Email Slide is bounded across sessions, per worker and per recipient", {

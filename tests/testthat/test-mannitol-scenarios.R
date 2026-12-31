@@ -7,6 +7,8 @@
 # review of the set, the same dose over 15 minutes and as a 5-minute bolus,
 # with what his review added to the pages that were there (the dose that
 # reaches 320, one 100 g bag in obesity, the first peak in renal impairment).
+# The bolus page's comparison with a measured bolus (Ravussin 1986) came
+# the same day, once the three papers behind that page had been read in full.
 #
 # Every number a page quotes is recomputed here from the scenario as it
 # loads, so a change to the model, the units or the update that moves one
@@ -310,6 +312,95 @@ test_that("mannitol as a bolus gives the numbers its page quotes", {
   # Background: the first phase that sets a bolus's peak
   set <- suppressMessages(getDrugPK("mannitol", 70, 170, 50, SEX_MALE))$PK[[1]]
   expect_quoted(set$v1, 2.9)
+})
+
+test_that("the bolus page sets the model against the bolus Ravussin measured", {
+  # Ravussin and colleagues, J Neurosurg 1986;64:104-113, Table 2, read on
+  # the page image of the PDF Steven L. Shafer supplied on 2026-12-30: three
+  # awake men of 80, 75 and 80 kg, aged 34, 35 and 52, given 1 g/kg of 20%
+  # mannitol over 4 minutes.  The arterial osmolality was 299 mOsm/kg before
+  # and 335, 334, 325, 322, 319, 308, 308 and 309 at 1, 2, 3, 5, 8, 15, 30
+  # and 37 minutes on a clock the Methods start one minute after the infusion
+  # began; the abstract and the figures say "after infusion", and the
+  # osmolality was already falling at the third sample, so the page gives the
+  # model on both readings.  The measured values are the paper's and are not
+  # computed here; the model's are.
+  page <- helpReadMarkdown("scenarios/mannitol-bolus")
+  s <- helpScenarioById("mannitol-bolus")
+  baseline <- 299
+  measured <- c(335, 334, 325, 322, 319, 308, 308, 309) - baseline
+  clock <- c(1, 2, 3, 5, 8, 15, 30, 37)
+  weight <- mean(c(80, 75, 80)); age <- mean(c(34, 35, 52))
+  expect_quoted(c(weight, age), c(78, 40), digits = 0)
+  # 1 g/kg in 4 minutes, as a rate and its stop
+  bolus <- mannitolRows(c("mannitol", 0, 15, "g/kg/hr"), c("mannitol", 4, 0, "g/kg/hr"))
+  expect_equal(15 * 4 / 60, 1)
+  rise <- function(at, height = 176)
+    mannitolOsmolality(s, at, doses = bolus,
+                       patient = list(weight = weight, height = height, age = age,
+                                      osmolality = baseline)) - baseline
+  fromStart <- rise(clock + 1)      # the Methods' clock
+  fromEnd <- rise(clock + 4 + 1)    # the clock one minute after the infusion ends
+  expect_quoted(fromStart, c(20.4, 25.4, 29.5, 16.6, 14.1, 12.5, 10.1, 9.2))
+  expect_quoted(fromEnd, c(16.6, 15.2, 14.5, 13.8, 13.1, 11.8, 9.6, 8.8))
+  # the page's table is those three rows
+  tableRow <- function(label, x) sprintf("| %s | %s |", label, paste(x, collapse = " | "))
+  expect_match(page, tableRow("Minutes on the paper's clock", clock), fixed = TRUE)
+  expect_match(page, tableRow("Measured rise (mOsm/kg)", measured), fixed = TRUE)
+  expect_match(page, tableRow("Model, clock from 1 minute after the infusion starts",
+                              sprintf("%.1f", fromStart)), fixed = TRUE)
+  expect_match(page, tableRow("Model, clock from 1 minute after the infusion ends",
+                              sprintf("%.1f", fromEnd)), fixed = TRUE)
+  # the model's peak is as the infusion ends, 29.5 against the 36 measured:
+  # low by about a fifth
+  fine <- seq(0, 12, by = 0.25)
+  peak <- rise(fine)
+  expect_equal(fine[which.max(peak)], 4)
+  expect_quoted(max(peak), 29.5)
+  expect_equal(max(measured), 36)
+  expect_quoted(1 - max(peak) / max(measured), 0.2, digits = 1)
+  expect_match(page, "rose 36 mOsm/kg where the model gives 29.5", fixed = TRUE)
+  # 23 and 20 were measured at 5 and 8 minutes where the model gives 13 to 17
+  middle <- c(fromStart[clock %in% c(5, 8)], fromEnd[clock %in% c(5, 8)])
+  expect_quoted(range(middle), c(13, 17), digits = 0)
+  expect_equal(measured[clock %in% c(5, 8)], c(23, 20))
+  expect_true(all(measured[clock %in% c(5, 8)] > max(middle) + 3))
+  # and from 15 minutes on the two agree within 3.5, on either reading
+  late <- clock >= 15
+  apart <- abs(c(fromStart[late] - measured[late], fromEnd[late] - measured[late]))
+  expect_quoted(max(apart), 3.5)
+  # the heights are not given: 170 or 182 cm in place of 176
+  expect_quoted(c(max(rise(fine, 170)), max(rise(fine, 182))), c(30.4, 28.8))
+  # the spread the page gives for the measured values is Table 2's
+  expect_equal(range(c(4, 1, 5, 6, 5, 7, 8, 9)), c(1, 9))
+
+  # Cote, Greenhow and Marshall, Anesthesiology 1979;50:30-35, read on the
+  # page images of the PDF supplied the same day: 0.125 g/kg at 0.016 g/kg a
+  # second before bypass, and 0.125 or 0.25 g/kg at 0.017, 0.014 and 0.008
+  # on bypass; the zero-time intercept of the rise in osmolality before
+  # bypass was 20.1 mOsm/L.
+  seconds <- 0.125 / 0.016
+  expect_quoted(seconds, 8, digits = 0)
+  expect_quoted(range(c(0.125 / 0.017, 0.25 / 0.014, 0.25 / 0.008)), c(7, 31), digits = 0)
+  # this scenario's bolus runs in at a fifth of that rate, 0.0033 g/kg a second
+  expect_quoted(1 / (5 * 60), 0.0033, digits = 4)
+  expect_quoted((1 / (5 * 60)) / 0.016, 0.2, digits = 1)
+  # an eighth of this scenario's dose
+  expect_equal(0.125 * 8, s$doses$Dose)
+  # the model gives 9 mOsm/kg as such an injection ends, in this scenario's man
+  injection <- mannitolRows(c("mannitol", 0, 0.016 * 3600, "g/kg/hr"),
+                            c("mannitol", seconds / 60, 0, "g/kg/hr"))
+  expect_quoted(mannitolOsmolality(s, seconds / 60, doses = injection) - s$patient$osmolality,
+                9, digits = 0)
+  expect_match(page, "rose 20 mOsm/L after 0.125 g/kg before bypass, where the model gives 9",
+               fixed = TRUE)
+
+  # Ravussin 1988 on the craniotomy page: the falls its two groups stand for
+  expect_quoted(c(20.8 - 9.0, 10.5 - 7.5), c(12, 3), digits = 0)
+  # neither page rests on an abstract any more
+  for (id in c("mannitol-bolus", "mannitol-craniotomy-dose"))
+    expect_false(grepl("abstract", gsub("abstract and figures", "", helpReadMarkdown(paste0("scenarios/", id)),
+                                        fixed = TRUE), fixed = TRUE), info = id)
 })
 
 test_that("the hover reads an osmolality to a tenth, so the bolus's peak is 316 and not 320", {

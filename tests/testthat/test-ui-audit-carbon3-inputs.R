@@ -213,7 +213,7 @@ test_that("M5: the workbook's covariates are one cell each whatever a field held
   dir <- tempfile("slides-")
   dir.create(dir)
   on.exit(unlink(dir, recursive = TRUE), add = TRUE)
-  email <- generateEmail(values, "a@b.c", plot$plotObject, plot$allResults, plot$plotResults,
+  email <- generateEmail(values, plot$plotObject, plot$allResults, plot$plotResults,
                          height = plot$plotHeight, width = 800, slide = 1, drugs = drugs, dir = dir)
   sheet <- openxlsx::read.xlsx(email$xlsxfileName, sheet = "Covariates")
   value <- function(name) sheet$Value[sheet$Covariate == name]
