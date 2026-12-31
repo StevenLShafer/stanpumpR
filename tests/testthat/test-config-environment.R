@@ -129,6 +129,45 @@ test_that("no setting is listed that nothing reads", {
   expect_equal(setdiff(names(CONFIG_ENV_SETTINGS), found), character(0))
 })
 
+test_that("a setting left out on purpose is one the code reads, and is in one list only", {
+  # CONFIG_ENV_ELSEWHERE is what lets the test above tell a deliberate
+  # omission from an oversight, so it has to stay true itself: an entry
+  # nothing reads any more would excuse a setting that does not exist, and one
+  # that is also in CONFIG_ENV_SETTINGS is not left out at all.
+  found <- configSettingsInCode()
+  expect_equal(setdiff(CONFIG_ENV_ELSEWHERE, found), character(0))
+  expect_equal(intersect(CONFIG_ENV_ELSEWHERE, names(CONFIG_ENV_SETTINGS)), character(0))
+  expect_false(anyDuplicated(CONFIG_ENV_ELSEWHERE) > 0)
+})
+
+test_that("the deploy time cannot be typed into the environment", {
+  # config$deployed is written into config.yml by a deploy workflow at publish
+  # time (deployedAt(), R/app_globals.R).  As a content environment variable
+  # nothing would rewrite it at the next publish, and it outranks the
+  # checkout's own date, so it would freeze at what was typed and then state a
+  # deployment time that is false.  Until 2026-12-30 it was read by the code
+  # and in neither list, so the test above failed from a source checkout and
+  # nobody saw it: that block skips under R CMD check.
+  expect_true("deployed" %in% CONFIG_ENV_ELSEWHERE)
+  expect_false("deployed" %in% names(CONFIG_ENV_SETTINGS))
+  typed <- "2020-01-01 00:00:00"
+  withr::with_envvar(stats::setNames(typed, configEnvName("deployed")), {
+    expect_identical(Sys.getenv("STANPUMPR_DEPLOYED"), typed)
+    expect_false("deployed" %in% names(configFromEnvironment()))
+    config <- configWithEnvironment(list())
+    expect_null(config[["deployed", exact = TRUE]])
+    # so the deploy time is read from what the publish itself left, and the
+    # variable changes nothing about it
+    built <- list(Built = "R 4.6.1; ; 2026-12-23 07:01:12 UTC; unix")
+    expect_identical(deployedAt(built, config = config, root = tempfile()),
+                     deployedAt(built, config = list(), root = tempfile()))
+    expect_no_match(deployedAt(built, config = config, root = tempfile()), "2020", fixed = TRUE)
+  })
+  # config.yml's own value is still read, which is the path the workflows use
+  expect_match(deployedAt(NULL, config = list(deployed = "2026-12-22 23:01:00"), root = tempfile()),
+               "2026-12-22 23:01", fixed = TRUE)
+})
+
 test_that("a variable's name is ASCII, whatever the locale", {
   # toupper() in a Turkish locale turns i into the dotted capital, which would
   # look for a variable nobody set (Devin on PR 1261).

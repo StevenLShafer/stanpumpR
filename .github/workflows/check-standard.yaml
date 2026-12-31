@@ -125,13 +125,19 @@ jobs:
           # test-dependency-advisories.R joined on 2026-12-28: the weekly
           # check it tests is data-raw/dependencyAdvisories.R and its workflow,
           # neither of which is in the built package.
+          # test-config-environment.R joined on 2026-12-30: its check that every
+          # setting the code reads is a content environment variable, or is left
+          # out on purpose, reads R/ and so skipped under R CMD check.  It had
+          # failed from a checkout for a week, since config$deployed was first
+          # read (2026-12-23), and was found only by running the file by hand.
           for (f in c("test-agent-docs.R", "test-workflow-security.R",
                       "test-carbon-repository-audit.R",
                       "test-pending-work-register.R",
                       "test-video-manifests.R",
                       "test-audit-soak-round2.R",
                       "test-robots.R",
-                      "test-dependency-advisories.R"))
+                      "test-dependency-advisories.R",
+                      "test-config-environment.R"))
             testthat::test_file(file.path("tests", "testthat", f),
                                 reporter = "summary",
                                 stop_on_failure = TRUE)
