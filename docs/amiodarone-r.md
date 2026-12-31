@@ -130,14 +130,14 @@ Each is one constant or one line, and each has the value Claude chose so that th
 
 ## Found on the way, in TDMEngineR
 
-Three were in the page AmiodaroneR shares and were at first set right for this edition only.
+Three were in the page AmiodaroneR shares and were at first set right for this edition only. All three have since been set right in TDMEngineR.
 
 Two were then set right in TDMEngineR too, the same day (Steven L. Shafer, 2026-12-30: "Fix TDMEngineR's plot band and level label"; `docs/tdm-engine-r.md`, *The band and the level's unit*):
 - **Its plot shaded 5% either side of the typical value**, where its own introduction says the plot shows the therapeutic range, and where stanpumpR's default is the range. It now shades the range.
 - **Its levels grid asked for a level in "mcg"**, the library's code for the unit, where the unit is mcg/mL. It now names the unit its panel is titled in. AmiodaroneR keeps its own words for it, "mcg/mL".
 
-One is left as it is:
-- **In weeks its plot ends at day 364**, a day short of the year its daily plot and its update reach (`MAX_TIMES`: 52 weeks against 365 days). A level entered for day 365 is fitted while the page is in days and set aside, as after the end of the plot, once it is in weeks (run on 2026-12-30: three levels used in days, two in weeks). This is the flaw Devin's review found in AmiodaroneR, one day wide where AmiodaroneR's was five.
+The third was set right there later the same day (Steven L. Shafer, 2026-12-30: "Fix three TDMEngineR display and plot-length flaws"; `docs/tdm-engine-r.md`, *The year in weeks*):
+- **In weeks its plot ended at day 364**, a day short of the year its daily plot and its update reach (`MAX_TIMES`: 52 weeks against 365 days). A level entered for day 365 was fitted while the page was in days and set aside, as after the end of the plot, once it was in weeks (run on 2026-12-30: three levels used in days, two in weeks). This is the flaw Devin's review found in AmiodaroneR, one day wide where AmiodaroneR's was five. In weeks TDMEngineR's plot now has one length more, the year, so both units end at day 365.
 
 One was fixed for both, being in the code they share:
 - **A time shown in another unit came back changed.** A grid drawn again sends its rows back, and the grids wrote a time with seven digits: day 100 shown in weeks returned as day 99.99997, and the last day of an AmiodaroneR case, day 1,825, as day 1,825.0001, past the end. The grids now write and read a time with stanpumpR's own pair (`minutesToDisplayTime()`, `minutesInUnit()`), of which a kept time is a fixed point. In TDMEngineR the only visible change is more digits in a time that is no whole number in the unit shown (14.28571429 weeks where it showed 14.28571).

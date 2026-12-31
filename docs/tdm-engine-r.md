@@ -27,10 +27,10 @@ A change to any of these reaches both apps at once. Its tests hold the two to th
 
 *Added 2026-12-30.* The page comes in editions. `tdmEngineEdition()` (`R/tdmEngineApp.R`) is a list of what differs between TDMEngineR and an app for one drug: the name, the drug, the time units, the plot lengths, the sliders' starting values, the plot's band, the schedule's defaults, examples to load and a summary under the estimate. `tdmEngineUI()` and `tdmEngineServer()` take one.
 
-- TDMEngineR is the default edition. Every field's default is what TDMEngineR did before the mechanism existed, and its page was compared byte for byte before and after. Two things TDMEngineR shows were then changed on purpose, the same day: *The band and the level's unit*, below.
+- TDMEngineR is the default edition. Every field's default is what TDMEngineR did before the mechanism existed, and its page was compared byte for byte before and after. Three things about TDMEngineR were then changed on purpose, the same day: *The band and the level's unit* and *The year in weeks*, below.
 - **AmiodaroneR** is the first edition for one drug (`R/amiodaroneApp.R`, `docs/amiodarone-r.md`). It is this page with the drug fixed to amiodarone, and a case there may run for five years.
 - A change to this page reaches every edition. A new field takes TDMEngineR's present behavior as its default.
-- An edition that names its own plot lengths ends them, in every unit, at its longest time. `tdmEngineEdition()` refuses one that does not: a unit that ends sooner shows less of a case than another and sets aside a level the other fits (Devin's review of PR 1483). TDMEngineR's own lengths are stanpumpR's (`MAX_TIMES`) and are not checked; in weeks they end at day 364, a day short of its year, which is recorded in `docs/amiodarone-r.md`.
+- An edition that names its own plot lengths ends them, in every unit, at its longest time. `tdmEngineEdition()` refuses one that does not: a unit that ends sooner shows less of a case than another and sets aside a level the other fits (Devin's review of PR 1483). TDMEngineR's own lengths are held to the same rule since 2026-12-30: stanpumpR's (`MAX_TIMES`), ending in days and in weeks at its year (*The year in weeks*, below).
 - The grids write a time with `minutesToDisplayTime()` and read it with `minutesInUnit()` (`tdmEngineGridMinutes()`), so a time shown in another unit comes back as it was kept.
 
 ## The band and the level's unit
@@ -68,9 +68,36 @@ With the units used outside the United States the column was already right ("mg/
 
 The number a level is entered as did not change, and neither did any fit: only the words in the column's heading and the band behind the curve.
 
-Not changed: in weeks the plot still ends at day 364, a day short of the year the daily plot and the update reach (`docs/amiodarone-r.md`, *Found on the way*). stanpumpR's own plot has the same lengths.
+The plot's length in weeks was set right later the same day: *The year in weeks*, next.
 
 Tests: `test-tdm-engine-app.R` (the band's edges read off the built plot for amiodarone, warfarin, heparinCPB, humateP and bupropion; the column's heading through the server, in both unit systems; every offered drug's label against the panel's own function).
+
+## The year in weeks
+
+*Changed 2026-12-30* (Steven L. Shafer: "Fix three TDMEngineR display and plot-length flaws"; the third of the three, the other two being the section above).
+
+**In weeks the plot ended at day 364.** The page took its plot lengths from stanpumpR (`MAX_TIMES`). In days the longest is 365 days. In weeks it is 52 weeks, which is 364 days. The update keeps a level up to day 365 (`BAYES_MAX_TIME`). So one case gave two answers:
+
+| The page is in | Plot ends at | Levels at days 90, 200 and 365 | Target held to day 365 |
+|---|---|---|---|
+| days | day 365 | three fitted | accepted |
+| weeks, before | day 364 | two fitted; "1 measurement after the end of the plot (52 weeks) is not used" | refused: "In weeks the plot ends at 52 weeks" |
+| weeks, now | day 365 | three fitted | accepted |
+
+It is the flaw Devin's review of PR 1483 found in AmiodaroneR, five days wide there and one day wide here.
+
+**What changed.** `tdmEngineOwnLengths()` gives the page's own lengths: stanpumpR's, and in the units that plot days and weeks one that ends at the edition's longest time.
+
+- In weeks the lengths are 4, 8, 13, 26, 39 and 52 weeks, then 365 days.
+- In days nothing changed: the lengths already ended at 365 days.
+- In minutes and hours nothing changed. The plot is a day at most there, on purpose, and the page says to set the times to days.
+- The plot is still the shortest length that holds the last dose or level with a tenth over. So a case whose last entry is on or before day 330 is drawn on the 52 weeks exactly as it was. A later one is drawn to day 365.
+- The year in weeks is ticked every four weeks to week 52, as the 52 weeks are (`tdmEngineAxisStep()`: a plot less than one tick longer than stanpumpR's longest keeps that plot's ticks). Without that rule it was ticked every eight weeks.
+- An edition that names a longer time and no lengths of its own is drawn to that time. None does today.
+
+**Not changed.** stanpumpR's own plot keeps `MAX_TIMES`: its Max time slider in weeks still ends at 52 weeks, and a level after the end of the plot is set aside there as before. AmiodaroneR has lengths of its own and did not change. The API's fit takes its own `duration` and did not change.
+
+Tests: `test-tdm-engine-app.R` (the lengths in each unit; the plot length for a last entry from day 1 to day 365 in both units; the same case fitted in days and in weeks to three levels and one estimate; the ticks; the page set to weeks through the server; the schedule form's hold-to time at day 365 and day 366). Each fails with its part of the change undone.
 
 ## Decided
 

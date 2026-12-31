@@ -226,9 +226,11 @@ test_that("TDMEngineR's page is the default edition's, and is as it was", {
   expect_false(grepl("tdmExample", page, fixed = TRUE))
   expect_false(grepl("tdmSummary", page, fixed = TRUE))
   expect_false(grepl("AmiodaroneR", page, fixed = TRUE))
-  # Its plot lengths and its axis are stanpumpR's own
+  # Its plot lengths and its axis are stanpumpR's own, and in weeks the year
+  # after them, the 52 weeks ending a day short of it (test-tdm-engine-app.R)
   for (u in names(TIME_UNITS)) {
-    expect_identical(tdmEngineLengths(ed, u), MAX_TIMES[[u]]$times)
+    expect_identical(tdmEngineLengths(ed, u),
+                     if (u == "weeks") c(MAX_TIMES[[u]]$times, BAYES_MAX_TIME) else MAX_TIMES[[u]]$times)
     for (m in MAX_TIMES[[u]]$times)
       expect_identical(tdmEngineAxisStep(m, u), axisTimeStep(0, m, u))
   }
