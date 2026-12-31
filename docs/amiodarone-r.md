@@ -4,7 +4,7 @@
 
 > "I want to create a new routine called 'AmiodaroneR'. It will be TDM, but just for amiodarone. I'll create a link to 'AmiodaroneR.io' once the routine is written and merged. The point is to help clinicians adjust amiodarone doses during chronic therapy to balance cardiac rhythm stability against amiodarone toxicity. This has been a lifetime goal of my friend, Tim Pollak."
 
-*Every choice that is his to make is marked `[decision]` and collected at the end. The app is built: `R/amiodaroneApp.R`, tests `tests/testthat/test-amiodarone-app.R`. It is not deployed; the steps are under* Deployment.
+*Every choice that is his to make is marked `[decision]` and collected at the end. The app is built: `R/amiodaroneApp.R`, tests `tests/testthat/test-amiodarone-app.R`. It is published at https://amiodaroner.io since 2026-12-30; what was set and verified is under* Deployment.
 
 ## What it is
 
