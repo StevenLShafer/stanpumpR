@@ -253,10 +253,14 @@ gcloud builds list --project stanpumpr-api --limit 5
 A weekly build that fails sends nobody a message: it shows only in that
 list, and in `/health` still naming an older commit.
 
-Open on 2026-12-31: whether `0fe96dcf` (PR 1472: the narrower TCI bounds,
-`/robots.txt`, and the first deploy with `--service-account` in
-`cloudbuild.yaml`) was ever deployed. The last build seen answering was
-`6a88f3a9`. The first weekly run settles it either way.
+Read on 2026-12-31: the service answered `/health` with build `1309a580`,
+the master commit of 2026-12-27 just before PR 1472, with no `/robots.txt`
+and the earlier TCI limits in `GET /tci/v1/drugs`. So PR 1472 (`0fe96dcf`:
+the narrower TCI bounds, `/robots.txt`, and `--service-account` in
+`cloudbuild.yaml`) had not been deployed, and the next deploy, by hand or
+by the weekly job, is the first run of that line on Google Cloud. If it
+fails at the deploy step with a permission error naming
+`stanpumpr-api-run`, the running service is not affected.
 
 ## 5. Afterwards, in the repository
 
