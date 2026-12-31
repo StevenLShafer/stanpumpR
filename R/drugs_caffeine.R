@@ -171,8 +171,8 @@
 #                                 CL 6.51 L/h against their 5.66; these men
 #                                 are Lammers' own cohort, so they receive
 #                                 within 2.4% of its published 6.67)
-#     by mouth                    AUC 3553, 0.85 of Blanchard's; Cmax 6.98
-#                                 against 10.0, at 59 min against 29.8
+#     by mouth                    AUC 3553, 0.85 of Blanchard's; Cmax 6.99
+#                                 against 10.0, at 54 min against 29.8
 #
 # Two limits.  Five of Blanchard's ten intravenous curves, sampled every 5
 # minutes during the infusion of about 390 mg, needed two compartments, so a
