@@ -255,7 +255,7 @@ esketamineParameters <- function(weight, height, age, sex, adjustToFFM = TRUE,
 #' Three compartments and a hepatic compartment, with the Spravato nasal
 #' spray and noresketamine, on the transit-chain engine.  See the file
 #' header.
-#' @inheritParams ketamine
+#' @inheritParams cefazolin
 #' @param race the Patient Profile's Race category (`RACE_VALUES`): any Asian
 #'   choice slows kel and noresketamine's clearance, and Asian: Japanese
 #'   raises the nasal fraction
