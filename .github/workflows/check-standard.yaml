@@ -130,6 +130,34 @@ jobs:
           # out on purpose, reads R/ and so skipped under R CMD check.  It had
           # failed from a checkout for a week, since config$deployed was first
           # read (2026-12-23), and was found only by running the file by hand.
+          # Twelve more joined the same day, found by searching every test for
+          # a read of the checkout instead of waiting to trip over the next
+          # one.  Each has one block the package check skips: four read R/
+          # (test-dose-at-max-time.R, test-gas-audit-chatgpt.R,
+          # test-gas-rules-follow-weight.R and test-lengthening-invariant.R
+          # read a source file for a rule testServer() cannot reach;
+          # test-infection.R and test-race.R hold a field's help to its
+          # source), three read the Visualizer's sources in tools/
+          # (test-gas-engine-live.R, test-gas-metabolism.R,
+          # test-international-units.R), and three read a file at the
+          # repository's root (test-api-docs.R the README, test-api-engines.R
+          # plumber.R, test-standalone-apps.R app.R).  All twelve passed from
+          # a checkout that day, so nothing had gone wrong unseen this time.
+          # The whole file is run, not the one block: a block picked out by
+          # its name runs nothing, and passes, once the block is renamed.
+          # The twelve add about four and a half minutes to a check that
+          # takes 80 to 125 (the whole step, twenty-one files then, ran in
+          # under six minutes on a cloud container that day).
+          # THE LIST IS NOW HELD TO THE TESTS: test-workflow-security.R, which
+          # is itself run here, fails when a test file reads two levels above
+          # tests/testthat and is neither in this list nor named there with
+          # the reason it need not be.  A new such test joins the list in the
+          # pull request that adds it.
+          # test-caffeine-retirement-review.R was that test's first catch, the
+          # same day: a block that holds the caffeine model's header to the
+          # figures the model gives reads R/, and had merged two hours before
+          # (pull request 1492) with a comment saying it skips under R CMD
+          # check and no entry here.
           for (f in c("test-agent-docs.R", "test-workflow-security.R",
                       "test-carbon-repository-audit.R",
                       "test-pending-work-register.R",
@@ -137,7 +165,20 @@ jobs:
                       "test-audit-soak-round2.R",
                       "test-robots.R",
                       "test-dependency-advisories.R",
-                      "test-config-environment.R"))
+                      "test-config-environment.R",
+                      "test-api-docs.R",
+                      "test-api-engines.R",
+                      "test-dose-at-max-time.R",
+                      "test-gas-audit-chatgpt.R",
+                      "test-gas-engine-live.R",
+                      "test-gas-metabolism.R",
+                      "test-gas-rules-follow-weight.R",
+                      "test-infection.R",
+                      "test-international-units.R",
+                      "test-lengthening-invariant.R",
+                      "test-race.R",
+                      "test-standalone-apps.R",
+                      "test-caffeine-retirement-review.R"))
             testthat::test_file(file.path("tests", "testthat", f),
                                 reporter = "summary",
                                 stop_on_failure = TRUE)

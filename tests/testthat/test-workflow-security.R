@@ -161,6 +161,168 @@ test_that("local environment files are never committed or built", {
   expect_true("^\\.Renviron$" %in% readLines(file.path(root, ".Rbuildignore"), warn = FALSE))
 })
 
+# Tests that read the source checkout, and the step that runs them
+# (2026-12-30).  R CMD check tests the BUILT package from
+# <package>.Rcheck/tests/testthat, where two levels up is not the repository:
+# a block that reads R/, tools/, .github/, docs/, the README or the root's
+# app.R and plumber.R skips there, and runs in CI only if its file is in the
+# "Source-checkout tests" step of check-standard.yaml.  That step's comments
+# record a file found skipping unseen again and again, the last of them
+# failing for a week (test-config-environment.R, 2026-12-30), and a search
+# that day found twelve more.  So the list is held to the tests: a test file
+# that reaches two levels above tests/testthat is in the step's list, or is
+# named below with the reason it need not be.
+#
+# Reaching two levels up is the signature because it is how every such test
+# finds the repository; a test that finds it another way has to be added to
+# the pattern.  inst/ is another matter: it is installed, so a test that reads
+# it through system.file() runs under the package check.
+sourceCheckoutStep <- function() {
+  lines <- readWorkflow("check-standard.yaml")
+  from <- grep("- name: Source-checkout tests", lines, fixed = TRUE)
+  if (length(from) != 1) return(character(0))
+  rest <- lines[-seq_len(from)]
+  # the step ends where the next step begins, at the step's own indentation
+  indent <- sub("-.*$", "", lines[[from]])
+  ends <- grep(paste0("^", indent, "- "), rest)
+  if (length(ends) > 0) rest <- rest[seq_len(ends[[1]] - 1)]
+  rest[!grepl("^\\s*#", rest)]
+}
+
+sourceCheckoutListed <- function() {
+  unique(unlist(regmatches(sourceCheckoutStep(),
+                           gregexpr("test-[A-Za-z0-9_.-]+[.]R", sourceCheckoutStep()))))
+}
+
+# Does a file's code reach two levels above its own folder?  The code is
+# PARSED, not matched as text (CodeRabbit on PR 1500): a pattern over the
+# lines found test_path("..", "..") and "../../R/x.R" and missed the same
+# call written with single quotes, or with its two ".." on two lines, so such
+# a test would have passed this guard unseen.  Parsed, the quotes and the line
+# breaks are gone, and so are the comments, several of which say "../.." only
+# to explain why a block skips.
+#
+# pathUps() counts the ".." components a path-building expression climbs: in
+# its string constants, whole or as the segments of a longer path, and in the
+# calls nested in its arguments, so file.path(test_path(".."), "..") is two.
+# A block joins statements, not path components, so it adds nothing of its
+# own and its statements are looked at one by one.  dirname() nested in
+# dirname() is the other way up.  An argument left empty, as in x[, 1], is
+# never bound to a name here: R reads that as a missing argument and stops.
+PATH_BLOCKS <- c("{", "if", "for", "while", "repeat", "function", "switch")
+
+emptyArgument <- function(e, i) identical(e[[i]], quote(expr = ))
+
+pathUps <- function(e) {
+  # (NA_character_ is a constant too, and has no components)
+  if (is.character(e)) return(sum(unlist(strsplit(e, "[/\\\\]")) == "..", na.rm = TRUE))
+  if (!is.call(e)) return(0)
+  head <- e[[1]]
+  if (is.name(head) && as.character(head) %in% PATH_BLOCKS) return(0)
+  ups <- 0
+  for (i in seq_along(e)[-1]) if (!emptyArgument(e, i)) ups <- ups + pathUps(e[[i]])
+  ups
+}
+
+dirnameDepth <- function(e) {
+  if (!is.call(e) || length(e) < 2) return(0)
+  head <- e[[1]]
+  name <- if (is.name(head)) as.character(head)
+          else if (is.call(head) && length(head) == 3) as.character(head[[3]])   # base::dirname
+          else ""
+  if (!identical(name, "dirname")) return(0)
+  if (emptyArgument(e, 2)) return(1)
+  1 + dirnameDepth(e[[2]])
+}
+
+codeReaches <- function(e) {
+  if (is.character(e)) return(pathUps(e) >= 2)
+  if (is.call(e) && (pathUps(e) >= 2 || dirnameDepth(e) >= 2)) return(TRUE)
+  if (is.call(e) || is.pairlist(e) || is.expression(e)) {
+    for (i in seq_along(e)) if (!emptyArgument(e, i) && codeReaches(e[[i]])) return(TRUE)
+  }
+  FALSE
+}
+
+reachesCheckout <- function(file) {
+  text <- readLines(file, warn = FALSE)
+  # cheap first: most files hold neither two dots on their own nor dirname()
+  if (!any(grepl("(^|[^.])[.][.]([^.]|$)|dirname", text))) return(FALSE)
+  codeReaches(parse(file, keep.source = FALSE, encoding = "UTF-8"))
+}
+
+# Test files that reach two levels up and need not be in the step, each with
+# its reason.  An entry is a claim about the file, so a file that no longer
+# reaches up has to leave this list, and one in the step is not here as well.
+SOURCE_CHECKOUT_ELSEWHERE <- c(
+  "test-fda-labels.R"      = paste("its block that reads papers/labels is checkFdaLabels()'s check,",
+                                   "which .github/workflows/fda-labels.yaml runs from the checkout"),
+  "test-help-content.R"    = "the two levels up are a hostile page id it hands the help, not a file it reads",
+  "test-coderabbit-858.R"  = "reads inst/validation, which is installed; two levels up is its fallback",
+  "test-gas-convergence.R" = "reads inst/validation, which is installed; two levels up is its fallback",
+  "test-gas-scenarios.R"   = "reads inst/validation, which is installed; two levels up is its fallback"
+)
+
+test_that("a read of the checkout is seen however it is written", {
+  reaches <- function(code) codeReaches(parse(text = code, keep.source = FALSE))
+  # the forms the tests use
+  expect_true(reaches('root <- testthat::test_path("..", "..")'))
+  expect_true(reaches('f <- "../../R/app_server.R"'))
+  expect_true(reaches('js <- file.path(testthat::test_path(), "..", "..", "tools", "viewer", "src", "units.js")'))
+  # the same in single quotes, and with the two components on two lines
+  expect_true(reaches("root <- testthat::test_path('..', '..', 'R', 'example.R')"))
+  expect_true(reaches('root <- testthat::test_path("..",\n                            "..",\n                            "R")'))
+  expect_true(reaches("f <- '../../R/app_server.R'"))
+  # built in two steps, on Windows' separator, and by way of dirname()
+  expect_true(reaches('f <- file.path(testthat::test_path(".."), "..", "README.md")'))
+  expect_true(reaches('f <- "..\\\\..\\\\R\\\\x.R"'))
+  expect_true(reaches('root <- dirname(dirname(testthat::test_path()))'))
+  expect_true(reaches('root <- base::dirname(dirname(normalizePath(".")))'))
+  # inside a test, a function and a default argument
+  expect_true(reaches('test_that("x", {\n  f <- file.path(root(), "..", "..")\n  expect_true(TRUE)\n})'))
+  expect_true(reaches('root <- function(up = "../..") up'))
+  # one level up is the tests folder, not the repository
+  expect_false(reaches('f <- testthat::test_path("..", "testthat.R")'))
+  expect_false(reaches('d <- dirname(testthat::test_path())'))
+  # two statements that each go one level up are not one path
+  expect_false(reaches('test_that("x", {\n  a <- test_path("..")\n  b <- file.path(tempdir(), "..")\n})'))
+  # a comment does not count, nor the dots of an argument list or an index
+  expect_false(reaches('# "../../R/x.R" is not in the built package\nf <- 1'))
+  expect_false(reaches('g <- function(...) list(...)\nx <- m[, 1]\ny <- m[1, ]'))
+  expect_false(reaches('s <- "a sentence that ends.. and another"'))
+})
+
+test_that("a test that reads the source checkout is run from the checkout by CI", {
+  dir <- testthat::test_path()
+  tests <- list.files(dir, pattern = "^test-.*[.]R$")
+  expect_gt(length(tests), 100)   # the folder was read
+  reaching <- tests[vapply(file.path(dir, tests), reachesCheckout, logical(1))]
+  listed <- sourceCheckoutListed()
+  # the step was found and read: these three have been in it since it was written
+  expect_true(all(c("test-agent-docs.R", "test-workflow-security.R",
+                    "test-carbon-repository-audit.R") %in% listed))
+  # the rule: in the step's list, or named above with its reason
+  expect_equal(setdiff(reaching, c(listed, names(SOURCE_CHECKOUT_ELSEWHERE))), character(0))
+  # the step names files that exist (a renamed test must be renamed there too)
+  expect_equal(listed[!file.exists(file.path(dir, listed))], character(0))
+  # the exceptions stay true: each still reaches up, none is in the step too,
+  # and each says why
+  expect_equal(setdiff(names(SOURCE_CHECKOUT_ELSEWHERE), reaching), character(0))
+  expect_equal(intersect(names(SOURCE_CHECKOUT_ELSEWHERE), listed), character(0))
+  expect_true(all(nzchar(SOURCE_CHECKOUT_ELSEWHERE)))
+  expect_false(anyDuplicated(names(SOURCE_CHECKOUT_ELSEWHERE)) > 0)
+  # a helper that found the repository for the tests would hide which of them
+  # need the checkout, so none does
+  helpers <- list.files(dir, pattern = "^(helper|setup).*[.]R$", full.names = TRUE)
+  expect_false(any(vapply(helpers, reachesCheckout, logical(1))))
+  # and the step still runs each file whole and stops on a failure
+  step <- paste(sourceCheckoutStep(), collapse = "\n")
+  expect_match(step, "pkgload::load_all", fixed = TRUE)
+  expect_match(step, "testthat::test_file", fixed = TRUE)
+  expect_match(step, "stop_on_failure = TRUE", fixed = TRUE)
+  expect_no_match(step, "desc\\s*=")
+})
+
 # The production deploy chooses the newest commit on master whose own check
 # has passed (2026-12-09: runs that deployed only a tip whose check had passed
 # starved production for hours while pull requests merged faster than the
