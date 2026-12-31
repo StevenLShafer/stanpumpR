@@ -371,8 +371,19 @@ test_that("the bolus page sets the model against the bolus Ravussin measured", {
   expect_quoted(max(apart), 3.5)
   # the heights are not given: 170 or 182 cm in place of 176
   expect_quoted(c(max(rise(fine, 170)), max(rise(fine, 182))), c(30.4, 28.8))
-  # the spread the page gives for the measured values is Table 2's
-  expect_equal(range(c(4, 1, 5, 6, 5, 7, 8, 9)), c(1, 9))
+  # the spread the page gives for the measured values is Table 2's: the
+  # standard deviation of the osmolality at the eight times after the mannitol
+  spread <- c(4, 1, 5, 6, 5, 7, 8, 9)
+  expect_match(page, sprintf("standard deviation of each measured value is %d to %d mOsm/kg",
+                             min(spread), max(spread)), fixed = TRUE)
+  # the hemodynamic values the page quotes are the papers' (Cote: the fall in
+  # pressure and resistance, the output, the seconds to the lowest pressure
+  # and back; Ravussin 1986, Table 2: pressure, heart rate, central venous
+  # pressure; Ravussin 1988: the fall under anesthesia)
+  for (quoted in c("23% (22 mm Hg)", "by 38%", "3.6 to 4.4 L/min", "50 seconds", "83 seconds",
+                   "30 to 40%", "from 111 to 99 mm Hg", "from 63 to 93 beats", "from 2 to 11 mm Hg",
+                   "7% (6 mm Hg)", "from 10.5 to 13.5 mm Hg"))
+    expect_match(page, quoted, fixed = TRUE, info = quoted)
 
   # Cote, Greenhow and Marshall, Anesthesiology 1979;50:30-35, read on the
   # page images of the PDF supplied the same day: 0.125 g/kg at 0.016 g/kg a
@@ -395,8 +406,24 @@ test_that("the bolus page sets the model against the bolus Ravussin measured", {
   expect_match(page, "rose 20 mOsm/L after 0.125 g/kg before bypass, where the model gives 9",
                fixed = TRUE)
 
-  # Ravussin 1988 on the craniotomy page: the falls its two groups stand for
-  expect_quoted(c(20.8 - 9.0, 10.5 - 7.5), c(12, 3), digits = 0)
+  # Ravussin 1988 on the craniotomy page: Table 2's lumbar cerebrospinal
+  # fluid pressure at baseline, at 5 minutes, as the infusion ended and at
+  # 45 minutes, in the group whose pressure was raised and the group whose
+  # pressure was normal; the page's paragraph holds each value, Figure 5's
+  # correlation, and the fall each group stands for
+  craniotomy <- helpReadMarkdown("scenarios/mannitol-craniotomy-dose")
+  paragraph <- regmatches(craniotomy, regexpr("\\*\\*Why no intracranial pressure is predicted\\.\\*\\*[^\n]*",
+                                              craniotomy))
+  expect_length(paragraph, 1)
+  raised <- c(20.8, 16.5, 14.4, 9.0)
+  normal <- c(10.5, 13.5, 12.5, 7.5)
+  # as a whole number, so that 19.0 is not read as holding 9.0
+  for (value in sprintf("%.1f", c(raised, normal)))
+    expect_match(paragraph, paste0("(^|[^0-9.])", sub(".", "[.]", value, fixed = TRUE), "($|[^0-9])"),
+                 info = value)
+  expect_match(paragraph, "r = 0.79", fixed = TRUE)
+  expect_match(paragraph, sprintf("a fall of %.0f mm Hg in one patient", raised[1] - raised[4]), fixed = TRUE)
+  expect_match(paragraph, sprintf("of %.0f in another", normal[1] - normal[4]), fixed = TRUE)
   # neither page rests on an abstract any more
   for (id in c("mannitol-bolus", "mannitol-craniotomy-dose"))
     expect_false(grepl("abstract", gsub("abstract and figures", "", helpReadMarkdown(paste0("scenarios/", id)),
