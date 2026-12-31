@@ -395,14 +395,18 @@ Tests: `test-viewer.R`, `test-ui-audit-carbon3-viewer.R`,
   page for one drug. The name is whatever somebody put in an address, and the
   server reads it from what the browser reports of the address
   (`tdmEngineLinkAsked()`):
-  - one query string of at most `TDM_LINK_SEARCH_MAX` bytes, the name given
-    once and valid UTF-8; anything else is unreadable, and an address
-    `shiny::parseQueryString()` cannot decode (an encoded NUL stops it) does
-    not reach an error;
-  - the drug's pair has one `=`, counted as written. That reader cuts a pair
-    at every `=` and keeps the piece after the first, so
-    `?drug=warfarin=tacrolimus` came back as warfarin and opened its page
-    (Devin's review of PR 1502);
+  - one query string of at most `TDM_LINK_SEARCH_MAX` bytes, read pair by
+    pair, each pair cut at its first `=` and each piece decoded on its own
+    (`tdmEngineLinkDecode()`). The drug's pair is the one whose decoded name
+    is the parameter's. The name given once, a value that decodes to valid
+    UTF-8 and has no `=` of its own: anything else is unreadable, and a piece
+    that cannot be decoded (an encoded NUL) does not reach an error;
+  - the address is not handed whole to `shiny::parseQueryString()`. That
+    reader cuts a pair at every `=` and keeps the piece after the first, so
+    `?drug=warfarin=tacrolimus` came back as warfarin and opened its page;
+    and it fails as a whole on one piece it cannot decode, after which
+    whether a drug was named had to be guessed (Devin's and CodeRabbit's
+    reviews of PR 1502);
   - the drug is the name itself or the one that differs only in capitals,
     among the drugs the page already offers (`tdmEngineLinkMatch()`). A near
     name is offered as a link and never opened: a page for another drug than

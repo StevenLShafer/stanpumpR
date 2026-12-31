@@ -310,6 +310,7 @@ test_that("TDMEngineR's drug link: a hostile address opens no drug, shows nothin
     "?drug=warfarin&drug=tacrolimus",
     "?drug=warfarin=tacrolimus",
     "?drug=warfarin=",
+    "?%64rug=warfarin%00",
     "?drug[]=warfarin",
     "?drug=%00warfarin",
     "?drug=%ff%fe%fd",
@@ -333,7 +334,7 @@ test_that("TDMEngineR's drug link: a hostile address opens no drug, shows nothin
   }
   # the same through the server: the page is TDMEngineR's own, every time
   shown <- list()
-  for (search in hostile[1:14]) {
+  for (search in hostile[1:15]) {
     server <- tdmEngineAppServer
     formals(server)["search"] <- list(search)
     formals(server)$show <- function(session, edition, linked)
@@ -343,7 +344,7 @@ test_that("TDMEngineR's drug link: a hostile address opens no drug, shows nothin
       expect_identical(as.character(tdmEngineShell(edition)), own)
     }))
   }
-  expect_length(shown, 14)
+  expect_length(shown, 15)
   expect_true(all(vapply(shown, function(x) is.null(x$drug) && !x$linked, logical(1))))
 
   # A link chooses among the page's own drugs and nothing else: a model the

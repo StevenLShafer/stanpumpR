@@ -114,6 +114,18 @@ test('a drug\'s link opens the page for that drug, and TDMEngineR\'s own page is
     assert.ok(f === 'none' || f === 'hidden' || f === 'TDMEngineR: tacrolimus', 'seen on the way: ' + JSON.stringify(frames));
   assert.equal(frames[frames.length - 1], 'TDMEngineR: tacrolimus');
 
+  // The parameter's name written encoded is the parameter all the same: the
+  // server opens the drug for it, so the page must hide its shell for it too
+  // (CodeRabbit's review of pull request 1502: it showed TDMEngineR's own
+  // page until the server had replaced it)
+  const encoded = await open(context, '?%64rug=tacrolimus');
+  assert.equal((await shown(encoded)).heading, 'TDMEngineR: tacrolimus');
+  const encodedFrames = await seen(encoded);
+  for (const f of encodedFrames)
+    assert.ok(f === 'none' || f === 'hidden' || f === 'TDMEngineR: tacrolimus', 'seen on the way: ' + JSON.stringify(encodedFrames));
+  assert.deepEqual(encoded.pageErrors, []);
+  await encoded.close();
+
   // The page works as that drug's: its teaching case loads and is fitted as
   // its scenario's page says, a clearance 0.69 of the model's.  It is loaded
   // with the page set to hours, whose plot ends at a day: the page moves to

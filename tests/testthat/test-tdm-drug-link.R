@@ -76,6 +76,42 @@ test_that("the address names a drug, none, or one that cannot be read", {
   # page has nothing to say about it
   expect_null(asked(paste0("?x=", strrep("a", TDM_LINK_SEARCH_MAX))))
   expect_null(asked("?x=a%00b"))
+
+  # The address is read pair by pair, the drug's pair being the one whose
+  # DECODED name is the parameter's.  Read whole by Shiny's reader, one piece
+  # that could not be decoded failed all of it, and whether a drug was named
+  # was then guessed from the letters "drug" (CodeRabbit's review of PR 1502):
+  expect_error(shiny::parseQueryString("?%64rug=a%00b"))
+  # an encoded name with a value that cannot be decoded is unreadable, as the
+  # plain name with that value is, where it opened the page with nothing said
+  expect_identical(asked("?%64rug=a%00b"), NA_character_)
+  expect_identical(asked("?drug=a%00b"), NA_character_)
+  # another parameter's unreadable value is nothing to the drug's
+  expect_identical(asked("?x=a%00b&drug=warfarin"), "warfarin")
+  expect_identical(asked("?drug=warfarin&x=%ff%fe"), "warfarin")
+  # twice is twice, however each is written
+  expect_identical(asked("?drug=a&%64rug=b"), NA_character_)
+  # a name that cannot be decoded is not the drug's
+  expect_null(asked("?dr%00ug=warfarin"))
+  # the parameter's name is in small letters, and a pair is cut at "&" only
+  expect_null(asked("?DRUG=warfarin"))
+  expect_null(asked("?drug[]=warfarin"))
+  expect_identical(asked("?&&drug=warfarin&&"), "warfarin")
+  expect_identical(asked("drug=warfarin"), "warfarin")
+  # "+" is a blank, as in every query string
+  expect_identical(asked("?drug=war+farin"), "war farin")
+
+  # one piece, decoded as Shiny decodes it, or NA
+  expect_identical(tdmEngineLinkDecode("warfarin"), "warfarin")
+  expect_identical(tdmEngineLinkDecode("%64rug"), "drug")
+  expect_identical(tdmEngineLinkDecode("a+b%20c"), "a b c")
+  expect_identical(tdmEngineLinkDecode(""), "")
+  for (bad in c("a%00b", "%ff%fe", "\xff"))
+    expect_identical(tdmEngineLinkDecode(bad), NA_character_, info = bad)
+  # the cost of the longest address it reads is small
+  crowded <- paste0("?", strrep("%61=%62&", 250), "drug=warfarin")
+  expect_lte(nchar(crowded), TDM_LINK_SEARCH_MAX)
+  expect_identical(asked(crowded), "warfarin")
 })
 
 test_that("a name is the drug it spells, whatever its capitals, and never a near one", {
@@ -584,6 +620,7 @@ test_that("a name is shown back only where it is name-shaped, and as text", {
     "?drug=warfarin=tacrolimus",
     "?drug=warfarin=",
     "?drug=warfarin%3Dtacrolimus",
+    "?%64rug=a%00b",
     paste0("?drug=", strrep("a", TDM_LINK_NAME_MAX + 1)),
     paste0("?drug=", strrep("a", 5000)))
   for (search in hostile) {
@@ -683,6 +720,10 @@ test_that("TDMEngineR's page reads a link, and an edition served alone does not"
   # the script that hides the shell while a named drug is waited for, and shows it
   expect_match(whole, "tdm-link-pending", fixed = TRUE)
   expect_match(whole, "addCustomMessageHandler('tdm-link'", fixed = TRUE)
+  # it reads the parameter's name decoded, as the server does, so that every
+  # address the server opens a drug for is one the page hides its shell for
+  expect_match(whole, sprintf("new URLSearchParams(window.location.search).getAll('%s')",
+                              TDM_LINK_PARAMETER), fixed = TRUE)
   expect_match(whole, sprintf("[?&]%s=[^&#]", TDM_LINK_PARAMETER), fixed = TRUE)
   expect_match(whole, "html.tdm-link-pending .tdm-shell { visibility: hidden; }", fixed = TRUE)
   expect_match(whole, "setTimeout(settle, 10000)", fixed = TRUE)

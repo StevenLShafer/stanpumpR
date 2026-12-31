@@ -854,45 +854,71 @@ tdmEngineLinkEdition <- function(drug, stanpumpRUrl = "https://stanpumpr.io/",
 # The drug an address names: NULL where it names none, the name as written
 # where it names one, and NA where it names one in a way that cannot be read.
 # `search` is the browser's own account of the page's address
-# (session$clientData$url_search), so everything here is untrusted.  A query
-# string longer than TDM_LINK_SEARCH_MAX, or one shiny::parseQueryString()
-# cannot decode (an encoded NUL stops it), is unreadable where it holds the
-# parameter's name and is otherwise no link at all, the page having nothing
-# to say of an address that never mentions a drug.  A name given twice, or
-# one that is not valid UTF-8, is unreadable.  An empty name ("?drug=") names
-# no drug.
+# (session$clientData$url_search), so everything here is untrusted.
 #
-# A value with an "=" of its own is unreadable too.  shiny::parseQueryString()
-# cuts a pair at EVERY "=" and keeps the piece after the first, so
+# The address is read pair by pair, each pair cut at its FIRST "=" into a
+# name and a value, and each piece decoded on its own as Shiny decodes a
+# query string (tdmEngineLinkDecode()).  The drug's pair is the one whose
+# DECODED name is the parameter's, so "%64rug" is the parameter as "drug" is.
+# Then:
+#   - no such pair, or an empty value ("?drug="): no drug is named;
+#   - the name given twice: unreadable;
+#   - a value that cannot be decoded (an encoded NUL), or that is not valid
+#     UTF-8: unreadable;
+#   - a value with an "=" of its own: unreadable.
+#
+# Until the reviews of PR 1502 the whole address was handed to
+# shiny::parseQueryString(), which went wrong three ways.  It cuts a pair at
+# EVERY "=" and keeps the piece after the first, so
 # "?drug=warfarin=tacrolimus" came back as warfarin and opened warfarin's
-# page, for a value that is no drug's name (Devin's review of PR 1502).  The
-# pairs are therefore counted as written, before anything is decoded: the
-# drug's pair has one "=", or the address is not read.
+# page, for a value that is no drug's name (Devin, and CodeRabbit).  It fails
+# as a whole when any piece cannot be decoded, so whether the address named a
+# drug was then guessed from the letters "drug" in it, which "?%64rug=a%00b"
+# does not have: that address opened the page with nothing said, where
+# "?drug=a%00b" was called unreadable (CodeRabbit).  And for the same reason
+# an unreadable value of ANOTHER parameter made a readable drug unreadable.
+#
+# An address longer than TDM_LINK_SEARCH_MAX is not cut into pairs at all, so
+# that the work is bounded: it is unreadable where the letters of the
+# parameter's name are in it, and otherwise no link.
 tdmEngineLinkAsked <- function(search) {
   if (!is.character(search) || length(search) != 1 || is.na(search) || !nzchar(search))
     return(NULL)
-  unreadable <- function()
-    if (grepl(TDM_LINK_PARAMETER, search, fixed = TRUE, useBytes = TRUE)) NA_character_ else NULL
-  if (nchar(search, type = "bytes") > TDM_LINK_SEARCH_MAX) return(unreadable())
-  query <- tryCatch(shiny::parseQueryString(search), error = function(e) NULL)
-  if (is.null(query)) return(unreadable())
-  named <- query[names(query) == TDM_LINK_PARAMETER]
-  if (length(named) == 0) return(NULL)
-  if (length(named) > 1) return(NA_character_)
-  # the drug's own pair, as written: one "=", between its name and its value
+  if (nchar(search, type = "bytes") > TDM_LINK_SEARCH_MAX)
+    return(if (grepl(TDM_LINK_PARAMETER, search, fixed = TRUE, useBytes = TRUE)) NA_character_
+           else NULL)
   pairs <- strsplit(sub("^[?]", "", search), "&", fixed = TRUE)[[1]]
-  several <- pairs[lengths(regmatches(pairs, gregexpr("=", pairs, fixed = TRUE))) > 1]
-  for (pair in several) {
-    key <- tryCatch(names(shiny::parseQueryString(paste0(sub("=.*$", "", pair), "=x"))),
-                    error = function(e) NULL)
-    if (is.null(key) || TDM_LINK_PARAMETER %in% key) return(NA_character_)
-  }
-  value <- named[[1]]
-  if (!is.character(value) || length(value) != 1 || is.na(value) || !validUTF8(value))
-    return(NA_character_)
+  pairs <- pairs[nzchar(pairs)]
+  if (length(pairs) == 0) return(NULL)
+  cut <- regexpr("=", pairs, fixed = TRUE)
+  keys <- ifelse(cut < 0, pairs, substr(pairs, 1, cut - 1))
+  values <- ifelse(cut < 0, "", substring(pairs, cut + 1))
+  names <- vapply(keys, tdmEngineLinkDecode, character(1), USE.NAMES = FALSE)
+  mine <- which(!is.na(names) & names == TDM_LINK_PARAMETER)
+  if (length(mine) == 0) return(NULL)
+  if (length(mine) > 1) return(NA_character_)
+  value <- values[mine]
+  if (grepl("=", value, fixed = TRUE)) return(NA_character_)
+  value <- tdmEngineLinkDecode(value)
+  if (is.na(value)) return(NA_character_)
   value <- trimws(value)
   if (!nzchar(value)) return(NULL)
   value
+}
+
+# One piece of a query string, a name or a value with no "=" or "&" in it,
+# decoded as shiny::parseQueryString() decodes it ("+" is a blank, "%64" a
+# "d"), which is how every other reader of an address in the package reads
+# one.  NA where it cannot be decoded (an encoded NUL stops the decoder) or
+# is not valid UTF-8 once it is.  A piece with nothing to decode is itself.
+tdmEngineLinkDecode <- function(piece) {
+  if (!grepl("[%+]", piece, useBytes = TRUE))
+    return(if (validUTF8(piece)) piece else NA_character_)
+  decoded <- tryCatch(shiny::parseQueryString(paste0("k=", piece))[["k"]],
+                      error = function(e) NA_character_)
+  if (!is.character(decoded) || length(decoded) != 1 || is.na(decoded) || !validUTF8(decoded))
+    return(NA_character_)
+  decoded
 }
 
 # Whether a name asked for has the shape of a library name, which is the only
@@ -1114,7 +1140,16 @@ tdmEngineLinkHead <- function() {
     shiny::tags$script(shiny::HTML(paste(
       "(function(){",
       "  var root = document.documentElement;",
-      sprintf("  var named = /[?&]%s=[^&#]/.test(window.location.search);", TDM_LINK_PARAMETER),
+      # the parameter's name is read decoded, as the server reads it ("%64rug"
+      # is "drug"), so that an address the server opens a drug for is one this
+      # hides the shell for (CodeRabbit's review of PR 1502)
+      "  var named = false;",
+      "  try {",
+      sprintf("    named = new URLSearchParams(window.location.search).getAll('%s')", TDM_LINK_PARAMETER),
+      "      .some(function(value){ return value.trim() !== ''; });",
+      "  } catch (e) {",
+      sprintf("    named = /[?&]%s=[^&#]/.test(window.location.search);", TDM_LINK_PARAMETER),
+      "  }",
       "  var settle = function(){ root.classList.remove('tdm-link-pending'); };",
       "  if (named) { root.classList.add('tdm-link-pending'); setTimeout(settle, 10000); }",
       "  var register = function(){",
