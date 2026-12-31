@@ -1940,6 +1940,14 @@ app_server <- function(input, output, session) {
     isTRUE(as.logical(asScalarString(input$pulmonaryHypertension)))
   })
 
+  # The Heart failure control, read the same way and with the same guarantees:
+  # "TRUE" or "FALSE", NULL before it reports and in a bookmark made before it
+  # existed, and anything else read as no.  Only the models that fitted heart
+  # failure read it (R/heartFailure.R).
+  heartFailure <- reactive({
+    isTRUE(as.logical(asScalarString(input$heartFailure)))
+  })
+
   # The Infection control: one of its own choices, its default before it
   # reports and in a bookmark made before it existed, and its default for
   # anything else a link or a forged input sends (a bookmark is untrusted
@@ -2591,6 +2599,7 @@ app_server <- function(input, output, session) {
         factorBaselines = factorBaselines(),
         pregnant = pregnant(),
         pulmonaryHypertension = pulmonaryHypertension(),
+        heartFailure = heartFailure(),
         infection = infection(),
         race = race(),
         ethnicity = ethnicity(),
@@ -3636,6 +3645,7 @@ app_server <- function(input, output, session) {
       sex = sex(),
       pregnant = pregnant(),
       pulmonaryHypertension = pulmonaryHypertension(),
+      heartFailure = heartFailure(),
       infection = infection(),
       race = race(),
       ethnicity = ethnicity(),

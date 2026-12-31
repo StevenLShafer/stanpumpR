@@ -69,6 +69,9 @@
 #' @param pulmonaryHypertension does the patient have pulmonary arterial
 #'   hypertension?  TRUE or FALSE (the default); read only by sildenafil and
 #'   tadalafil (see \code{getDrugPK()}).
+#' @param heartFailure does the patient have heart failure?  TRUE or FALSE
+#'   (the default); read only by the models that fitted it (see
+#'   \code{getDrugPK()} and \code{R/heartFailure.R}).
 #' @param infection the patient's infection, one of \code{INFECTION_VALUES}
 #'   (\code{"none"} by default); read only by the models with an infection
 #'   term (see \code{getDrugPK()} and \code{R/infection.R}).
@@ -115,6 +118,7 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
                                          ast = NULL,
                                          physiology = NULL,
                                          pulmonaryHypertension = FALSE,
+                                         heartFailure = FALSE,
                                          infection = INFECTION_DEFAULT,
                                          factorBaselines = NULL,
                                          race = RACE_DEFAULT,
@@ -190,6 +194,7 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
                 gestationalAge = gestationalAge, albumin = albumin,
                 ast = ast, physiology = phys,
                 pulmonaryHypertension = pulmonaryHypertension,
+                heartFailure = heartFailure,
                 infection = infection, factorBaselines = factorBaselines,
                 race = race, ethnicity = ethnicity)
     PK <- if (nrow(physiologyEvents) > 0)
@@ -264,6 +269,7 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
                           gestationalAge = gestationalAge, albumin = albumin,
                           ast = ast, physiology = physiology,
                           pulmonaryHypertension = pulmonaryHypertension,
+                          heartFailure = heartFailure,
                           infection = infection, factorBaselines = factorBaselines,
                           race = race, ethnicity = ethnicity)
     output <- attach(output, target, targetPK, targetDefaults)

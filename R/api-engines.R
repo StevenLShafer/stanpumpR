@@ -435,7 +435,7 @@ apiTdmPatient <- function(patient)
 {
   out <- patient[c("weight", "height", "age", "sex", "cyp2d6", "cyp2c19", "cyp2c9",
                    "cyp2b6", "vkorc1", "cyp4f2", "adjustToFFM", "osmolality", "creatinine",
-                   "pregnant", "pulmonaryHypertension", "infection", "race", "ethnicity",
+                   "pregnant", "pulmonaryHypertension", "heartFailure", "infection", "race", "ethnicity",
                    "gestationalAge", "albumin", "ast", "opioidTolerance")]
   out <- out[!vapply(out, is.null, logical(1))]
   if (length(patient$factorBaselines)) out$factorBaselines <- patient$factorBaselines
