@@ -11,6 +11,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 ARCHIVE = r"C:\dev\stanpumpRPapers"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUCKET = "https://pmc-oa-opendata.s3.amazonaws.com/"
+AAM_BANNER = re.compile(r"Author\s+manuscript|HHS\s+Public\s+Access", re.I)
 TMP = os.path.join(HERE, "pmc_tmp")
 os.makedirs(TMP, exist_ok=True)
 
@@ -279,9 +280,10 @@ for t in todo:
         break
     pmc, pmid = t["PMCID"], t["PMID"]
     dst = os.path.join(ARCHIVE, "PMID_%s.pdf" % pmid)
+    dst_aam = os.path.join(ARCHIVE, "PMID_%s_aam.pdf" % pmid)
     entry = {"ref": t["Ref"], "pmid": pmid, "pmcid": pmc, "first_author": t["First author"], "year": t["Year"]}
     try:
-        if os.path.exists(dst):
+        if os.path.exists(dst) or os.path.exists(dst_aam):
             # This record carries nothing but the result, and save_log() keys by PMID, so
             # writing it over a richer one would drop the licence, the title overlap, the
             # author check and any `check by eye` verdict -- everything the fetch established.
@@ -316,6 +318,16 @@ for t in todo:
         with open(tmp, "wb") as f:
             f.write(get(BUCKET + base + ".pdf", binary=True))
         txt, unreadable = first_text(tmp)
+        # PMC serves either the publisher's PDF or the author manuscript, and `meta`'s
+        # is_manuscript describes the RECORD (a manuscript was deposited), not the file served:
+        # of the 86 archived files it marked, 44 carry no banner at all (measured 2026-12-30).
+        # So the name is taken from what page 1 SAYS it is, and taken here because first_text()
+        # has already read it for the title and author checks.  Until this was done, every PMC
+        # author manuscript took the published paper's name, its queue row read "done", and the
+        # published paper was never sought: 87 of them, which rename_aam.py refiled.
+        if AAM_BANNER.search(txt or ""):
+            dst = dst_aam
+            entry["edition"] = "accepted_manuscript"
         tw, pw = words(t["Title"]), words(txt)
         overlap = len(tw & pw) / max(1, len(tw))
         # A PubMed record can have a PMCID and no authors at all; `.split()[0]` on "" raised
