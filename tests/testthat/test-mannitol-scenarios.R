@@ -376,14 +376,107 @@ test_that("the bolus page sets the model against the bolus Ravussin measured", {
   spread <- c(4, 1, 5, 6, 5, 7, 8, 9)
   expect_match(page, sprintf("standard deviation of each measured value is %d to %d mOsm/kg",
                              min(spread), max(spread)), fixed = TRUE)
-  # the hemodynamic values the page quotes are the papers' (Cote: the fall in
-  # pressure and resistance, the output, the seconds to the lowest pressure
-  # and back; Ravussin 1986, Table 2: pressure, heart rate, central venous
-  # pressure; Ravussin 1988: the fall under anesthesia)
-  for (quoted in c("23% (22 mm Hg)", "by 38%", "3.6 to 4.4 L/min", "50 seconds", "83 seconds",
-                   "30 to 40%", "from 111 to 99 mm Hg", "from 63 to 93 beats", "from 2 to 11 mm Hg",
-                   "7% (6 mm Hg)", "from 10.5 to 13.5 mm Hg"))
-    expect_match(page, quoted, fixed = TRUE, info = quoted)
+
+  # What the papers measured is matched in the sentence that says what it
+  # was, which way it went and when: a figure given the wrong direction or the
+  # wrong time fails as a wrong figure does (CodeRabbit on pull request 1498).
+
+  # Cote 1979, the six patients before bypass: the fall in mean arterial
+  # pressure (per cent and torr) and in total peripheral resistance, the
+  # cardiac output before and 60 seconds after, Table 1's seconds to the
+  # lowest pressure and back to baseline; and the fall on bypass
+  cote <- list(fall = 23, torr = 22, resistance = 38, output = c(3.6, 4.4), lowest = 50, back = 83)
+  expect_match(page, sprintf(paste("Their mean arterial pressure fell by %d%% (%d mm Hg) and the total peripheral",
+                                   "resistance by %d%%, and the cardiac output rose from %.1f to %.1f L/min with no",
+                                   "change in heart rate."),
+                             cote$fall, cote$torr, cote$resistance, cote$output[1], cote$output[2]), fixed = TRUE)
+  expect_match(page, sprintf(paste("The pressure was lowest %d seconds after the injection and back at its",
+                                   "baseline at %d seconds."), cote$lowest, cote$back), fixed = TRUE)
+  expect_match(page, "in 7 to 31 seconds, and their pressure fell by 30 to 40%", fixed = TRUE)
+  # which the summary gives as nearly a quarter, over within a minute and a half
+  expect_true(cote$fall > 20 && cote$fall < 25)
+  expect_lt(cote$back, 90)
+  expect_match(page, paste("Injected over seconds, an eighth of this dose lowered it by nearly a quarter, and it",
+                           "was back within a minute and a half"), fixed = TRUE)
+  # the rabbits: equiosmotic glucose against mannitol, the fall in pressure
+  # and the share of the cardiac output going to skeletal muscle, from 17%
+  rabbits <- list(glucose = c(fall = 34, muscle = 32), mannitol = c(fall = 36, muscle = 31))
+  expect_match(page, sprintf(paste("The pressure fell by %d%% after glucose and by %d%% after mannitol, and the share",
+                                   "of the cardiac output going to skeletal muscle nearly doubled (from 17%% to",
+                                   "%d%%, and from 17%% to %d%%)."),
+                             rabbits$glucose[["fall"]], rabbits$mannitol[["fall"]],
+                             rabbits$glucose[["muscle"]], rabbits$mannitol[["muscle"]]), fixed = TRUE)
+
+  # Ravussin 1986, Table 2, the three men: the control value, then the eight
+  # times of the paper's clock
+  pressure <- c(111, 99, 112, 116, 110, 109, 107, 106, 108)
+  heart <- c(63, 93, 88, 84, 80, 76, 70, 65, 65)
+  venous <- c(2, 8, 11, 11, 10, 8, 6, 4, 3)
+  volume <- c(100, 108, 114, 110, 103, 103, 100, 99, 97)
+  # the pressure is lowest at the first measurement and back at the next, a
+  # minute later
+  expect_equal(which.min(pressure), 2)
+  expect_gte(pressure[3], pressure[1])
+  expect_equal(diff(clock[1:3]), c(1, 1))
+  expect_match(page, sprintf(paste("The mean arterial pressure fell from %d to %d mm Hg at the first measurement and",
+                                   "had recovered at the next, a minute later."), pressure[1], pressure[2]),
+               fixed = TRUE)
+  expect_match(page, sprintf("was %d mm Hg lower at one measurement and had recovered at the next, a minute later",
+                             pressure[1] - pressure[2]), fixed = TRUE)
+  expect_match(page, sprintf(paste("The heart rate rose from %d to %d beats a minute and the central venous pressure",
+                                   "from %d to %d mm Hg."), heart[1], max(heart), venous[1], max(venous)),
+               fixed = TRUE)
+  # the cerebral blood volume, in per cent of its control value
+  expect_match(page, sprintf(paste("was %d, %d and %d%% above its baseline at the first three measurements, a minute",
+                                   "apart, and within %d%% of it from the next measurement on."),
+                             volume[2] - 100, volume[3] - 100, volume[4] - 100, max(abs(volume[5:9] - 100))),
+               fixed = TRUE)
+  # and Table 1, the five dogs: cerebral blood volume and cerebrospinal fluid
+  # pressure on the same clock
+  dogVolume <- c(100, 120, 127, 123, 116, 110, 102, 96, 95)
+  dogPressure <- c(8, 12, 11, 9, 7, 5, 5, 3, 2)
+  expect_match(page, sprintf(paste("the cerebral blood volume rose by %d to %d%%, and the cerebrospinal fluid pressure",
+                                   "rose from %d to %d mm Hg at the first measurement before it fell, to %d mm Hg at",
+                                   "eight minutes."),
+                             min(dogVolume[2:4]) - 100, max(dogVolume) - 100, dogPressure[1], dogPressure[2],
+                             dogPressure[1 + which(clock == 8)]), fixed = TRUE)
+  expect_equal(which.max(dogPressure), 2)
+
+  # Ravussin 1988, Table 2: baseline, then 2, 5, 10 (as the infusion ended),
+  # 15, 20, 30 and 45 minutes from the start of the infusion, in the 24
+  # patients whose lumbar cerebrospinal fluid pressure was normal and the 25
+  # in whom it was raised
+  minutes <- c(0, 2, 5, 10, 15, 20, 30, 45)
+  patients <- c(normal = 24, raised = 25)
+  arterial <- list(normal = c(89, 83, 84, 91, 91, 92, 92, 92), raised = c(90, 84, 85, 89, 92, 92, 91, 95))
+  central <- list(normal = c(3.9, 6.6, 7.8, 8.2, 7.6, 6.6, 5.6, 4.7),
+                  raised = c(5.1, 6.9, 7.9, 9.6, 8.3, 7.4, 6.0, 5.5))
+  lumbar <- list(normal = c(10.5, 12.8, 13.5, 12.5, 10.9, 9.5, 8.8, 7.5),
+                 raised = c(20.8, 18.6, 16.5, 14.4, 12.6, 11.1, 10.0, 9.0))
+  for (group in names(patients)) {
+    start <- arterial[[group]][1]
+    fall <- start - min(arterial[[group]])
+    # lowest at two minutes, still lower at five, back as the infusion ended
+    expect_equal(minutes[which.min(arterial[[group]])], 2, info = group)
+    expect_lt(arterial[[group]][minutes == 5], start)
+    expect_lte(abs(arterial[[group]][minutes == 10] - start), 2)
+    expect_match(page, sprintf(paste("The mean arterial pressure fell by %.0f%% (%.0f mm Hg). It was lowest two",
+                                     "minutes into the infusion, still lower at five minutes, and back at its",
+                                     "baseline as the infusion ended."), 100 * fall / start, fall),
+                 fixed = TRUE, info = group)
+    # the central venous pressure: 4 mm Hg higher at its highest, and still
+    # raised at twenty minutes
+    expect_lte(abs(max(central[[group]]) - central[[group]][1] - 4), 0.5 + 1e-9)
+    expect_gt(central[[group]][minutes == 20], central[[group]][1] + 1)
+  }
+  expect_match(page, "The central venous pressure rose by 4 mm Hg and stayed raised for twenty minutes.", fixed = TRUE)
+  # the cerebrospinal fluid pressure: up in the first five minutes where it
+  # was normal, down from the start where it was raised
+  expect_true(all(diff(lumbar$raised) < 0))
+  expect_match(page, sprintf(paste("In the %d patients of the 1988 study the cerebrospinal fluid pressure rose from",
+                                   "%.1f to %.1f mm Hg in the first five minutes in those whose pressure was normal,",
+                                   "and fell from the start in those whose pressure was raised"),
+                             sum(patients), lumbar$normal[1], lumbar$normal[minutes == 5]), fixed = TRUE)
 
   # Cote, Greenhow and Marshall, Anesthesiology 1979;50:30-35, read on the
   # page images of the PDF supplied the same day: 0.125 g/kg at 0.016 g/kg a
@@ -406,24 +499,39 @@ test_that("the bolus page sets the model against the bolus Ravussin measured", {
   expect_match(page, "rose 20 mOsm/L after 0.125 g/kg before bypass, where the model gives 9",
                fixed = TRUE)
 
-  # Ravussin 1988 on the craniotomy page: Table 2's lumbar cerebrospinal
-  # fluid pressure at baseline, at 5 minutes, as the infusion ended and at
-  # 45 minutes, in the group whose pressure was raised and the group whose
-  # pressure was normal; the page's paragraph holds each value, Figure 5's
-  # correlation, and the fall each group stands for
+  # Ravussin 1988 on the craniotomy page: the paragraph gives Table 2's
+  # lumbar cerebrospinal fluid pressure at baseline, at 5 minutes, as the
+  # infusion ended and at 45 minutes, each in the group and at the time it
+  # was measured
   craniotomy <- helpReadMarkdown("scenarios/mannitol-craniotomy-dose")
   paragraph <- regmatches(craniotomy, regexpr("\\*\\*Why no intracranial pressure is predicted\\.\\*\\*[^\n]*",
                                               craniotomy))
   expect_length(paragraph, 1)
-  raised <- c(20.8, 16.5, 14.4, 9.0)
-  normal <- c(10.5, 13.5, 12.5, 7.5)
-  # as a whole number, so that 19.0 is not read as holding 9.0
-  for (value in sprintf("%.1f", c(raised, normal)))
-    expect_match(paragraph, paste0("(^|[^0-9.])", sub(".", "[.]", value, fixed = TRUE), "($|[^0-9])"),
-                 info = value)
-  expect_match(paragraph, "r = 0.79", fixed = TRUE)
-  expect_match(paragraph, sprintf("a fall of %.0f mm Hg in one patient", raised[1] - raised[4]), fixed = TRUE)
-  expect_match(paragraph, sprintf("of %.0f in another", normal[1] - normal[4]), fixed = TRUE)
+  expect_match(paragraph, sprintf("gave 1 g/kg over 10 minutes to %d anesthetized patients", sum(patients)),
+               fixed = TRUE)
+  expect_match(paragraph, sprintf(paste("In the %d whose pressure was raised (a mean of %.1f mm Hg) it fell from the",
+                                        "start: %.1f mm Hg at 5 minutes, %.1f as the infusion ended and %.1f at 45",
+                                        "minutes."),
+                                  patients[["raised"]], lumbar$raised[1], lumbar$raised[minutes == 5],
+                                  lumbar$raised[minutes == 10], lumbar$raised[minutes == 45]), fixed = TRUE)
+  expect_match(paragraph, sprintf(paste("In the %d whose pressure was normal (%.1f mm Hg) it rose first, to %.1f at 5",
+                                        "minutes, was still %.1f as the infusion ended, and was below its baseline",
+                                        "from 20 minutes, reaching %.1f at 45 minutes."),
+                                  patients[["normal"]], lumbar$normal[1], lumbar$normal[minutes == 5],
+                                  lumbar$normal[minutes == 10], lumbar$normal[minutes == 45]), fixed = TRUE)
+  # above its baseline until 15 minutes, and below it from 20
+  expect_true(all(lumbar$normal[minutes > 0 & minutes < 20] > lumbar$normal[1]))
+  expect_true(all(lumbar$normal[minutes >= 20] < lumbar$normal[1]))
+  # Figure 5: the change in the first five minutes against the starting
+  # pressure is y = 7.914 - 0.548 x with r = 0.79, which is zero at 14.4 mm Hg
+  expect_match(paragraph, sprintf(paste("the change in the first five minutes followed the starting pressure (r =",
+                                        "0.79): a rise when it started below about %.0f mm Hg and a fall when it",
+                                        "started above."), 7.914 / 0.548), fixed = TRUE)
+  # and the fall each group stands for, from baseline to 45 minutes
+  expect_match(paragraph, sprintf(paste("stands for a fall of %.0f mm Hg in one patient and, after a brief rise,",
+                                        "of %.0f in another"),
+                                  lumbar$raised[1] - lumbar$raised[minutes == 45],
+                                  lumbar$normal[1] - lumbar$normal[minutes == 45]), fixed = TRUE)
   # neither page rests on an abstract any more
   for (id in c("mannitol-bolus", "mannitol-craniotomy-dose"))
     expect_false(grepl("abstract", gsub("abstract and figures", "", helpReadMarkdown(paste0("scenarios/", id)),
