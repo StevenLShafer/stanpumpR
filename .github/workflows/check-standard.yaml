@@ -158,6 +158,10 @@ jobs:
           # figures the model gives reads R/, and had merged two hours before
           # (pull request 1492) with a comment saying it skips under R CMD
           # check and no entry here.
+          # test-roxygen-problems.R (2026-12-31) is the test of the roxygen
+          # step below: it reads data-raw/ and this file, and runs the pinned
+          # roxygen2 on a small package with three known mistakes, which in
+          # CI it may not skip.
           for (f in c("test-agent-docs.R", "test-workflow-security.R",
                       "test-carbon-repository-audit.R",
                       "test-pending-work-register.R",
@@ -178,7 +182,8 @@ jobs:
                       "test-lengthening-invariant.R",
                       "test-race.R",
                       "test-standalone-apps.R",
-                      "test-caffeine-retirement-review.R"))
+                      "test-caffeine-retirement-review.R",
+                      "test-roxygen-problems.R"))
             testthat::test_file(file.path("tests", "testthat", f),
                                 reporter = "summary",
                                 stop_on_failure = TRUE)
@@ -192,18 +197,35 @@ jobs:
       # a failure blocks the merge; on master it is reported but does not
       # fail the job, so that a page left behind never holds back the
       # production deploy, which waits on this workflow.
+      #
+      # A problem roxygen2 reports while it writes the pages fails the step
+      # too (Steven L. Shafer, 2026-12-31: "Make the roxygen step fail on a
+      # warning in pull requests").  roxygen2 can write a page and complain of
+      # it in one run, so pages that matched their comments still carried five
+      # complaints on every run on master, unseen: two drug pages inheriting
+      # their arguments from a topic that does not exist, a block with no
+      # title, and a word in square brackets read as a link (pull request
+      # 1501).  data-raw/roxygenProblems.R reads what roxygen2 says and prints
+      # each problem as an annotation, on its line where roxygen2 names one.
+      # Both are reported: a problem does not stop the drift check, and the
+      # step fails at its end if either was found.  The status is carried in
+      # a variable, never taken from a pipe, whose status is its last
+      # command's.
       - name: man/ and NAMESPACE match the roxygen comments
         if: ${{ !cancelled() && steps.deps.outcome == 'success' && matrix.config.os == 'ubuntu-latest' && matrix.config.r == 'release' }}
         continue-on-error: ${{ github.event_name != 'pull_request' }}
         env:
           ROXYGEN2_VERSION: ${{ steps.roxygen2.outputs.version }}
         run: |
-          Rscript -e 'v <- Sys.getenv("ROXYGEN2_VERSION"); got <- as.character(packageVersion("roxygen2")); if (got != v) stop("roxygen2 ", got, " is installed; DESCRIPTION pins ", v); roxygen2::roxygenise()'
+          status=0
+          Rscript -e 'source("data-raw/roxygenProblems.R"); if (!checkRoxygen()) quit(status = 1)' || status=1
           drift=$(git status --porcelain -- NAMESPACE man DESCRIPTION)
           if [ -n "$drift" ]; then
             echo "::error title=roxygen drift::man/ or NAMESPACE does not match the roxygen comments. Regenerate with roxygen2 $ROXYGEN2_VERSION (roxygen2::roxygenise()) and commit the result; AGENTS.md, Quick Commands, says how."
             echo "$drift"
             git --no-pager diff -- NAMESPACE man DESCRIPTION
-            exit 1
+            status=1
+          else
+            echo "man/ and NAMESPACE match the roxygen comments (roxygen2 $ROXYGEN2_VERSION)."
           fi
-          echo "man/ and NAMESPACE match the roxygen comments (roxygen2 $ROXYGEN2_VERSION)."
+          exit "$status"
