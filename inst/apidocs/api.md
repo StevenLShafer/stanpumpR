@@ -808,6 +808,31 @@ that share fall below 95%?** It is the calculation behind the app's
 }
 ```
 
+**A drug given only as a combination product.** This endpoint, alone among
+the three, accepts a combination product's rows and answers about **one drawn
+component** of it, because the probability of target attainment is of one drug
+whatever it was dosed as. A drug drawn only as a component has no dose units
+of its own, so the product's rows are the only way to give it: `ampicillin` is
+given as `Unasyn`, two thirds of whose weight it is. Name the component in
+`drug`, or leave `drug` out and the component is read from the expanded rows.
+
+```json
+{
+  "drug": "ampicillin",
+  "doses": [
+    {"Drug": "Unasyn", "Time": 0, "Dose": 3, "Units": "g over 15 min"},
+    {"Drug": "Unasyn", "Time": 4, "Dose": 3, "Units": "g over 15 min"}
+  ]
+}
+```
+
+Naming the **product** in `drug` is refused: a product has no model, no
+threshold and no variability row, so it cannot be computed rather than being
+computed wrongly. Naming a drug the product is not drawn as is refused too,
+and the message says what it is drawn as. `POST /tdm/v1/fit` and
+`POST /tdm/v1/schedule` still refuse a product: those are of one drug **as
+dosed**, and a product names two moieties of which only one is modelled.
+
 **What the number is, and is not.** Every response says these four things,
 in `attainment`, `crossing` and `caveats`, because a caller acting on the
 number needs them:
