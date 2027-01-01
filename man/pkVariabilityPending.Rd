@@ -10,7 +10,8 @@ pkVariabilityPending(drug)
 \item{drug}{a drug name}
 }
 \value{
-TRUE where the drug has rows, none of them verified
+TRUE where the drug has rows, none of them read in a source and
+none a re-estimate (\code{pkVariabilityReestimated()})
 }
 \description{
 Whether a drug's variability is recorded but not yet read in its source

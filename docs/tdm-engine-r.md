@@ -29,9 +29,56 @@ A change to any of these reaches both apps at once. Its tests hold the two to th
 
 - TDMEngineR is the default edition. Every field's default is what TDMEngineR did before the mechanism existed, and its page was compared byte for byte before and after. Three things about TDMEngineR were then changed on purpose, the same day: *The band and the level's unit* and *The year in weeks*, below.
 - **AmiodaroneR** is the first edition for one drug (`R/amiodaroneApp.R`, `docs/amiodarone-r.md`). It is this page with the drug fixed to amiodarone, and a case there may run for five years.
+- **Every drug the page offers has an edition made from data** since 2026-12-31 (`tdmEngineDrugEdition()`), which a drug link opens: *The drug link*, below.
 - A change to this page reaches every edition. A new field takes TDMEngineR's present behavior as its default.
 - An edition that names its own plot lengths ends them, in every unit, at its longest time. `tdmEngineEdition()` refuses one that does not: a unit that ends sooner shows less of a case than another and sets aside a level the other fits (Devin's review of PR 1483). TDMEngineR's own lengths are held to the same rule since 2026-12-30: stanpumpR's (`MAX_TIMES`), ending in days and in weeks at its year (*The year in weeks*, below).
 - The grids write a time with `minutesToDisplayTime()` and read it with `minutesInUnit()` (`tdmEngineGridMinutes()`), so a time shown in another unit comes back as it was kept.
+
+## The drug link
+
+*Added 2026-12-31.* Steven L. Shafer, that day: "Would it be possible to call TDM engine with a drug name, and have it create something that looks like the bespoke amiodarone TDM we built? I envision the drug name, and perhaps the dosing history, incorporated in the URL, e.g., `https://TDMEngineR?drug=cefazolim`. ... If a drug was listed, TDM engine would ... start with that drug. If the drug was not listed, then there would be a message to the user." Asked whether such a page would take up a drug's own variability as it is read, without new code: "Build it that way."
+
+**What it does.** `?drug=<name>` in TDMEngineR's address opens the page as that drug's edition:
+
+- The name is the drug's name in stanpumpR's library, in any capitals: `https://tdmenginer.io/?drug=tacrolimus`.
+- The drug is fixed, with no menu that chooses it. The heading and the browser's tab read `TDMEngineR: tacrolimus`.
+- The three variability sliders start at the drug's own values where the variability registry has rows for it, and a sentence under them says which are its own, where they were read, and which are the general ones (*The starting priors*, below).
+- The drug's teaching cases, the scenarios of that drug alone that carry measured levels, are offered as examples. Seven of the 77 drugs have one today.
+- The page opens in the time unit its first teaching case needs (days for a case that runs a week), and in hours with no case, as TDMEngineR does.
+- A link under the model's name goes to the drug's stanpumpR help page, and another back to the page that offers every drug.
+- Everything else is TDMEngineR's own, so the fit and the schedule are TDMEngineR's at the same sliders.
+
+For amiodarone the link opens AmiodaroneR's own page, the edition written by hand (`tdmEngineDrugEditions()`). A drug that deserves more than the data give it (its own time units, a longer case, a dose step, a summary) gets its edition there. The page that offers every drug shows the link for the drug chosen, under its menu: *A page for tacrolimus alone*.
+
+**A name the page has not is said, and never replaced.** The page then opens as it always does, with a notice at its top:
+
+- A misspelling of a drug the page offers is said with the nearest names as links: "Did you mean tacrolimus?". The drug is not opened. A page for another drug than the one asked for is the failure a link must not have.
+- A drug of stanpumpR's library that TDMEngineR does not offer is said to be one, with the reason, that no therapeutic range is drawn for it, and a pointer to stanpumpR, whose own panel fits measured levels of any drug. Shafer's own example is this case twice over: `cefazolim` is one letter from cefazolin, and cefazolin is not among the 77 drugs the page offers (*Which drugs*, decision 2).
+- A name that cannot be read (given twice, not valid text, in an address longer than the page reads, or not the shape of a library name) is said to be unreadable, and nothing of it is shown.
+
+**How it works.** The page a browser is served is always TDMEngineR's own. Posit Connect Cloud, where TDMEngineR is published, does not give the page build its query string (measured on the soak, 2026-12-11), so the page cannot be built for the drug. The server, which the browser tells its address as it connects, reads the name (`tdmEngineLinkAsked()`), finds the drug (`tdmEngineLinkMatch()`), makes its edition (`tdmEngineLinkEdition()`), and puts that edition's shell in the place of the page's own (`tdmEngineShowEdition()`, `tdmEngineShell()`). The rest of the session runs as that edition, exactly as AmiodaroneR's does. Where its address names a drug, the page hides its shell until the server has answered, so TDMEngineR's own page is not seen first; it shows it after ten seconds whatever happens (`tdmEngineLinkHead()`). An edition served as an app of its own (AmiodaroneR) reads no link and has none of this in its page.
+
+The name is untrusted, like every value from a browser: `docs/security-hardening.md`, 2.10.
+
+**The starting priors.** `tdmEnginePriors()` reads a drug's rows of the variability registry (`inst/extdata/pkVariability.csv`, through `pkVariabilityPrior()`), so a drug whose variability is read into the registry opens with it at the next publish, with no change to the code. AmiodaroneR reads its own starting values the same way: they were a constant in its file until this change, and are now amiodarone's rows. Three choices are in it. Each was Claude's proposal, which Shafer accepted with "Build it that way", and each is his to overrule:
+
+1. **The volume factor starts from one parameter** `[decision]`. The registry is per parameter; the update has one volume factor, which multiplies every volume and every intercompartmental clearance. It takes the central volume's, which nearly every source reports and many report alone. Where a source estimated none on the central volume, it takes the first it did report, in the order V1, V2, V3, CL2, CL3 (`PK_PRIOR_VOLUME_ORDER`). Amiodarone is the second case: its data support no variability on V1, and its volume prior is V2/F's, 105%, shown as 100, where the slider stops.
+2. **The within-patient slider starts from the source's proportional residual** `[decision]`. An additive part, where a source has one, is not carried: the update's residual is log-normal.
+3. **A re-estimate has its own label** `[decision]`. Amiodarone's values are this project's re-estimate on the paper's 76 patients (`docs/bayesian-tdm-review/amiodarone.md`), which no source prints. Their rows are marked `reestimated`. They start a monitoring page's sliders and are not used for the probability of target attainment, which takes only what was read in a published source.
+
+A registry value is rounded to a whole per cent and held between 1 and 100, what a slider shows, and the page says where the top held it.
+
+**What this does not change, and what is open.**
+
+- **The overlap is small today.** The registry's five drugs read on the PDF (cefazolin, cefepime, tobramycin, amikacin, gentamicin) are antibiotics, and none is among the 77 drugs TDMEngineR offers. So the only page with priors of its own today is amiodarone's. Each drug read into the registry after this, of the 77, gets its own by that alone.
+- **Only a drug's page starts at the registry's values.** TDMEngineR without a drug link, stanpumpR's own panel and the HTTP API (`/tdm/v1/fit`) still start at the general values. So the same case gives a different estimate on a drug's page than on the plain page until the sliders are set alike; each page shows its sliders, and the drug's page says where its values came from. `[decision]`: whether the plain page should move its sliders when a drug with rows is chosen, and whether the API's defaults should follow (which would change what an existing request returns).
+- **Which drugs can be opened** is the list the page offers, the drugs with a therapeutic range drawn. New variability sharpens a drug's page and does not add a drug. `[decision]`: whether a link may open a drug outside that list, as the HTTP fit already accepts any drug that can be dosed.
+- **The dosing history in the address** is not built. It is phase 3 (*Links, reload and the record*), and would use stanpumpR's own link format, so that a case moves between the two.
+- **A drug's page is not indexed by search engines**: `www/robots.txt` keeps crawlers from every address with a query string. `[decision]`: whether drug pages should be an exception.
+- **An example's laboratory numbers.** A teaching case whose patient has a creatinine or an albumin is not offered as an example: the page's field is in whichever units the page is showing, and writing the number there is not built (`tdmEngineExampleCovariates()`). A case's genotype, pregnancy and other choices are set with it. No drug the page offers has such a case today; mycophenolate's is the one that exists.
+- **The unit a page opens in** `[decision]`: the unit its first teaching case needs, Claude's choice. Loading any case moves the page to a unit whose plot holds it (`tdmEngineExampleUnit()`): TDMEngineR opens in hours, whose plot ends at a day, and a case of a week loaded there had its level set aside.
+
+Tests: `tests/testthat/test-tdm-drug-link.R`, `test-pk-variability.R`, `test-amiodarone-app.R`, `test-security-app-hardening.R`; in a browser, `tests/playwright/tdm-drug-link.test.js`, which reads every frame from the first and allows none to show TDMEngineR's own page on the way to a drug's.
 
 ## The band and the level's unit
 

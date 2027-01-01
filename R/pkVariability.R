@@ -18,13 +18,45 @@
 # calculation which needs the real spread -- the probability of target
 # attainment, R/targetAttainment.R -- can use it instead of a generic stand-in.
 #
+# A SECOND READER, SINCE 2026-12-31
+# =================================
+# The page a drug link opens in TDMEngineR (tdmEngineDrugEdition(),
+# R/tdmEngineApp.R) starts its three variability sliders from the drug's own
+# rows, where it has any, and AmiodaroneR reads its starting values from here
+# too (Steven L. Shafer, 2026-12-31, asked whether such a page would expand by
+# itself as variability is read: "Build it that way").  pkVariabilityPrior()
+# is that reader.  So a drug whose rows are added here opens with them at the
+# next publish, with no change to the code.
+#
+# What that does NOT change: the update still fits its two factors against
+# whatever the sliders hold, and stanpumpR's own panel, TDMEngineR's page
+# without a drug link and the HTTP API still start at the generic prior.
+# Whether those should follow is open (docs/tdm-engine-r.md).
+#
+# Three choices are in it, each Claude's proposal that he accepted with that
+# answer, and each his to overrule:
+#   1. THE VOLUME FACTOR STARTS FROM ONE PARAMETER.  The registry is per
+#      parameter and the update has one volume factor, which multiplies every
+#      volume and every intercompartmental clearance.  It takes the central
+#      volume's, which nearly every source reports and many report alone, and
+#      where a source estimated none there, the first it did report
+#      (PK_PRIOR_VOLUME_ORDER).  Amiodarone is the second case: its data
+#      support no variability on V1, and its volume prior is V2/F's.
+#   2. THE WITHIN-PATIENT SLIDER STARTS FROM THE RESIDUAL ROW, the source's
+#      proportional (or log-transformed) residual.  An additive part, where a
+#      source has one, is not carried: the update's residual is log-normal.
+#   3. A RE-ESTIMATE HAS ITS OWN LABEL (PK_VARIABILITY_REESTIMATED), is used
+#      for these priors, and is not used by targetAttainment().
+#
 # THE COLUMNS
 # ===========
 # drug          the stanpumpR drug name
 # parameter     a PK set field (PK_MULTIPLIER_PARAMETERS: v1, v2, v3, cl1, cl2,
 #               cl3), so that a value maps straight onto individualizeModel()'s
-#               per-parameter multipliers; or "residual_proportional", which is
-#               recorded but never used (see R/targetAttainment.R); or a PAIR of
+#               per-parameter multipliers; or "residual_proportional", which
+#               targetAttainment() never uses (see R/targetAttainment.R) and
+#               which is where a monitoring page's within-patient slider
+#               starts (pkVariabilityPrior()); or a PAIR of
 #               two of those fields, "a:b", on a covariance row (below), the one
 #               row type whose parameter is not a single field.
 # value, scale  the number and the scale it is on.  PK_VARIABILITY_SCALES, the
@@ -100,6 +132,14 @@
 #               therapeuticRanges.csv records a candidate range without drawing
 #               it.  A number taken from a digest card is a lead until the card
 #               itself says it was read on the PDF.
+#               One more value, "reestimated" (PK_VARIABILITY_REESTIMATED): no
+#               source prints the row, which is this project's own re-estimate
+#               from a source's individual data, and `source` names the
+#               document that records how it was made.  pkVariabilityOmega()
+#               does not use it, so the probability of target attainment
+#               never runs on a number nobody published; pkVariabilityPrior()
+#               does.  On such a row, and on the residual row, "omega_sd" is
+#               simply a standard deviation on the log scale.
 # notes         the precision the source reported, and any caveat
 #
 # ADDING A DRUG
@@ -318,11 +358,84 @@ pkVariabilityOmegaMatrix <- function(drug, verified = TRUE)
 #' Whether a drug's variability is recorded but not yet read in its source
 #'
 #' @param drug a drug name
-#' @returns TRUE where the drug has rows, none of them verified
+#' @returns TRUE where the drug has rows, none of them read in a source and
+#'   none a re-estimate (\code{pkVariabilityReestimated()})
 #' @keywords internal
 pkVariabilityPending <- function(drug)
 {
   x <- pkVariabilityTable()
   x <- x[x$drug == drug & x$parameter %in% PK_MULTIPLIER_PARAMETERS, , drop = FALSE]
-  nrow(x) > 0 && !any(x$verification %in% PK_VARIABILITY_READ)
+  nrow(x) > 0 && !any(x$verification %in% PK_VARIABILITY_PRIOR)
+}
+
+#' Whether a drug's only recorded variability is this project's re-estimate
+#'
+#' @param drug a drug name
+#' @returns TRUE where the drug has re-estimated rows and none read in a
+#'   source, which the probability of target attainment does not use
+#' @keywords internal
+pkVariabilityReestimated <- function(drug)
+{
+  x <- pkVariabilityTable()
+  x <- x[x$drug == drug & x$parameter %in% PK_MULTIPLIER_PARAMETERS, , drop = FALSE]
+  any(x$verification %in% PK_VARIABILITY_REESTIMATED) &&
+    !any(x$verification %in% PK_VARIABILITY_READ)
+}
+
+#' A drug's own starting priors for the Bayesian update, from the registry
+#'
+#' The update fits a clearance factor and a volume factor against a prior on
+#' each, and a within-patient residual.  This reads the three from the drug's
+#' rows: the clearance's from \code{PK_PRIOR_CLEARANCE_PARAMETER}, the
+#' volume's from the first recorded of \code{PK_PRIOR_VOLUME_ORDER}, and the
+#' residual from the \code{PK_VARIABILITY_RESIDUAL} row, each as the exact
+#' log-normal coefficient of variation the sliders are in, per cent (the
+#' inverse of \code{bayesianSD()}).  Rows read in a source and rows that are
+#' this project's re-estimate are both used (\code{PK_VARIABILITY_PRIOR}); a
+#' pending row is not.
+#'
+#' @param drug a drug name
+#' @returns NULL where the drug has no usable row, else a list of
+#'   \code{clearance}, \code{volume} and \code{residual}, each NULL or a list
+#'   of \code{cv} (per cent), \code{parameter}, \code{printed} (the source's
+#'   own name for it), \code{source} and \code{verification}
+#' @keywords internal
+pkVariabilityPrior <- function(drug)
+{
+  x <- pkVariabilityTable()
+  x <- x[x$drug == drug & x$verification %in% PK_VARIABILITY_PRIOR &
+           x$parameter %in% c(PK_MULTIPLIER_PARAMETERS, PK_VARIABILITY_RESIDUAL), , drop = FALSE]
+  if (nrow(x) == 0) return(NULL)
+  if (anyDuplicated(x$parameter))
+    stop("pkVariability.csv names ", drug, "'s ",
+         paste(unique(x$parameter[duplicated(x$parameter)]), collapse = ", "),
+         " more than once.")
+  bad <- !x$scale %in% PK_VARIABILITY_SCALES
+  if (any(bad))
+    stop("pkVariability.csv gives ", drug, " an unknown variability scale: ",
+         paste(unique(x$scale[bad]), collapse = ", "), ".")
+  one <- function(parameter) {
+    row <- x[x$parameter == parameter, , drop = FALSE]
+    if (nrow(row) == 0) return(NULL)
+    sd <- switch(row$scale,
+                 cv_percent     = bayesianSD(row$value),
+                 omega_sd       = row$value,
+                 omega_variance = sqrt(row$value))
+    if (!is.finite(sd) || sd <= 0)
+      stop("pkVariability.csv gives ", drug,
+           " a variability that is not finite and positive.")
+    list(cv = 100 * sqrt(exp(sd^2) - 1), parameter = parameter,
+         printed = row$printed_as, source = row$source, verification = row$verification)
+  }
+  first <- function(parameters) {
+    for (parameter in parameters) {
+      found <- one(parameter)
+      if (!is.null(found)) return(found)
+    }
+    NULL
+  }
+  prior <- list(clearance = one(PK_PRIOR_CLEARANCE_PARAMETER),
+                volume = first(PK_PRIOR_VOLUME_ORDER),
+                residual = one(PK_VARIABILITY_RESIDUAL))
+  if (all(vapply(prior, is.null, logical(1)))) NULL else prior
 }

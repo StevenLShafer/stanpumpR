@@ -15,6 +15,8 @@ AmiodaroneR is therapeutic drug monitoring for long-term oral amiodarone on a pa
 - selected by the content environment variable `STANPUMPR_APP=amiodarone` on a host that runs the repository's root `app.R` (`R/standalone-apps.R`), and by `inst/amiodarone/app.R` on one that runs the file it is pointed at;
 - its page's `<title>` is `AmiodaroneR`, which is how a deployment is told from the other three.
 
+**TDMEngineR opens the same page for a link that names amiodarone**, `?drug=amiodarone` in its address, since 2026-12-31 (`tdmEngineDrugEditions()`; `docs/tdm-engine-r.md`, *The drug link*). It is this edition, so the two cannot differ; only the address differs, and there the page served is TDMEngineR's until the server has put this one in its place.
+
 **It is an edition of the TDMEngineR page**, not a page of its own. `tdmEngineEdition()` (`R/tdmEngineApp.R`) is a list of what differs between TDMEngineR and an app for one drug; `tdmEngineUI()` and `tdmEngineServer()` take one. TDMEngineR is the default edition, and its page is unchanged by the mechanism: it was compared byte for byte before and after. So:
 - a change to the TDMEngineR page reaches AmiodaroneR, as a change to the engine reaches both;
 - AmiodaroneR has no pharmacokinetics of its own. The model is the library's `amiodarone` (`R/drugs_amiodarone.R`: Pollak, Bouillon and Shafer, *Clin Pharmacol Ther* 2000;67:642-652). The update is `bayesianUpdateDrugs()`, the schedule `tdmSchedule()` and the plot `simulationPlot()`;
@@ -145,7 +147,7 @@ What was learned, none of it in Posit's guide:
 
 Each is one constant or one line, and each has the value Claude chose so that the app could be built.
 
-1. **The sliders' starting values** `[decision]`: 33%, 100%, 29% (`AMIODARONE_APP_VARIABILITY`). On 2026-12-11 he chose the fit with the paper's own error model as the one that matches the paper. Its residual is proportional plus additive (19.4% and 0.173 mg/L), which the update cannot carry, and how it should is still open in `docs/bayesian-tdm-review/amiodarone.md`. That fit's values would be about 32% on clearance, 80% to 100% on the volumes, and a residual of 23% at 1.5 mg/L (28% at 0.87 mg/L, 20% at 3).
+1. **The sliders' starting values** `[decision]`: 33%, 100%, 29%. Since 2026-12-31 they are amiodarone's rows of the variability registry (`inst/extdata/pkVariability.csv`, marked `reestimated`), read by `tdmEnginePriors()` as every drug's page reads its own; until then they were a constant in `R/amiodaroneApp.R`. The values did not change. On 2026-12-11 he chose the fit with the paper's own error model as the one that matches the paper. Its residual is proportional plus additive (19.4% and 0.173 mg/L), which the update cannot carry, and how it should is still open in `docs/bayesian-tdm-review/amiodarone.md`. That fit's values would be about 32% on clearance, 80% to 100% on the volumes, and a residual of 23% at 1.5 mg/L (28% at 0.87 mg/L, 20% at 3).
 2. **Five years** `[decision]` (`AMIODARONE_APP_YEARS`), and ten as the most any caller may ask for (`BAYES_LONGEST_LIMIT`).
 3. **The schedule's defaults** `[decision]`: 100 mg/day, and a level every four weeks (`AMIODARONE_APP_DOSE_STEP`, `AMIODARONE_APP_LEVEL_DAYS`). In long-term therapy levels are drawn every few months; four weeks is half a half-life, and the form's menu changes it.
 4. **The plot runs half a year ahead** `[decision]` (`AMIODARONE_APP_AHEAD_DAYS`).
