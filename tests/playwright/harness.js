@@ -40,13 +40,16 @@ function waitForHttp(url, timeoutMs) {
 // grid: 'handsontable' or 'native' (R/dose-grid.R, doseGridMode()).  The
 // app's output goes to a log file, not a pipe: a pipe nobody drains while the
 // tests run fills, and R then blocks writing to it.
-async function startApp(port) {
+//
+// `app` is the call that makes the app: stanpumpR's own, or another app of
+// the package (run_tdm_app(), for the TDM page's tests).
+async function startApp(port, app = 'run_app()') {
   const rscript = process.env.RSCRIPT || 'Rscript';
   const extra = (process.env.STANPUMPR_RSCRIPT_ARGS || '').split(' ').filter(Boolean);
   const code = [
     "suppressMessages(pkgload::load_all('.', quiet = TRUE))",
     'options(shiny.testmode = TRUE)',
-    `shiny::runApp(run_app(), port = ${port}, launch.browser = FALSE)`
+    `shiny::runApp(${app}, port = ${port}, launch.browser = FALSE)`
   ].join('; ');
   const logFile = path.join(os.tmpdir(), `stanpumpR-playwright-${port}.log`);
   const fd = fs.openSync(logFile, 'w');

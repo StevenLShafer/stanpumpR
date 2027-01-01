@@ -154,7 +154,7 @@ desmopressinClearance <- function(crcl)
 #' the creatinine clearance (Agerso 2004), and the effect site of factor
 #' VIII release (Argenti 1997).  See the file header.
 #'
-#' @inheritParams ketamine
+#' @inheritParams cefazolin
 #' @param creatinine serum creatinine, mg/dL, or NULL for the assumed normal
 #'   value for the patient's age and sex
 #' @export

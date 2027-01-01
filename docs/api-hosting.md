@@ -215,6 +215,53 @@ field names `gcloud` does not use and its two columns came back empty, which
 the script has since corrected), and a cleanup rule for old images (one per
 deploy).
 
+## 4b. The weekly update
+
+A weekly update is enough for the API (Steven L. Shafer, 2026-12-27, to be
+set up once the audits were done), and unlike the Shiny apps a deploy here
+cuts nobody off. Two files do it:
+
+- `deploy/cloudrun/schedule-weekly-build.sh`, run once from Cloud Shell,
+  makes a Cloud Scheduler job, `stanpumpr-api-weekly`, for Sunday at 11:45 PM
+  Pacific. It shows what it will do and asks first, and it builds and
+  deploys nothing itself:
+
+  ```
+  cd ~/stanpumpR && git pull && bash deploy/cloudrun/schedule-weekly-build.sh
+  ```
+
+- `deploy/cloudrun/weekly-build.sh` is what the job runs each week, inside
+  Cloud Build, on a fresh clone of master: if the service already answers
+  `/health` with master's commit it stops; otherwise it runs
+  `cloudbuild.yaml` for that commit, as a deploy by hand does, and then
+  fails unless `/health` names that commit.
+
+The job itself holds only "clone master and run that file", so what the
+weekly update does is changed in the repository and never in the job. It
+starts the build as the account the builds already run as. A deploy by hand
+(section 4) works as before, and the weekly run then finds nothing to do.
+
+**Not yet run on Google Cloud** (written 2026-12-31): both files were run
+only against stand-ins for `gcloud` and `curl`. The first run is the test,
+so after setting the job up, run it once by hand and read its build:
+
+```
+gcloud scheduler jobs run stanpumpr-api-weekly --location us-central1 --project stanpumpr-api
+gcloud builds list --project stanpumpr-api --limit 5
+```
+
+A weekly build that fails sends nobody a message: it shows only in that
+list, and in `/health` still naming an older commit.
+
+Read on 2026-12-31: the service answered `/health` with build `1309a580`,
+the master commit of 2026-12-27 just before PR 1472, with no `/robots.txt`
+and the earlier TCI limits in `GET /tci/v1/drugs`. So PR 1472 (`0fe96dcf`:
+the narrower TCI bounds, `/robots.txt`, and `--service-account` in
+`cloudbuild.yaml`) had not been deployed, and the next deploy, by hand or
+by the weekly job, is the first run of that line on Google Cloud. If it
+fails at the deploy step with a permission error naming
+`stanpumpr-api-run`, the running service is not affected.
+
 ## 5. Afterwards, in the repository
 
 - Done 2026-12-25: all three addresses answered `/health` with the commit

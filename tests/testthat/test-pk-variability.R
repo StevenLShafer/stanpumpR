@@ -26,6 +26,11 @@ test_that("the registry is well formed", {
   # a row claiming it was read names the paper it was read in
   read <- x[x$verification %in% PK_VARIABILITY_READ, ]
   expect_true(all(!is.na(read$pmid) & read$pmid > 0))
+  # every row says how far it can be trusted, in one of the registry's words
+  expect_true(all(x$verification %in% c(PK_VARIABILITY_PRIOR, "pending_verification")))
+  # a re-estimate names the document that records how it was made
+  made <- x[x$verification %in% PK_VARIABILITY_REESTIMATED, ]
+  expect_true(all(grepl("docs/", made$source, fixed = TRUE)))
   # no drug names one parameter twice
   expect_equal(anyDuplicated(paste(x$drug, x$parameter)), 0L)
 })
@@ -280,3 +285,114 @@ test_that("a malformed registry is refused rather than used", {
   expect_error(bad(transform(row, scale = "percent")), "unknown variability scale")
   expect_error(bad(transform(row, value = 0)), "finite and positive")
 })
+
+# ---- The starting priors of a drug's monitoring page ---------------------
+
+test_that("a drug's rows give the update's three starting priors, as the CVs the sliders hold", {
+  rows <- data.frame(
+    drug = "adrug", parameter = c("cl1", "v1", "v2", "residual_proportional", "cl1:v1"),
+    value = c(25, 0.3, 0.16, 20, 0.02),
+    scale = c("cv_percent", "omega_sd", "omega_variance", "cv_percent", PK_VARIABILITY_COVARIANCE_SCALE),
+    printed_as = c("CL", "V1", "V2", "prop", "cov"), source = "a paper", pmid = 1,
+    verification = "read_full_text", notes = "", stringsAsFactors = FALSE)
+  testthat::local_mocked_bindings(pkVariabilityTable = function() rows)
+  prior <- pkVariabilityPrior("adrug")
+  expect_named(prior, c("clearance", "volume", "residual"))
+  # a per cent CV is the slider's own scale: it comes back as printed
+  expect_equal(prior$clearance$cv, 25)
+  expect_equal(prior$residual$cv, 20)
+  # a log-scale SD is the exact log-normal CV, the inverse of bayesianSD()
+  expect_equal(prior$volume$cv, 100 * sqrt(exp(0.3^2) - 1))
+  expect_equal(bayesianSD(prior$volume$cv), 0.3)
+  expect_identical(prior$volume[c("parameter", "printed", "source", "verification")],
+                   list(parameter = "v1", printed = "V1", source = "a paper",
+                        verification = "read_full_text"))
+  # a variance, where the central volume has none
+  noV1 <- rows[rows$parameter != "v1", ]
+  testthat::local_mocked_bindings(pkVariabilityTable = function() noV1)
+  expect_equal(pkVariabilityPrior("adrug")$volume$cv, 100 * sqrt(exp(0.16) - 1))
+  expect_identical(pkVariabilityPrior("adrug")$volume$parameter, "v2")
+  # only what a drug has
+  onlyResidual <- rows[rows$parameter == "residual_proportional", ]
+  testthat::local_mocked_bindings(pkVariabilityTable = function() onlyResidual)
+  prior <- pkVariabilityPrior("adrug")
+  expect_null(prior$clearance)
+  expect_null(prior$volume)
+  expect_equal(prior$residual$cv, 20)
+  expect_null(pkVariabilityPrior("another"))
+  # a covariance alone is no prior
+  onlyCov <- rows[rows$parameter == "cl1:v1", ]
+  testthat::local_mocked_bindings(pkVariabilityTable = function() onlyCov)
+  expect_null(pkVariabilityPrior("adrug"))
+})
+
+test_that("a prior is refused from a malformed registry, as an omega is", {
+  row <- function(...) {
+    r <- data.frame(drug = "adrug", parameter = "cl1", value = 25, scale = "cv_percent",
+                    printed_as = "", source = "s", pmid = 1, verification = "read_full_text",
+                    notes = "", stringsAsFactors = FALSE)
+    args <- list(...)
+    for (n in names(args)) r[[n]] <- args[[n]]
+    r
+  }
+  twice <- rbind(row(), row(value = 30))
+  testthat::local_mocked_bindings(pkVariabilityTable = function() twice)
+  expect_error(pkVariabilityPrior("adrug"), "more than once")
+  unknown <- row(scale = "sd_of_something")
+  testthat::local_mocked_bindings(pkVariabilityTable = function() unknown)
+  expect_error(pkVariabilityPrior("adrug"), "unknown variability scale")
+  for (bad in c(0, -5, Inf)) {
+    negative <- row(value = bad, scale = "omega_sd")
+    testthat::local_mocked_bindings(pkVariabilityTable = function() negative)
+    expect_error(pkVariabilityPrior("adrug"), "not finite and positive")
+  }
+})
+
+test_that("a re-estimate starts a monitoring page and is never a target attainment's omega", {
+  # amiodarone: this project's re-estimate on the paper's own patients
+  # (docs/bayesian-tdm-review/amiodarone.md), which no source prints
+  x <- pkVariabilityTable()
+  amio <- x[x$drug == "amiodarone", ]
+  expect_true(nrow(amio) > 0 && all(amio$verification == PK_VARIABILITY_REESTIMATED))
+  expect_false(is.null(pkVariabilityPrior("amiodarone")))
+  # the probability of target attainment takes only what was read in a source
+  expect_null(pkVariabilityOmega("amiodarone"))
+  expect_null(pkVariabilityOmegaMatrix("amiodarone"))
+  expect_false("amiodarone" %in% targetAttainmentCandidates(c("amiodarone", "cefazolin")))
+  expect_false("amiodarone" %in% apiAttainmentDrugs())
+  # and says why, in words that are true of it: it is not waiting to be read
+  expect_false(pkVariabilityPending("amiodarone"))
+  expect_true(pkVariabilityReestimated("amiodarone"))
+  expect_identical(targetAttainmentProblem("amiodarone"), paste(
+    "its between-patient variability is this project's own re-estimate,",
+    "not a value read in a published source"))
+  # the three words stay apart: a drug read in its source is neither
+  expect_false(pkVariabilityReestimated("cefazolin"))
+  expect_false(pkVariabilityPending("cefazolin"))
+  expect_false(pkVariabilityReestimated("propofol"))
+  # a drug with both kinds of row is a drug that was read
+  both <- rbind(amio[amio$parameter == "cl1", ],
+                transform(amio[amio$parameter == "v2", ], verification = "read_full_text"))
+  testthat::local_mocked_bindings(pkVariabilityTable = function() both)
+  expect_false(pkVariabilityReestimated("amiodarone"))
+  expect_equal(names(pkVariabilityOmega("amiodarone")), "v2")
+})
+
+test_that("every drug with rows the registry can use gives a prior the sliders can start from", {
+  x <- pkVariabilityTable()
+  for (drug in unique(x$drug[x$verification %in% PK_VARIABILITY_PRIOR])) {
+    prior <- pkVariabilityPrior(drug)
+    expect_false(is.null(prior), info = drug)
+    for (what in names(prior)) if (!is.null(prior[[what]]))
+      expect_true(is.finite(prior[[what]]$cv) && prior[[what]]$cv > 0 && prior[[what]]$cv < 500,
+                  info = paste(drug, what))
+  }
+  # the five drugs read on the PDF, as the CVs their sources print
+  expect_equal(pkVariabilityPrior("cefazolin")$clearance$cv, 25.6)
+  expect_equal(pkVariabilityPrior("cefazolin")$volume$cv, 44.2)
+  expect_equal(pkVariabilityPrior("cefazolin")$residual$cv, 20.9)
+  # tobramycin's are variances: 0.095 on clearance is a CV of 31.6%
+  expect_equal(round(pkVariabilityPrior("tobramycin")$clearance$cv, 1), 31.6)
+  expect_identical(pkVariabilityPrior("amikacin")$volume$parameter, "v1")
+})
+

@@ -391,6 +391,35 @@ Tests: `test-viewer.R`, `test-ui-audit-carbon3-viewer.R`,
   screen is held to the same limits on the server.
 - **TDMEngineR** reads its grids with `tableGridRead()` and its fields with
   `asScalarString()` and `validateTime()`, as stanpumpR's dialogs do.
+- **TDMEngineR's drug link**, `?drug=<name>` in the page's address, opens the
+  page for one drug. The name is whatever somebody put in an address, and the
+  server reads it from what the browser reports of the address
+  (`tdmEngineLinkAsked()`):
+  - one query string of at most `TDM_LINK_SEARCH_MAX` bytes, read pair by
+    pair, each pair cut at its first `=` and each piece decoded on its own
+    (`tdmEngineLinkDecode()`). The drug's pair is the one whose decoded name
+    is the parameter's. The name given once, a value that decodes to valid
+    UTF-8 and has no `=` of its own: anything else is unreadable, and a piece
+    that cannot be decoded (an encoded NUL) does not reach an error;
+  - the address is not handed whole to `shiny::parseQueryString()`. That
+    reader cuts a pair at every `=` and keeps the piece after the first, so
+    `?drug=warfarin=tacrolimus` came back as warfarin and opened its page;
+    and it fails as a whole on one piece it cannot decode, after which
+    whether a drug was named had to be guessed (Devin's and CodeRabbit's
+    reviews of PR 1502);
+  - the drug is the name itself or the one that differs only in capitals,
+    among the drugs the page already offers (`tdmEngineLinkMatch()`). A near
+    name is offered as a link and never opened: a page for another drug than
+    the one asked for is the failure a link must not have;
+  - the name is shown back only where it has the shape of a library name,
+    letters and digits and at most `TDM_LINK_NAME_MAX` of them
+    (`tdmEngineLinkNameShaped()`), and then as text. So a link cannot put a
+    sentence of its sender's on the page, nor markup;
+  - a fault anywhere in reading it leaves TDMEngineR's own page
+    (`tdmEngineAppServer()`); it cannot end the session;
+  - what it opens is an edition the code makes (`tdmEngineLinkEdition()`):
+    the link chooses which of the page's own drugs, and nothing else about
+    the page. The server then reads that edition and no input for the drug.
 - **AmiodaroneR** is that page with one drug (`tdmEngineEdition()`), so it
   reads everything the same way. Its drug comes from the edition and never
   from an input, the page having no control for it; an example is loaded
@@ -402,7 +431,8 @@ Tests: `test-viewer.R`, `test-ui-audit-carbon3-viewer.R`,
   says so on the log.
 
 Tests: `test-gas-engine-link.R`, `test-gas-engine-live.R`,
-`test-standalone-apps.R`, `test-amiodarone-app.R`.
+`test-standalone-apps.R`, `test-amiodarone-app.R`, `test-tdm-drug-link.R`,
+and in a browser `tests/playwright/tdm-drug-link.test.js`.
 
 ### 2.11 What is written out
 
@@ -429,6 +459,7 @@ request that adds one of the following is merged:
 | An input a link can restore | Read it with a one-value reader. A text input joins `BOOKMARK_TEXT_INPUTS`. A control taking several values joins `bookmarkMultipleInputs()`. Fuzz it: a list, a vector, a long string. |
 | A value saved in the bookmark's `_values_` | Give it a reader of its own that rebuilds it from what can be read, and call it before anything uses the value. |
 | An input that must not travel | Add it to `bookmarksToExclude`. |
+| A value read from the page's address by an app that restores no bookmark | Read it as `tdmEngineLinkAsked()` reads a drug: one string, a length limit, decoding that cannot raise, and a match against a list the code already holds. Show it back only in a shape that cannot be a sentence, and as text (2.10). |
 | A number typed in a drug's units | Convert it on load and on a unit switch, by the right factor of two. A range, a threshold and a TCI target move by the Drug Library's factor. A measured level is held in the unit shown, so it moves by `internationalLevelFactors()`: a level shown in molar units does not move when the library's unit does. |
 | A dialog with a grid | `tableGridRead()`, then every limit again on the server, and a notification for each refusal. |
 | An observer | No error may leave it. Check, notify, return. |
