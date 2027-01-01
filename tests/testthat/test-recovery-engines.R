@@ -380,6 +380,7 @@ test_that("exactly the plasma-only drugs have no effect site", {
     "ethinylEstradiol", "drospirenone",  # Yaz's and Yasmin's components (2026-12-02)
     "mycophenolate",  # concentration only, no ke0 (2026-11-25)
     "ceftolozane",  # Zerbaxa's drawn component (2026-11-25)
+    "ampicillin",  # Unasyn's drawn component (2026-12-31)
     "ceftazidime",  # Avycaz's drawn component (2026-11-25)
     "imipenem",  # plasma only (2026-11-25)
     "caffeine",  # adult caffeine, plasma only, intravenous since 2026-12-06

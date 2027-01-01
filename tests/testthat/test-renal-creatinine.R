@@ -143,6 +143,9 @@ renalDrugs <- c("mycophenolate",  # Cockcroft-Gault on CL and V1 (van Hest 2005)
                 # the 2012 CKD-EPI creatinine eGFR, de-indexed to mL/min, in
                 # proportion on clearance (Barreto 2023, R/drugs_cefepime.R)
                 "cefepime",
+                # Cockcroft-Gault^0.75 on clearance, Unasyn's drawn
+                # component (Reeder 2023, R/drugs_ampicillin.R)
+                "ampicillin",
                 # Cockcroft-Gault on clearance (Zhang 2021, R/drugs_ceftolozane.R)
                 "ceftolozane",
                 # Cockcroft-Gault x 1.73/BSA or bedside Schwartz, piecewise
