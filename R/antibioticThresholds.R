@@ -239,7 +239,7 @@ antibioticMicTableBuild <- function()
       "PMC12153288); the combination is tested at a fixed 1:19, so the line is where free",
       "sulfamethoxazole reaches its share of a just-susceptible isolate's MIC."),
     ampicillin    = paste(
-      "MIC: 2 mg/L, the source's own figure (Reeder J et al., Antimicrob Agents Chemother",
+      "MIC: 2 mg/L, the source's own figure (Reeder JA et al., Antimicrob Agents Chemother",
       "2023;67:e01248-22, Discussion: 'It is worth pointing out that the MIC of 2 mg/L covers the",
       "anticipated breakpoint values of most pathogens commonly seen in head and neck surgery (e.g.,",
       "Streptococcus species and Staphylococcus species)'), the MIC its conclusion is stated at:",
@@ -360,7 +360,7 @@ antibioticMicTableBuild <- function()
     # The reasoning, and two notes for whoever settles it, are in the header of
     # R/drugs_ampicillin.R under THE FREE FRACTION.
     ampicillin    = paste(
-      "Free fraction: 0.82, the value the source's own Monte Carlo used (Reeder J et al., Antimicrob",
+      "Free fraction: 0.82, the value the source's own Monte Carlo used (Reeder JA et al., Antimicrob",
       "Agents Chemother 2023;67:e01248-22, Methods: 'Monte Carlo simulations for free fraction of",
       "ampicillin was set to 0.82', citing Rolinson GN and Sutherland R, 1965, which has not been read",
       "here). The UNASYN label disagrees (Roerig, DailyMed setid 155c7ec0, revised 7/2026: 'Ampicillin",

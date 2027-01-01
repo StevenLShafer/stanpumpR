@@ -118,12 +118,18 @@ simulateDrugsWithCovariates <- function (dose, events, weight, height, age, sex,
                                          ast = NULL,
                                          physiology = NULL,
                                          pulmonaryHypertension = FALSE,
-                                         heartFailure = FALSE,
                                          infection = INFECTION_DEFAULT,
                                          factorBaselines = NULL,
                                          race = RACE_DEFAULT,
                                          ethnicity = ETHNICITY_DEFAULT,
-                                         pkMultipliers = NULL)
+                                         pkMultipliers = NULL,
+                                         # Appended last, for the reason the
+                                         # comment above gives: inserted after
+                                         # pulmonaryHypertension it shifted
+                                         # infection, factorBaselines, race,
+                                         # ethnicity and pkMultipliers
+                                         # (CodeRabbit's review of PR 1504).
+                                         heartFailure = FALSE)
 {
   if (length(sex) != 1 || !sex %in% SEX_VALUES) {
     stop("Invalid sex: ", paste(sex, collapse = ", "),

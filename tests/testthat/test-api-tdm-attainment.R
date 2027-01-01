@@ -565,6 +565,32 @@ test_that("a drug given only as a combination product is computed over HTTP", {
   expect_match(e, "is given as Unasyn", fixed = TRUE)
 })
 
+test_that("the router serves a product's attainment over POST, end to end", {
+  # CodeRabbit asked for this and was right to: the tests above call
+  # apiTdmAttainment() directly, and only a POST through the router exercises
+  # the whole path a client takes, filters and serialization included.
+  skip_if_not_installed("plumber")
+  pr <- apiRouter()
+  body <- list(
+    patient = attainmentPatient, duration = 8, timeUnit = "hours",
+    output = list(interval = 1), samples = 100, drug = "ampicillin",
+    doses = list(list(Drug = "Unasyn", Time = 0, Dose = 3, Units = "g over 15 min"),
+                 list(Drug = "Unasyn", Time = 4, Dose = 3, Units = "g over 15 min")))
+  r <- suppressMessages(pr$call(rookRequest("POST", "/tdm/v1/attainment", body)))
+  expect_equal(r$status, 200L)
+  answer <- jsonlite::fromJSON(r$body)
+  expect_equal(answer$drug$Drug, "ampicillin")
+  expect_equal(answer$target$value, 2.4)
+  expect_true(all(answer$timeseries$Probability >= 0 & answer$timeseries$Probability <= 1))
+
+  # and the fit refuses the same table over POST, with its own reason
+  fit <- suppressMessages(pr$call(rookRequest("POST", "/tdm/v1/fit", c(
+    body[c("patient", "duration", "timeUnit", "doses")],
+    list(levels = list(list(Time = 4, Concentration = 20)))))))
+  expect_equal(fit$status, 400L)
+  expect_match(jsonlite::fromJSON(fit$body)$error, "combination product")
+})
+
 test_that("the catalog names the product and the component it is computed as", {
   # Without this a caller cannot discover that ampicillin's attainment can be
   # computed: the component is not dosable, so it is in no catalog, and the

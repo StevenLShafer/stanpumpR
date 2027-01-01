@@ -32,12 +32,12 @@ getDrugPK(
   metaboliteIndividual = NULL,
   physiology = NULL,
   pulmonaryHypertension = FALSE,
-  heartFailure = FALSE,
   offsetScale = 1,
   infection = INFECTION_DEFAULT,
   factorBaselines = NULL,
   race = RACE_DEFAULT,
-  ethnicity = ETHNICITY_DEFAULT
+  ethnicity = ETHNICITY_DEFAULT,
+  heartFailure = FALSE
 )
 }
 \arguments{
@@ -144,11 +144,6 @@ hypertension?  TRUE or FALSE (the default).  Passed only to the models
 of a drug with a separate PAH population (sildenafil, tadalafil); see
 \code{R/pulmonaryHypertension.R}.}
 
-\item{heartFailure}{does the patient have heart failure?  TRUE or FALSE
-(the default).  Passed only to the models that name it (ampicillin,
-whose source fitted a 52\\% fall in clearance); see
-\code{R/heartFailure.R}.}
-
 \item{offsetScale}{PROTOTYPE (Shafer, 2026-11-20): the Buprenorphine
 onset/offset control, a multiple of the model's time to peak effect
 (\code{tPeak}, from which ke0 is solved); 1 (the default) is the model's
@@ -178,6 +173,11 @@ reference group).  Passed only to the models with a race term; see
 \code{ETHNICITY_VALUES} (\code{ETHNICITY_DEFAULT}, \code{"notEntered"},
 by default).  Passed only to the models with an ethnicity term; see
 \code{R/race.R}.}
+
+\item{heartFailure}{does the patient have heart failure?  TRUE or FALSE
+(the default).  Passed only to the models that name it (ampicillin,
+whose source fitted a 52\\% fall in clearance); see
+\code{R/heartFailure.R}.}
 }
 \value{
 a list: the drug's PK sets (\code{PK}, one per PK event), its

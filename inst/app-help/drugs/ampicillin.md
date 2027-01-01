@@ -14,7 +14,7 @@ The creatinine clearance is Cockcroft-Gault, as the source and the UNASYN label 
 
 The Patient Profile's **Heart failure** field lowers clearance by 52.5%, which is the source's own estimate: its Table 2 fits `CL × (1 + θ × HF)` with θ of −0.525. The *direction* is what the source establishes, and it establishes it properly — the term survived forward addition at p < 0.05 and backward elimination at p < 0.001, and the authors report that creatinine clearance and heart failure together explained 23.3% of the between-patient variability in clearance.
 
-The *size* is a different matter. It rests on the 5 patients of 40 who had heart failure, and its relative standard error is 16%. Treat a halved clearance as the shape of the effect rather than as a precise figure. The source graded no severity of heart failure, so neither does stanpumpR: the field is a yes or no.
+The *size* is a different matter. It rests on the 5 patients of 40 who had heart failure, and its relative standard error is 16%. Treat a halved clearance as the shape of the effect rather than as a precise figure. The 52.5% is also the figure **before** the clearance floor described below, which attenuates it at a low creatinine clearance. The source graded no severity of heart failure, so neither does stanpumpR: the field is a yes or no.
 
 ### The body surface area
 
@@ -22,7 +22,7 @@ The source centres the central volume on a body surface area of 1.96 m² and **d
 
 ### The lowest clearance
 
-Clearance in proportion to the creatinine clearance would fall toward zero as renal function does, and the source studied no patient below 37 mL/min. The UNASYN label gives the half-life by creatinine clearance: 1 hour at 30 mL/min or more, 5 hours at 15 to 29, and 9 hours at 5 to 14. Nine hours on this model's total volume of distribution (19.1 L) is a clearance of 1.47 L/h, which this model keeps as its lowest. Two routes agree on that figure: the label also says 75 to 85% of ampicillin is excreted unchanged in the urine, which leaves 1.5 to 2.5 L/h of non-renal clearance. The floor is reached at a creatinine clearance of about 7 mL/min and changes nothing above it. The label gives no half-life below 5 mL/min.
+Clearance in proportion to the creatinine clearance would fall toward zero as renal function does, and the source studied no patient below 37 mL/min. The UNASYN label gives the half-life by creatinine clearance: 1 hour at 30 mL/min or more, 5 hours at 15 to 29, and 9 hours at 5 to 14. Nine hours on this model's total volume of distribution (19.1 L) is a clearance of 1.47 L/h, which this model keeps as its lowest. Two routes agree on that figure: the label also says 75 to 85% of ampicillin is excreted unchanged in the urine, which leaves 1.5 to 2.5 L/h of non-renal clearance. The floor is applied **after** the heart-failure multiplier, so where it binds depends on that field: at a creatinine clearance of about 7 mL/min without heart failure, and about 19 mL/min with it. Above those it changes nothing. That order is deliberate — the floor stands for the non-renal clearance the label's 75 to 85% urinary recovery leaves, and heart failure does not abolish a non-renal route — but it does mean the heart-failure effect is attenuated at a low creatinine clearance: at 10 mL/min the field lowers clearance from 1.89 to 1.47 L/h, 22% rather than 52.5%. The label gives no heart-failure data at any renal function, so neither order can be sourced. The label gives no half-life below 5 mL/min.
 
 ### Checks
 
@@ -57,7 +57,7 @@ There is no shaded band. No MBC source for ampicillin has been read, and the sou
 
 Ampicillin is given here as **Unasyn**, dosed in grams of the pair as the label and the source dose it: "UNASYN 1.5 g (ampicillin 1 g and sulbactam 0.5 g) to 3 g (ampicillin 2 g and sulbactam 1 g)". Two thirds of the weight entered is ampicillin. The grams on the label are ampicillin and sulbactam themselves, not their sodium salts, so a dose is entered as prescribed.
 
-Sulbactam is not drawn. It is a beta-lactamase inhibitor with no antimicrobial effect of its own, and the source declined to compute target attainment for it for exactly that reason. Plain ampicillin, which is also a marketed product, is not offered as a drug of its own; whether it should be is an open question recorded in `R/drugs_ampicillin.R`.
+Sulbactam is not drawn, which is a limitation of this model rather than a statement that sulbactam is inert: the UNASYN label says it "possesses little useful antibacterial activity **except against the Neisseriaceae**". Here it is present to protect ampicillin from beta-lactamases, and the source declined to compute target attainment for it on that reasoning, so nothing on these panels speaks to whatever sulbactam itself contributes. Plain ampicillin, which is also a marketed product, is not offered as a drug of its own; whether it should be is an open question recorded in `R/drugs_ampicillin.R`.
 
 ### What this model is not
 

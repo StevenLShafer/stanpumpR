@@ -67,6 +67,30 @@ test_that("the body surface area is Mosteller, within 0.5% of the printed median
             1.02)
 })
 
+test_that("the whole returned set is pinned at the reference patient, switch off", {
+  # docs/adding-a-drug.md: pin the returned values at a reference patient with
+  # the switch OFF, so the published parameters are what is pinned.  Without
+  # v1 pinned anywhere the BSA exponent could be dropped, or the wrong weight
+  # used, and no test would fail (CodeRabbit's review of PR 1504).
+  p <- ampicillin(70, 170, 35, "male", adjustToFFM = FALSE)$PK$default
+  # Vc 12.7 L x (BSA/1.96)^1.69, Mosteller BSA 1.818119 m2 at 70 kg and 170 cm
+  expect_equal(round(p$v1, 5), 11.18543)
+  expect_equal(p$v2, AMPICILLIN_VP)                 # no size term, unscaled
+  expect_equal(p$v3, 1)                             # two compartments
+  # CL 10.1 L/h x (CLcr/93.4)^0.75 at the assumed normal creatinine, per minute
+  expect_equal(round(p$cl1, 7), 0.1947351)
+  expect_equal(p$cl2, AMPICILLIN_Q / 60)            # no size term, unscaled
+  expect_equal(p$cl3, 0)
+  # the parts those two rest on, so a failure says which moved
+  expect_equal(round(bsaMosteller(70, 170), 6), 1.818119)
+  expect_equal(round(creatinineClearanceCG(70, 35, "male", 0.9), 4), 113.4259)
+  # and v1 really does carry the exponent: a patient of another size moves it
+  # by (BSA ratio)^1.69 and by nothing else
+  q <- ampicillin(90, 180, 35, "male", adjustToFFM = FALSE)$PK$default
+  expect_equal(q$v1 / p$v1,
+               (bsaMosteller(90, 180) / bsaMosteller(70, 170))^AMPICILLIN_BSA_EXP)
+})
+
 test_that("Vp and Q are anchored at Reeder's cohort, and exact with the switch off", {
   # The anchor is the cohort's weighted geometric mean over 29 men and 11
   # women, so neither sex alone sits at the published value but their 29:11

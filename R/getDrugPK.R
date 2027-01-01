@@ -156,12 +156,16 @@ getDrugPK <- function(
   metaboliteIndividual = NULL,
   physiology = NULL,
   pulmonaryHypertension = FALSE,
-  heartFailure = FALSE,
   offsetScale = 1,
   infection = INFECTION_DEFAULT,
   factorBaselines = NULL,
   race = RACE_DEFAULT,
-  ethnicity = ETHNICITY_DEFAULT
+  ethnicity = ETHNICITY_DEFAULT,
+  # Appended LAST, after ethnicity, for the same reason as vkorc1 above: a
+  # positional call that passed offsetScale, infection, factorBaselines, race
+  # or ethnicity keeps its binding.  Inserted after pulmonaryHypertension it
+  # shifted all five (CodeRabbit's review of PR 1504).
+  heartFailure = FALSE
 )
 {
   drugList <- getDrugDefaultsGlobal()$Drug

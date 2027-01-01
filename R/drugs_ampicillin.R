@@ -8,10 +8,13 @@
 #
 # Drafted by Claude Code, 2026-12-31, at the request of Steven L. Shafer, who
 # supplied the paper and its supplement that day.  Source, read in full with
-# its supplement: Reeder J, Mu Q, Zhang Y, Gandhi N, Tam VH, Lamm R, et al.
-# Model-informed clinical practice: determining an appropriate
-# ampicillin-sulbactam redosing regimen in surgical patients.  Antimicrob
-# Agents Chemother 2023;67(4):e01248-22.  doi 10.1128/aac.01248-22.
+# its supplement: Reeder JA, O'Sullivan CT, Xu M, Wu N, Ince D, Rogers WK, An
+# G.  Model-informed clinical practice --- determining an appropriate
+# ampicillin-sulbactam redosing regimen in surgical patients by utilizing
+# population pharmacokinetics and target attainment analysis.  Antimicrob
+# Agents Chemother 2023;67(4):e01248-22.  doi 10.1128/aac.01248-22 (PMID
+# 36920230).  Author list and affiliations read from the paper's own title
+# page; an earlier draft of this header named six authors who are not on it.
 #
 # Added for the perioperative antibiotic work: Frank Dexter named
 # ampicillin-sulbactam among the antibiotics his protocol uses, and the
@@ -20,7 +23,7 @@
 # THE SOURCE
 # ==========
 # 40 adults undergoing prolonged surgery (95% head and neck) at Thomas
-# Jefferson University, 476 plasma samples, each patient receiving at least
+# Iowa Hospitals and Clinics, 476 plasma samples, each patient receiving at least
 # two doses.  Table 1: 29 men and 11 women; age median 64 (29 to 90) years,
 # mean 63 +/- 14; height median 175.2 cm, mean 174.4 +/- 10.7; weight median
 # 79.7 kg, mean 79.5 +/- 19.8; body surface area median 1.96 m2, mean 1.95 +/-
@@ -47,7 +50,10 @@
 # =============
 # The Patient Profile's Heart failure field (R/heartFailure.R), the first
 # covariate in the library to use it.  With heart failure, clearance is
-# multiplied by 1 - 0.525 = 0.475, a 52.5% fall; without it, by 1.  The
+# multiplied by 1 - 0.525 = 0.475, a 52.5% fall; without it, by 1.  That is the
+# multiplier BEFORE the clearance floor, which is applied after it and which
+# attenuates the fall below a CLcr of about 19 mL/min (see THE LOWEST
+# CLEARANCE).  The
 # source fitted one yes/no indicator of chronic systolic heart failure in 5 of
 # 40 patients, so the size of the effect rests on those 5: the direction is
 # what the source establishes (it survived forward addition at p < 0.05 and
@@ -80,8 +86,21 @@
 # mL/min or more, 5 h at 15 to 29, and 9 h at 5 to 14.  Taking the 9 h with
 # this model's total volume of 19.12 L gives 19.12 x ln 2 / 9 = 1.47 L/h, the
 # clearance left at the bottom of the range the label documents, and that is
-# the floor (AMPICILLIN_CL_MIN).  It is reached at a CLcr of about 7 mL/min
-# and changes nothing above that.  Two independent routes agree on it: the
+# the floor (AMPICILLIN_CL_MIN).
+#
+# WHERE IT BINDS DEPENDS ON THE HEART-FAILURE FLAG, the floor being applied
+# LAST, after the multiplier (CodeRabbit's review of PR 1504): without heart
+# failure it is reached at a CLcr of about 7 mL/min, WITH heart failure at
+# about 19.3, and above those it changes nothing.  Applying it last is the
+# deliberate choice: the floor stands for the non-renal clearance the label's
+# 75 to 85% urinary recovery leaves, and heart failure does not abolish a
+# non-renal route, so a patient with both a failing heart and a failing kidney
+# keeps the same minimum as one with the failing kidney alone.  The cost is
+# that the heart-failure effect is ATTENUATED below about 19 mL/min and gone
+# below 7: at a CLcr of 10 the flag lowers clearance from 1.890 to the floor's
+# 1.473 L/h, 22% and not 52.5%.  The label gives no heart-failure data at any
+# renal function, so neither order can be sourced; this one is stated rather
+# than left to be discovered.  Two independent routes agree on it: the
 # label's "Approximately 75 to 85% of both ampicillin and sulbactam are
 # excreted unchanged in the urine" leaves 15 to 25% of the normal 10.1 L/h as
 # non-renal clearance, 1.5 to 2.5 L/h, and the floor sits at the bottom of
@@ -317,7 +336,7 @@ ampicillin <- function(weight, height, age, sex, adjustToFFM = TRUE,
   else
     paste0("serum creatinine ", format(creatinine), " mg/dL")
   reference <- paste0(
-    "Reeder J, Mu Q, Zhang Y, et al., Antimicrob Agents Chemother ",
+    "Reeder JA, O'Sullivan CT, Xu M, et al., Antimicrob Agents Chemother ",
     "2023;67:e01248-22, Table 2: two compartments in 40 surgical patients, ",
     "CL = 10.1 L/h x (CLcr/93.4 mL/min)^0.75, Vc 12.7 L x (BSA/1.96 m2)^1.69, ",
     "Vp 6.42 L, Q 8.24 L/h; Cockcroft-Gault creatinine clearance ",

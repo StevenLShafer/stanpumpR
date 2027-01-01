@@ -30,12 +30,12 @@ simulateDrugsWithCovariates(
   ast = NULL,
   physiology = NULL,
   pulmonaryHypertension = FALSE,
-  heartFailure = FALSE,
   infection = INFECTION_DEFAULT,
   factorBaselines = NULL,
   race = RACE_DEFAULT,
   ethnicity = ETHNICITY_DEFAULT,
-  pkMultipliers = NULL
+  pkMultipliers = NULL,
+  heartFailure = FALSE
 )
 }
 \arguments{
@@ -128,10 +128,6 @@ normal from time 0 and each event's from its time, and this is not used.}
 hypertension?  TRUE or FALSE (the default); read only by sildenafil and
 tadalafil (see \code{getDrugPK()}).}
 
-\item{heartFailure}{does the patient have heart failure?  TRUE or FALSE
-(the default); read only by the models that fitted it (see
-\code{getDrugPK()} and \code{R/heartFailure.R}).}
-
 \item{infection}{the patient's infection, one of \code{INFECTION_VALUES}
 (\code{"none"} by default); read only by the models with an infection
 term (see \code{getDrugPK()} and \code{R/infection.R}).}
@@ -156,6 +152,10 @@ solved again from the model's time to peak effect on the patient's
 disposition, and a TCI pump plans on the population model, so a target row
 shows what the pump delivers to this patient.  Only for a drug with a
 plain mammillary model.}
+
+\item{heartFailure}{does the patient have heart failure?  TRUE or FALSE
+(the default); read only by the models that fitted it (see
+\code{getDrugPK()} and \code{R/heartFailure.R}).}
 }
 \value{
 a list of data frames with the output of the a single drug
