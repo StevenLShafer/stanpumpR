@@ -115,30 +115,44 @@
 # nothing of cardiopulmonary bypass, and the simulated curve for a patient on
 # bypass is the curve of a patient who is not.  That matters more here than it
 # would for most drugs, because cefazolin is the routine prophylactic in
-# cardiac surgery and because cefazolin is the only drug with a row in
-# inst/extdata/pkVariability.csv, so it is the only drug the probability of
-# target attainment (R/targetAttainment.R) can be computed for.  Bypass is
+# cardiac surgery and because it has rows in inst/extdata/pkVariability.csv,
+# so the probability of target attainment (R/targetAttainment.R) is computed
+# for it, and that share is of patients who were never on bypass.  Bypass is
 # reported to change cefazolin disposition substantially: the hemodilution of
 # the prime lowers albumin and so raises the free fraction, the circuit itself
 # holds and adsorbs drug, and the volume of distribution grows.  The direction
 # is not one number, and it is easy to quote backwards: the published factors
 # for TOTAL and for UNBOUND clearance run in OPPOSITE directions, because the
 # free fraction roughly doubles over bypass.  stanpumpR plots unbound
-# cefazolin, so only the unbound factors would apply here.  The sources that
-# quantify it are recorded in papers/pending-work.csv and, since 2026-12-25,
-# each has a digest card; nothing of them is applied all the same, because
-# whether to model bypass is an open decision and not a transcription:
-# Asada 2021 (PMID 33211137, adults,
-# total and unbound across bypass -- whose ABSTRACT states the sign of the
-# clearance change the opposite way from its own Table 2 and Discussion, so it
-# must not be cited for the direction), Lanckohr 2016 (PMID 27209020,
-# perioperative prophylaxis in cardiac surgery, which does not separate bound
-# from unbound drug and so cannot be compared with this unbound model without
-# that step) and O'Hanlon 2026 (PMID 43164161, neonates to children, unbound
-# and total, with the bypass circuit as a compartment of its own).  Whether
-# stanpumpR should model bypass at all is a decision for Steven L. Shafer, and
-# applying a factor would be an ordinary drug update with the full procedure
-# of docs/adding-a-drug.md behind it.
+# cefazolin, so only the unbound factors would apply here.
+#
+# Three sources quantify it.  Each has had a digest card since 2026-12-26
+# (papers/digests/PMID_<pmid>.md), which checked what this section says of
+# its paper against the PDF and found it to match.  Nothing of them is
+# applied.  What follows is as the cards record it:
+#
+#   Asada 2021 (PMID 33211137): 27 adults, total and unbound drug measured
+#     across bypass, the clearance and volume fitted being of TOTAL drug.
+#     Total clearance is 2.03 L/h off bypass and 2.62 on (its Table 2); the
+#     fall of about 40% in unbound clearance is the authors' inference from
+#     the free fraction, not an estimate.  Its ABSTRACT states the sign of
+#     the clearance change the opposite way from its own Table 2 and
+#     Discussion, so it must not be cited for the direction.
+#   Lanckohr 2016 (PMID 27209020): 24 adults, perioperative prophylaxis in
+#     cardiac surgery.  It does not separate bound from unbound drug, so it
+#     cannot be compared with this unbound model without that step, and its
+#     covariate equations are not printed, so its model cannot be rebuilt
+#     from the paper.
+#   O'Hanlon 2026 (PMID 43164161): 50 patients, neonates to children and no
+#     adults, unbound and total, with the bypass circuit as a compartment of
+#     its own.  Unbound clearance x 0.588 during and after bypass (bootstrap
+#     interval 0.499 to 0.734).
+#
+# So the one estimated factor for unbound clearance is from children, and the
+# adult sources' clearances are of total drug.  Whether stanpumpR should model
+# bypass at all is a decision for Steven L. Shafer, recorded as an open
+# [decision] on Asada's card, and applying a factor would be an ordinary drug
+# update with the full procedure of docs/adding-a-drug.md behind it.
 #
 # TIME UNTIL THRESHOLD: FREE DRUG AT THE MIC
 # ==========================================

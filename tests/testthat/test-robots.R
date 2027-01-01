@@ -1,8 +1,9 @@
 # www/robots.txt, the crawl policy of stanpumpr.io, gasenginer.io and
-# tdmenginer.io (2026-12-27).  Posit Connect Cloud serves a robots.txt of its
-# own that turns nearly every crawler away, unless the app answers /robots.txt
-# with a 200 when it is published; all three apps run from the root app.R, and
-# Shiny serves the www folder beside it at the root of the site.
+# tdmenginer.io (2026-12-27), and of amiodaroner.io since 2026-12-30.  Posit
+# Connect Cloud serves a robots.txt of its own that turns nearly every crawler
+# away, unless the app answers /robots.txt with a 200 when it is published;
+# all four apps run from the root app.R, and Shiny serves the www folder
+# beside it at the root of the site.
 #
 # www/ is beside app.R and so is not in the built package: these run only from
 # a source checkout (the "Source-checkout tests" step of check-standard.yaml),

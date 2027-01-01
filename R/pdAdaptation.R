@@ -147,10 +147,10 @@ PD_ADAPTATION_HUMAN_KG <- 70
 #' alfentanil, Kissin 1996; 129-138 min with remifentanil, Vinik and Kissin
 #' 1998) would imply an exponent nearer 0.1.
 #'
-#' [decision] Shafer, 2026-11-19: the opioid class row (Ouellet and Pollack
-#' 1995) keeps 0.25, so that it matches the volunteer studies that found no
-#' acute tolerance (Gustorff 2002, Angst 2009) rather than Vinik and Kissin
-#' 1998. Do not change it without his decision.
+#' \code{[decision]} Shafer, 2026-11-19: the opioid class row (Ouellet and
+#' Pollack 1995) keeps 0.25, so that it matches the volunteer studies that
+#' found no acute tolerance (Gustorff 2002, Angst 2009) rather than Vinik and
+#' Kissin 1998. Do not change it without his decision.
 #'
 #' @param weightKg the studied animals' body weight, kg (NA: human)
 #' @param exponent the row's exponent (NA: PD_ADAPTATION_TIME_EXPONENT)

@@ -106,7 +106,7 @@ isTimeLimitError <- function(e) grepl("reached elapsed time limit", conditionMes
 #' the model's costs about ten: one request of 341 bytes held a worker of the
 #' public service 65 seconds (ChatGPT's security audit of 2026-12-26, F1).
 #' A hundredfold either way is far outside any body or any anesthetic and
-#' costs seven squarings.  [decision] The factor is Claude's choice.
+#' costs seven squarings.  \code{[decision]} The factor is Claude's choice.
 #' @keywords internal
 GAS_PARAMETER_FACTOR_MAX <- 100
 

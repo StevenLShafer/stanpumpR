@@ -11,11 +11,24 @@ the server:
   (`inst/www/table-grid.js`, `R/table-grid.R`), checked in what the grid sends
   and in what each dialog's Apply writes.
 
-Two more files are not about the grids and run with them:
-`back-navigation.test.js`, the browser's Back into the app, and
+Three more files are not about the grids and run with them:
+`back-navigation.test.js`, the browser's Back into the app;
 `help-return.test.js`, the Help tab and back, where the plot must be as it
 was, with nothing said in its place (the plot's section measures 0 while it
-is hidden, `watchPlotWidth()` in `inst/www/app.js`).
+is hidden, `watchPlotWidth()` in `inst/www/app.js`); and
+`schedule-reopen.test.js`, Suggest a schedule opened a second time, where
+every frame from the click on is read and none may show the form or the
+result of the dialog's last showing (a browser draws an output it is handed
+again with the last value it was sent, which no server test can see;
+`R/tdm-schedule-server.R`).
+
+One file is about another app of the package, TDMEngineR, and starts it for
+itself on port 7401 (`STANPUMPR_TDM_URL` names one already running):
+`tdm-drug-link.test.js`, the drug link, `?drug=<name>` in the page's address.
+The page served is always TDMEngineR's own and the server puts the drug's
+edition in its place once the browser has connected, so every frame from the
+first is read and none may show TDMEngineR's own page on the way
+(`tdmEngineAppServer()` in `R/tdmEngineApp.R`).
 
 It was written against the rhandsontable grid first, so that its replacement
 was held to the same bar; rhandsontable was removed on 2026-11-06

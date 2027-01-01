@@ -4,7 +4,7 @@
 
 > "I want to create a new routine called 'AmiodaroneR'. It will be TDM, but just for amiodarone. I'll create a link to 'AmiodaroneR.io' once the routine is written and merged. The point is to help clinicians adjust amiodarone doses during chronic therapy to balance cardiac rhythm stability against amiodarone toxicity. This has been a lifetime goal of my friend, Tim Pollak."
 
-*Every choice that is his to make is marked `[decision]` and collected at the end. The app is built: `R/amiodaroneApp.R`, tests `tests/testthat/test-amiodarone-app.R`. It is not deployed; the steps are under* Deployment.
+*Every choice that is his to make is marked `[decision]` and collected at the end. The app is built: `R/amiodaroneApp.R`, tests `tests/testthat/test-amiodarone-app.R`. It is published at https://amiodaroner.io since 2026-12-30; what was set and verified is under* Deployment.
 
 ## What it is
 
@@ -14,6 +14,8 @@ AmiodaroneR is therapeutic drug monitoring for long-term oral amiodarone on a pa
 - `run_amiodarone_app()`, in `R/amiodaroneApp.R`;
 - selected by the content environment variable `STANPUMPR_APP=amiodarone` on a host that runs the repository's root `app.R` (`R/standalone-apps.R`), and by `inst/amiodarone/app.R` on one that runs the file it is pointed at;
 - its page's `<title>` is `AmiodaroneR`, which is how a deployment is told from the other three.
+
+**TDMEngineR opens the same page for a link that names amiodarone**, `?drug=amiodarone` in its address, since 2026-12-31 (`tdmEngineDrugEditions()`; `docs/tdm-engine-r.md`, *The drug link*). It is this edition, so the two cannot differ; only the address differs, and there the page served is TDMEngineR's until the server has put this one in its place.
 
 **It is an edition of the TDMEngineR page**, not a page of its own. `tdmEngineEdition()` (`R/tdmEngineApp.R`) is a list of what differs between TDMEngineR and an app for one drug; `tdmEngineUI()` and `tdmEngineServer()` take one. TDMEngineR is the default edition, and its page is unchanged by the mechanism: it was compared byte for byte before and after. So:
 - a change to the TDMEngineR page reaches AmiodaroneR, as a change to the engine reaches both;
@@ -103,7 +105,9 @@ An example's doses and levels are placed once the page's patient fields hold the
 
 ## Deployment
 
-Nothing deploys AmiodaroneR by itself. It is a content item on Posit Connect Cloud, as TDMEngineR is, and `docs/deploy-without-disconnecting.md` has the traps met standing that one up. In order:
+**It is published at https://amiodaroner.io since 2026-12-30** (Pacific), a content item on Posit Connect Cloud that Steven L. Shafer created that day; *As published* below has what was set, what was verified and what was learned on the way. Nothing in the repository deploys it: the platform republishes it from `master` each night at 11:45 PM Pacific, as it does the other three apps.
+
+It is a content item as TDMEngineR is, and `docs/deploy-without-disconnecting.md` has the traps met standing that one up. The steps, in order:
 
 1. **Create a content item** from this repository's `master`, primary file `app.R`. Connect Cloud runs the root `app.R` whatever primary file is named.
 2. **Set the content environment variable** `STANPUMPR_APP` to `amiodarone`, and press **Republish** in the same page visit. A saved variable is not applied until that button is pressed, and a scheduled publish does not carry it.
@@ -114,11 +118,36 @@ Nothing deploys AmiodaroneR by itself. It is a content item on Posit Connect Clo
 
 `www/robots.txt` is served by every app, so search engines may crawl the page once the item is published.
 
+### As published, 2026-12-30
+
+What was set, by Shafer in the dashboard, each step read back to this session as he did it:
+
+| | |
+| --- | --- |
+| Source | this repository, branch `master`, primary file `app.R` |
+| Variable | `STANPUMPR_APP` = `amiodarone`, added under **Advanced settings** on the publish form |
+| Automatically publish on push | off |
+| Access | public |
+| Schedule | daily, 11:45 PM, America/Los_Angeles, weekends included; the page showed the next publish as that night |
+| Domain | `amiodaroner.io`, registered at Cloudflare the same day |
+
+Verified by which app answers, from a cloud session at 00:39 UTC on 2026-12-31: `https://amiodaroner.io/` returned 200 with `<title>AmiodaroneR</title>` on the first request, with the doses grid, the levels grid and the examples in the page, no drug list and no sign-in page; `/robots.txt` returned the repository's own file. The page was fetched, not driven: no fit or schedule was run on the published site from that session.
+
+What was learned, none of it in Posit's guide:
+
+- **The domain's record is entered as `@` at Cloudflare.** Posit's dialog names the routing record's host as the bare label, `amiodaroner`, for a domain that has no subdomain. Cloudflare's Name field is relative to the zone, so that label makes a record for `amiodaroner.amiodaroner.io`. The two records are a CNAME `@` to `edge.connect.posit.cloud` and a CNAME `_acme-challenge` to `amiodaroner.io.<account id>.dcv.connect.posit.cloud`, both DNS only (grey cloud).
+- **"Records to remove" in Posit's dialog are Posit's own.** Cloudflare answers a CNAME at the root of a zone with the addresses it points to, so Posit's check then lists four A and four AAAA records for `@` as records to remove. They are the addresses of `edge.connect.posit.cloud` (the same four that `tdmenginer.io` resolves to), nothing at Cloudflare holds them, and nothing is to be removed: the domain's row reads Verified all the same.
+- **A domain that is verified and not yet assigned answers 404**, in plain text: "Page Not Found. The page you are looking for does not exist." That is a third answer to tell apart from the two the notes already had. A private item answers 200 with Posit's sign-in page, and an idle item answers 200 with Posit's loading page; a 404 with a valid certificate means the name reaches Posit and no content item has it. It is assigned on the item's own Settings, URL.
+- **A new item has no schedule.** The Schedule page opened with **Enable schedule** off and no next publish time, as the notes on GasEngineR and TDMEngineR warn. With automatic publishing off as well, the item would have stayed at the code of the day it was made.
+- **The variable set on the publish form.** Shafer saw the item running as AmiodaroneR at its Posit address before the domain was assigned, which suggests that a variable added on the publish form is applied by the first publish. It was not confirmed on the worker's log, and the item was republished when the domain was assigned, so step 2's rule stands for a variable added or changed later.
+- **The account holds five custom domains** with this one: `stanpumpr.io`, `gasenginer.io`, `tdmenginer.io`, `test.stanpumpr.io` and `amiodaroner.io`. Posit's guide gives a limit per plan (one, five or ten), and this session did not see which plan the account is on. If a sixth is refused, `test.stanpumpr.io` is the one to release, and `docs/audits/ui-black-box-audit-prompt.md` names it as the address to audit. Shafer chose to keep it until then (2026-12-30).
+- `www.amiodaroner.io` has no record. It was not asked for, and this session could not check how the other sites answer at `www`.
+
 ## Decisions for Shafer
 
 Each is one constant or one line, and each has the value Claude chose so that the app could be built.
 
-1. **The sliders' starting values** `[decision]`: 33%, 100%, 29% (`AMIODARONE_APP_VARIABILITY`). On 2026-12-11 he chose the fit with the paper's own error model as the one that matches the paper. Its residual is proportional plus additive (19.4% and 0.173 mg/L), which the update cannot carry, and how it should is still open in `docs/bayesian-tdm-review/amiodarone.md`. That fit's values would be about 32% on clearance, 80% to 100% on the volumes, and a residual of 23% at 1.5 mg/L (28% at 0.87 mg/L, 20% at 3).
+1. **The sliders' starting values** `[decision]`: 33%, 100%, 29%. Since 2026-12-31 they are amiodarone's rows of the variability registry (`inst/extdata/pkVariability.csv`, marked `reestimated`), read by `tdmEnginePriors()` as every drug's page reads its own; until then they were a constant in `R/amiodaroneApp.R`. The values did not change. On 2026-12-11 he chose the fit with the paper's own error model as the one that matches the paper. Its residual is proportional plus additive (19.4% and 0.173 mg/L), which the update cannot carry, and how it should is still open in `docs/bayesian-tdm-review/amiodarone.md`. That fit's values would be about 32% on clearance, 80% to 100% on the volumes, and a residual of 23% at 1.5 mg/L (28% at 0.87 mg/L, 20% at 3).
 2. **Five years** `[decision]` (`AMIODARONE_APP_YEARS`), and ten as the most any caller may ask for (`BAYES_LONGEST_LIMIT`).
 3. **The schedule's defaults** `[decision]`: 100 mg/day, and a level every four weeks (`AMIODARONE_APP_DOSE_STEP`, `AMIODARONE_APP_LEVEL_DAYS`). In long-term therapy levels are drawn every few months; four weeks is half a half-life, and the form's menu changes it.
 4. **The plot runs half a year ahead** `[decision]` (`AMIODARONE_APP_AHEAD_DAYS`).

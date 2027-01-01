@@ -201,6 +201,11 @@ tdmScheduleLevelsFirst <- function(units)
 tdmScheduleServer <- function(input, output, session, app)
 {
   suggestion <- reactiveVal(NULL)
+  # What the dialog's form is built for (output$tdmScheduleForm): this showing
+  # of the dialog, counted, and the drug, which is the one the dialog opens on
+  # and then the one chosen in it
+  opened <- reactiveVal(0)
+  formDrug <- reactiveVal("")
 
   # The drug list a schedule is for, or NULL while it cannot be built: the
   # patient the measured levels found, at normal physiology, since the
@@ -249,7 +254,8 @@ tdmScheduleServer <- function(input, output, session, app)
     }
     observed <- unique(as.character(app$observations()$Drug))
     selected <- intersect(observed, choices$ok)
-    showModal(modalDialog(
+    chosen <- if (length(selected)) selected[1] else choices$ok[1]
+    dialog <- modalDialog(
       title = "Suggest a dose schedule",
       tags$p(class = "small text-muted",
              "A schedule from a start time on, for the patient the plot draws: the drug's ",
@@ -257,8 +263,7 @@ tdmScheduleServer <- function(input, output, session, app)
              "The doses before the start are kept. The schedule is for the most likely patient; ",
              "the next level is what corrects it.",
              tags$a(href = "#", `data-help-page` = "models/tdm-schedule", "More...")),
-      selectInput("tdmScheduleDrug", "Drug", choices = choices$ok,
-                  selected = if (length(selected)) selected[1] else choices$ok[1]),
+      selectInput("tdmScheduleDrug", "Drug", choices = choices$ok, selected = chosen),
       if (length(choices$not))
         tags$p(class = "small text-muted",
                "Not offered yet: ", paste(sortDrugNames(choices$not), collapse = ", "), "."),
@@ -273,8 +278,21 @@ tdmScheduleServer <- function(input, output, session, app)
       ),
       size = "l",
       easyClose = TRUE
-    ))
+    )
+    # The form is built for this showing and this drug, in this flush, and
+    # the dialog is shown once the form has been sent: a browser draws an
+    # output it is handed again with the last value it was sent, so a dialog
+    # shown first would hold the form of its last showing until the new one
+    # arrived (measured in a browser: half a second here, and as long as the
+    # server is kept by other work), and Suggest pressed then would read that
+    # form's entries
+    opened(opened() + 1)
+    formDrug(chosen)
+    session$onFlushed(function() showModal(dialog, session = session), once = TRUE)
   })
+
+  # The drug chosen in the dialog
+  observeEvent(input$tdmScheduleDrug, formDrug(asScalarString(input$tdmScheduleDrug)))
 
   # A unit given less often than the time between levels moves the slider's
   # start to its dosing interval (and the slider with it, if it was below)
@@ -295,8 +313,27 @@ tdmScheduleServer <- function(input, output, session, app)
                     label = paste0("Target (", units, if (area) " \u00D7 h" else "", ")"))
   })
 
+  # The form is built when the dialog is shown and when the drug chosen in it
+  # changes, and at no other time.  Everything else it shows (the time format,
+  # the doses, the levels, the plot's length, the units) is read once, inside
+  # isolate(): built again behind an open dialog it would lose what had been
+  # typed in it.
+  #
+  # Until 2026-12-31 it was built for the drug chosen in the dialog alone.  A
+  # second opening for the same drug changed nothing the form depended on, so
+  # the browser drew the first opening's form again, whatever had been changed
+  # in between, while readEntries() below takes the time format in force.  In
+  # days the form's own hold-to time was 182; after the Time units were set to
+  # weeks the same form came back, and Suggest read its 182 as 182 weeks and
+  # refused it (Devin's browser check of PR 1494's preview, 2026-12-31).  A
+  # level or a dose entered between two openings did not reach the form
+  # either.  Tests test-tdm-schedule-reopen.R, and in a browser
+  # tests/playwright/schedule-reopen.test.js.
   output$tdmScheduleForm <- renderUI({
-    drug <- asScalarString(input$tdmScheduleDrug)
+    opened()
+    drug <- formDrug()
+    # nothing is asked of the simulation until a dialog has been shown
+    if (!nzchar(drug)) return(NULL)
     drugs <- isolate(currentDrugs())
     entry <- drugs[[drug]]
     if (is.null(entry)) return(NULL)
@@ -367,6 +404,12 @@ tdmScheduleServer <- function(input, output, session, app)
       tdmScheduleChangeInput()
     )
   })
+
+  # Built in the flush that asks for it, not when the browser next reports
+  # the output on screen: that is what puts the form before the dialog
+  # (above).  It is built for nothing else: it depends on the two values the
+  # opening sets and on the drug chosen in an open dialog.
+  outputOptions(output, "tdmScheduleForm", suspendWhenHidden = FALSE)
 
   # The dialog's entries, read: a list, or a sentence saying what is wrong
   readEntries <- function() {
@@ -544,6 +587,11 @@ tdmScheduleServer <- function(input, output, session, app)
       actionButton("tdmScheduleApply", "Apply", class = "btn-success")
     )
   })
+  # As the form is: opening the dialog clears the result (suggestion(NULL)),
+  # and that reaches the browser before the dialog does, where the result of
+  # the last showing, its Apply button with it, was drawn again until the
+  # browser had reported the output on screen and been answered
+  outputOptions(output, "tdmScheduleResult", suspendWhenHidden = FALSE)
 
   # The next level, when asked for (tdmScheduleNextLevel())
   nextLevel <- reactive({

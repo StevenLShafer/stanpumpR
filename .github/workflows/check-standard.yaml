@@ -130,6 +130,38 @@ jobs:
           # out on purpose, reads R/ and so skipped under R CMD check.  It had
           # failed from a checkout for a week, since config$deployed was first
           # read (2026-12-23), and was found only by running the file by hand.
+          # Twelve more joined the same day, found by searching every test for
+          # a read of the checkout instead of waiting to trip over the next
+          # one.  Each has one block the package check skips: four read R/
+          # (test-dose-at-max-time.R, test-gas-audit-chatgpt.R,
+          # test-gas-rules-follow-weight.R and test-lengthening-invariant.R
+          # read a source file for a rule testServer() cannot reach;
+          # test-infection.R and test-race.R hold a field's help to its
+          # source), three read the Visualizer's sources in tools/
+          # (test-gas-engine-live.R, test-gas-metabolism.R,
+          # test-international-units.R), and three read a file at the
+          # repository's root (test-api-docs.R the README, test-api-engines.R
+          # plumber.R, test-standalone-apps.R app.R).  All twelve passed from
+          # a checkout that day, so nothing had gone wrong unseen this time.
+          # The whole file is run, not the one block: a block picked out by
+          # its name runs nothing, and passes, once the block is renamed.
+          # The twelve add about four and a half minutes to a check that
+          # takes 80 to 125 (the whole step, twenty-one files then, ran in
+          # under six minutes on a cloud container that day).
+          # THE LIST IS NOW HELD TO THE TESTS: test-workflow-security.R, which
+          # is itself run here, fails when a test file reads two levels above
+          # tests/testthat and is neither in this list nor named there with
+          # the reason it need not be.  A new such test joins the list in the
+          # pull request that adds it.
+          # test-caffeine-retirement-review.R was that test's first catch, the
+          # same day: a block that holds the caffeine model's header to the
+          # figures the model gives reads R/, and had merged two hours before
+          # (pull request 1492) with a comment saying it skips under R CMD
+          # check and no entry here.
+          # test-roxygen-problems.R (2026-12-31) is the test of the roxygen
+          # step below: it reads data-raw/ and this file, and runs the pinned
+          # roxygen2 on a small package with three known mistakes, which in
+          # CI it may not skip.
           for (f in c("test-agent-docs.R", "test-workflow-security.R",
                       "test-carbon-repository-audit.R",
                       "test-pending-work-register.R",
@@ -137,7 +169,21 @@ jobs:
                       "test-audit-soak-round2.R",
                       "test-robots.R",
                       "test-dependency-advisories.R",
-                      "test-config-environment.R"))
+                      "test-config-environment.R",
+                      "test-api-docs.R",
+                      "test-api-engines.R",
+                      "test-dose-at-max-time.R",
+                      "test-gas-audit-chatgpt.R",
+                      "test-gas-engine-live.R",
+                      "test-gas-metabolism.R",
+                      "test-gas-rules-follow-weight.R",
+                      "test-infection.R",
+                      "test-international-units.R",
+                      "test-lengthening-invariant.R",
+                      "test-race.R",
+                      "test-standalone-apps.R",
+                      "test-caffeine-retirement-review.R",
+                      "test-roxygen-problems.R"))
             testthat::test_file(file.path("tests", "testthat", f),
                                 reporter = "summary",
                                 stop_on_failure = TRUE)
@@ -151,18 +197,35 @@ jobs:
       # a failure blocks the merge; on master it is reported but does not
       # fail the job, so that a page left behind never holds back the
       # production deploy, which waits on this workflow.
+      #
+      # A problem roxygen2 reports while it writes the pages fails the step
+      # too (Steven L. Shafer, 2026-12-31: "Make the roxygen step fail on a
+      # warning in pull requests").  roxygen2 can write a page and complain of
+      # it in one run, so pages that matched their comments still carried five
+      # complaints on every run on master, unseen: two drug pages inheriting
+      # their arguments from a topic that does not exist, a block with no
+      # title, and a word in square brackets read as a link (pull request
+      # 1501).  data-raw/roxygenProblems.R reads what roxygen2 says and prints
+      # each problem as an annotation, on its line where roxygen2 names one.
+      # Both are reported: a problem does not stop the drift check, and the
+      # step fails at its end if either was found.  The status is carried in
+      # a variable, never taken from a pipe, whose status is its last
+      # command's.
       - name: man/ and NAMESPACE match the roxygen comments
         if: ${{ !cancelled() && steps.deps.outcome == 'success' && matrix.config.os == 'ubuntu-latest' && matrix.config.r == 'release' }}
         continue-on-error: ${{ github.event_name != 'pull_request' }}
         env:
           ROXYGEN2_VERSION: ${{ steps.roxygen2.outputs.version }}
         run: |
-          Rscript -e 'v <- Sys.getenv("ROXYGEN2_VERSION"); got <- as.character(packageVersion("roxygen2")); if (got != v) stop("roxygen2 ", got, " is installed; DESCRIPTION pins ", v); roxygen2::roxygenise()'
+          status=0
+          Rscript -e 'source("data-raw/roxygenProblems.R"); if (!checkRoxygen()) quit(status = 1)' || status=1
           drift=$(git status --porcelain -- NAMESPACE man DESCRIPTION)
           if [ -n "$drift" ]; then
             echo "::error title=roxygen drift::man/ or NAMESPACE does not match the roxygen comments. Regenerate with roxygen2 $ROXYGEN2_VERSION (roxygen2::roxygenise()) and commit the result; AGENTS.md, Quick Commands, says how."
             echo "$drift"
             git --no-pager diff -- NAMESPACE man DESCRIPTION
-            exit 1
+            status=1
+          else
+            echo "man/ and NAMESPACE match the roxygen comments (roxygen2 $ROXYGEN2_VERSION)."
           fi
-          echo "man/ and NAMESPACE match the roxygen comments (roxygen2 $ROXYGEN2_VERSION)."
+          exit "$status"

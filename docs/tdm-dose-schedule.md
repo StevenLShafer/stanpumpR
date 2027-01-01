@@ -373,6 +373,13 @@ Decision 9 (intermittent infusions) is taken and built: the aminoglycosides' fin
 - The after-a-level case takes 1.3 s, and lamotrigine with valproate and the interactions on 1.1 s.
 - The linear check's discrepancy is 1e-15 to 2e-13 of the target on every linear case tried. The vancomycin schedule's curve agrees with an independent eigen-solution of its rows to 1e-6.
 
+**The dialog's form belongs to one showing of the dialog** (2026-12-31). The form's entries start from the case as it is when the dialog opens, and are read once, so that nothing rebuilds the form, and loses what was typed, while the dialog is open. Until that day the form was built when the drug chosen in the dialog changed and at no other time. Opened a second time for the same drug, the dialog showed the first opening's form: in days the default hold-to time was 182, and after the Time units were set to weeks the same form came back and Suggest read its 182 as 182 weeks and refused it. A level or a dose entered between two openings was not in the form either. Devin's browser check of pull request 1494's preview found it.
+
+- The form now depends on the showing (counted as the dialog is asked for) and on the drug, which is the one the dialog opens on and then the one chosen in it.
+- That alone left the old form on screen for half a second, measured in a browser, and for longer whenever the server is kept by other work: a browser draws an output it is handed again with the last value it was sent, and an output off screen is not built until the browser reports it on screen, which is after the dialog has been drawn. Suggest pressed in that time read the old form's entries. So the form is built in the flush that asks for the dialog, and the dialog is shown once the form has been sent. The cost is that the dialog appears with its form, about a third of a second after the click here, where its frame used to appear at once and fill in.
+- The result is cleared when the dialog is asked for, and that too is sent before the dialog. Until then the last showing's result, with its **Apply** button, was drawn again until the server had answered. Apply pressed then did nothing, the suggestion behind it having been cleared.
+- Tests `test-tdm-schedule-reopen.R` for the server, and `tests/playwright/schedule-reopen.test.js` for what the browser draws, which a server test cannot see.
+
 ## Decisions for Shafer
 
 1. **A targets table.** Add `inst/extdata/tdmTargets.csv` for the metrics a band cannot carry (AUC, a peak, the time after a dose), each read in a stated source, starting with vancomycin's AUC24, busulfan and the aminoglycosides' peak. Or should these targets only ever be typed by the clinician?

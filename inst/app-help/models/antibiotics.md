@@ -172,10 +172,10 @@ in cardiac surgery. Bypass is reported to change cefazolin's disposition substan
 and not in one direction: the prime dilutes albumin, so the free fraction roughly doubles,
 which sends the published factors for total and for unbound clearance opposite ways, and
 the circuit holds and adsorbs drug while the volume of distribution grows. The three
-sources that quantify it have been read and carded: Asada and colleagues (2021, adults),
-Lanckohr and colleagues (2016, cardiac surgery, total drug only) and O'Hanlon and colleagues
-(2026, neonates to children). Nothing from them is in the model all the same, because
-whether stanpumpR should model bypass has not been decided.
+sources that quantify it have been read, and each now has a digest card, but nothing from
+them is in the model: Asada and colleagues (2021, adults), Lanckohr and colleagues (2016,
+cardiac surgery, total drug only) and O'Hanlon and colleagues (2026, neonates to
+children). Whether stanpumpR should model bypass has not been decided.
 
 **Cefepime.** The second drug with the panel, and the first chosen for the intensive care
 unit rather than the operating room: cefepime's dosing question is the free time above the

@@ -296,3 +296,65 @@ test_that("a drug table value of </script> cannot close the inline script", {
 test_that("the Visualizer's buttons are not saved in a link", {
   expect_true(all(c("openViewer", "openViewerDrug", "viewerBlocked") %in% bookmarksToExclude))
 })
+
+test_that("TDMEngineR's drug link: a hostile address opens no drug, shows nothing of itself, and ends no session", {
+  # docs/security-hardening.md, 2.10.  "?drug=<name>" is read from what the
+  # browser reports of the page's address, which is whatever a link held
+  own <- as.character(tdmEngineShell(tdmEngineEdition()))
+  hostile <- list(
+    "?drug=%3Cscript%3Ealert(document.cookie)%3C/script%3E",
+    "?drug=%22%3E%3Csvg%20onload%3Dalert(1)%3E",
+    "?drug=..%2F..%2Fetc%2Fpasswd",
+    "?drug=warfarin%0d%0aSet-Cookie:%20a%3Db",
+    "?drug=Urgent:%20your%20session%20expired.%20Sign%20in%20at%20example.test",
+    "?drug=warfarin&drug=tacrolimus",
+    "?drug=warfarin=tacrolimus",
+    "?drug=warfarin=",
+    "?%64rug=warfarin%00",
+    "?drug[]=warfarin",
+    "?drug=%00warfarin",
+    "?drug=%ff%fe%fd",
+    "?drug=%E0%A4%A",
+    paste0("?drug=", strrep("%41", 4000)),
+    paste0("?", strrep("x=1&", 3000), "drug=warfarin"),
+    c("?drug=warfarin", "?drug=tacrolimus"),
+    list(drug = "warfarin"),
+    NA_character_, 1e6, TRUE)
+  for (search in hostile) {
+    info <- substr(paste(format(search), collapse = " "), 1, 50)
+    link <- expect_no_error(tdmEngineLink(search))
+    # no drug is opened: neither the one a readable part names nor any other
+    expect_null(link$drug, info = info)
+    expect_null(link$edition, info = info)
+    # (an address that names no drug gets no notice at all)
+    html <- paste(as.character(link$notice), collapse = "")
+    for (piece in c("<script", "<svg", "onload", "alert(", "passwd", "Set-Cookie", "Urgent",
+                    "example.test", "AAAA", "x=1"))
+      expect_false(grepl(piece, html, fixed = TRUE), info = paste(info, piece))
+  }
+  # the same through the server: the page is TDMEngineR's own, every time
+  shown <- list()
+  for (search in hostile[1:15]) {
+    server <- tdmEngineAppServer
+    formals(server)["search"] <- list(search)
+    formals(server)$show <- function(session, edition, linked)
+      shown[[length(shown) + 1]] <<- list(drug = edition$drug, linked = linked)
+    expect_no_error(shiny::testServer(server, {
+      expect_false(linked)
+      expect_identical(as.character(tdmEngineShell(edition)), own)
+    }))
+  }
+  expect_length(shown, 15)
+  expect_true(all(vapply(shown, function(x) is.null(x$drug) && !x$linked, logical(1))))
+
+  # A link chooses among the page's own drugs and nothing else: a model the
+  # program chooses for the patient, a metabolite and a hidden drug are not
+  # opened, whatever the address says
+  for (name in c("etoposideDuong", "desethylamiodarone", "cocaine", "sevoflurane"))
+    expect_null(tdmEngineLink(paste0("?drug=", name))$edition, info = name)
+  # and a drug's page has no control that chooses the drug, so nothing a
+  # browser sends afterwards changes it
+  expect_false(grepl('id="tdmDrug"', as.character(tdmEngineShell(tdmEngineLink("?drug=warfarin")$edition)),
+                     fixed = TRUE))
+})
+
