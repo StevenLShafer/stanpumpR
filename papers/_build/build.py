@@ -447,8 +447,17 @@ except PermissionError:
 import io
 qp = os.path.join(ARCHIVE, "stanpumpr-queue.csv")
 old = {}
+# utf-8-sig, not utf-8, and the same in every reader of this file (fetch_pmc.py,
+# file_downloads.py x2, arrivals.py, queue_add.py; file_supplements.py has read it this way
+# for longer).  The queue is a file PEOPLE OPEN: arrivals.py already handles "open in another
+# program", and Excel's "CSV UTF-8" writes a BOM when it saves.  Read as utf-8 the BOM sticks
+# to the first column name, so row["pmid"] raises KeyError and this line dies -- which it did
+# on 2027-01-01, on a BOM written on 2026-12-30 17:15, and because this sits inside update.bat's
+# && chain it took digest_prep.py and arrivals.py down with it, so nothing said what had arrived.
+# utf-8-sig is identical to utf-8 when there is no BOM, so it only ever adds tolerance; this
+# writer then rewrites the file without one.  Do not "simplify" it back.
 if os.path.exists(qp):
-    with open(qp, encoding="utf-8") as f:
+    with open(qp, encoding="utf-8-sig") as f:
         old = {row["pmid"] or row["doi"]: row for row in csv.DictReader(f)}
 buf = io.StringIO(newline="")
 if True:
