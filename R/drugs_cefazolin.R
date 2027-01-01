@@ -125,8 +125,10 @@
 # for TOTAL and for UNBOUND clearance run in OPPOSITE directions, because the
 # free fraction roughly doubles over bypass.  stanpumpR plots unbound
 # cefazolin, so only the unbound factors would apply here.  The sources that
-# quantify it are recorded in papers/pending-work.csv and have no digest card
-# yet, so nothing of them is applied: Asada 2021 (PMID 33211137, adults,
+# quantify it are recorded in papers/pending-work.csv and, since 2026-12-25,
+# each has a digest card; nothing of them is applied all the same, because
+# whether to model bypass is an open decision and not a transcription:
+# Asada 2021 (PMID 33211137, adults,
 # total and unbound across bypass -- whose ABSTRACT states the sign of the
 # clearance change the opposite way from its own Table 2 and Discussion, so it
 # must not be cited for the direction), Lanckohr 2016 (PMID 27209020,
