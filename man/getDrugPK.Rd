@@ -176,7 +176,7 @@ by default).  Passed only to the models with an ethnicity term; see
 
 \item{heartFailure}{does the patient have heart failure?  TRUE or FALSE
 (the default).  Passed only to the models that name it (ampicillin,
-whose source fitted a 52\\% fall in clearance); see
+whose source fitted a 52 percent fall in clearance); see
 \code{R/heartFailure.R}.}
 }
 \value{
