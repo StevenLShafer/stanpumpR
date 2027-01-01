@@ -58,7 +58,7 @@ plasmaOnly <- c(
   "methylergonovine",  # no measured time of peak effect (2026-11-25)
   "cefazolin", "clindamycin", "cefalexin", "ceftriaxone", "vancomycin",
   "vancomycinKidneyTransplant",
-  "metronidazole", "gentamicin",
+  "metronidazole", "gentamicin", "ampicillin",
   "hydrocortisone", "methylprednisolone", "dexamethasone", "prednisolone",
   "sugammadex", "glycopyrrolate", "mannitol", "gabapentin",
   "amiodarone", "desethylamiodarone", "amiodaroneIV",

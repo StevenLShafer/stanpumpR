@@ -288,4 +288,42 @@ test_that("a drug given no dose is not sampled", {
   })
 })
 
+test_that("a drug given only as a combination product is sampled on its own rows", {
+  # The dose table names the PRODUCT (Unasyn) and drugs() draws the COMPONENT
+  # (ampicillin), which is what carries the model, the threshold and the
+  # variability row.  Two places had to learn that, and each fails on its own:
+  # targetAttainmentDrugs() intersected the drawn names with the table's, which
+  # held only the product, so the panel never appeared; and
+  # targetAttainmentRuns() selected DT[DT$Drug == drug, ], which for a product
+  # table is NO ROW AT ALL, so the panel would have read 0% for a drug that was
+  # given -- worse than not drawing it.  Both are fixed by expanding the
+  # product's name and its rows (R/combination-products.R).
+  local_mocked_bindings(TARGET_ATTAINMENT_SAMPLES = 4L)
+  shiny::testServer(app_server, {
+    do.call(session$setInputs, ptaInputs)
+    dt <- doseTableInit
+    dt[1, ] <- list("Unasyn", "0", "3", "g over 15 min")
+    dt[2, ] <- list("Unasyn", "240", "3", "g over 15 min")
+    dt[3:nrow(dt), ] <- list("", "", "", "")
+    setDoseTable(dt, timeFormat("minutes", "relative"))
+    session$flushReact()
+
+    # the component is drawn, and is the candidate
+    expect_named(drugs(), "ampicillin")
+    expect_equal(targetAttainmentDrugs(), "ampicillin")
+    expect_true(targetAttainmentDrawn())
+
+    runs <- targetAttainmentRuns()
+    expect_named(runs, "ampicillin")
+    r <- runs[["ampicillin"]]
+    # the library row's endCe, which is 2 mg/L of free drug on the curve
+    expect_equal(attr(r, "target"), 2.4)
+    expect_true(all(r$probability >= 0 & r$probability <= 1))
+    # and it was computed on the component's OWN rows, not on an empty table:
+    # an empty table gives a share of 0 at every time, so any time above 0 is
+    # proof the doses reached the sampler
+    expect_true(any(r$probability > 0))
+  })
+})
+
 .sprglobals$config <- oldConfig

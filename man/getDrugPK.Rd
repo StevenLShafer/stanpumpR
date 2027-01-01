@@ -32,6 +32,7 @@ getDrugPK(
   metaboliteIndividual = NULL,
   physiology = NULL,
   pulmonaryHypertension = FALSE,
+  heartFailure = FALSE,
   offsetScale = 1,
   infection = INFECTION_DEFAULT,
   factorBaselines = NULL,
@@ -142,6 +143,11 @@ drug with a row in \code{inst/extdata/physiologyParameters.csv}.  See
 hypertension?  TRUE or FALSE (the default).  Passed only to the models
 of a drug with a separate PAH population (sildenafil, tadalafil); see
 \code{R/pulmonaryHypertension.R}.}
+
+\item{heartFailure}{does the patient have heart failure?  TRUE or FALSE
+(the default).  Passed only to the models that name it (ampicillin,
+whose source fitted a 52\\% fall in clearance); see
+\code{R/heartFailure.R}.}
 
 \item{offsetScale}{PROTOTYPE (Shafer, 2026-11-20): the Buprenorphine
 onset/offset control, a multiple of the model's time to peak effect

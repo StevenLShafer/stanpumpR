@@ -432,6 +432,8 @@ Zosyn,mcg,g,g/hr,g,"g,g qid,g tid,g q4h,mg,mg qid,mg tid,mg q4h,mg/kg,mg/kg qid,
 Zerbaxa,mcg,g,g/hr,g,"g,g tid,mg,mg tid,mg/kg,mg/kg tid,g/hr,mg/hr,mg/kg/hr",#0E6655,0,0,0,0,0,IV,Antibiotics
 ceftolozane,mcg,,,,,#0E6655,0,0,0,0,5,IV,
 Avycaz,mcg,g,g/hr,g,"g,g tid,mg,mg tid,mg/kg,mg/kg tid,g/hr,mg/hr,mg/kg/hr",#6C3483,0,0,0,0,0,IV,Antibiotics
+Unasyn,mcg,g,g/hr,g,"g,g q4h,g qid,g tid,g bid,g qd,g over 15 min,g over 15 min q4h,g over 15 min qid,g over 15 min tid,mg,mg q4h,mg qid,mg tid,mg/kg,mg/kg q4h,mg/kg qid,mg/kg tid,g/hr,mg/hr,mg/kg/hr",#884EA0,0,0,0,0,0,IV,Antibiotics
+ampicillin,mcg,,,,,#884EA0,0,0,0,0,2.4,IV,
 ceftazidime,mcg,,,,,#6C3483,0,0,0,0,8.9,IV,
 imipenem,mcg,mg,mg/hr,mg,"mg,mg qid,mg q4h,mg tid,mg/kg,mg/kg qid,mg/kg q4h,mg/kg tid,mg/kg bid,g,g qid,g q4h,g tid,mg/hr,mg/kg/hr",#117864,0,0,0,0,2.5,IV,Antibiotics
 RECARBRIO,mcg,g,g/hr,g,"g,g qid,g q4h,g tid,mg,mg qid,mg q4h,mg tid,mg/kg,mg/kg qid,mg/kg q4h,mg/kg tid,g/hr,mg/hr,mg/kg/hr",#117864,0,0,0,0,0,IV,Antibiotics

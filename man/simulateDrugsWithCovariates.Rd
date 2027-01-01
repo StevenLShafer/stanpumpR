@@ -30,6 +30,7 @@ simulateDrugsWithCovariates(
   ast = NULL,
   physiology = NULL,
   pulmonaryHypertension = FALSE,
+  heartFailure = FALSE,
   infection = INFECTION_DEFAULT,
   factorBaselines = NULL,
   race = RACE_DEFAULT,
@@ -126,6 +127,10 @@ normal from time 0 and each event's from its time, and this is not used.}
 \item{pulmonaryHypertension}{does the patient have pulmonary arterial
 hypertension?  TRUE or FALSE (the default); read only by sildenafil and
 tadalafil (see \code{getDrugPK()}).}
+
+\item{heartFailure}{does the patient have heart failure?  TRUE or FALSE
+(the default); read only by the models that fitted it (see
+\code{getDrugPK()} and \code{R/heartFailure.R}).}
 
 \item{infection}{the patient's infection, one of \code{INFECTION_VALUES}
 (\code{"none"} by default); read only by the models with an infection

@@ -914,7 +914,13 @@ apiTdmAttainment <- function(request)
              why, ". GET /tdm/v1/drugs marks the drugs it can be computed for (`Attainment`).")
   why <- targetAttainmentProblem(drug)
   if (!is.null(why)) refuse(why)
-  if (!drug %in% positiveDoseDrugs(DT[DT$Time <= maximum, , drop = FALSE]))
+  # A combination product's rows name the PRODUCT (Unasyn), and the drug asked
+  # about is the component that carries the model, the threshold and the
+  # variability row (ampicillin), which is not dosable on its own, so the
+  # product's rows are the only way to give it.  The names are expanded before
+  # the membership test, as app_server()'s own candidate list does.
+  if (!drug %in% combinationExpandDrugNames(
+        positiveDoseDrugs(DT[DT$Time <= maximum, , drop = FALSE])))
     apiError("`doses` gives no dose of ", drug, " above 0 within `duration`.")
   # the drug as built for this patient: its structure, its threshold, its units
   entry <- tryCatch(

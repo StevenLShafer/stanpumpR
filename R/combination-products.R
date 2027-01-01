@@ -110,6 +110,42 @@ COMBINATION_PRODUCTS <- list(
     # Avibactam is not drawn.
     shares = c(ceftazidime = 0.8)
   ),
+  Unasyn = list(
+    # UNASYN label (Roerig/Pfizer, DailyMed setid 155c7ec0, revised 7/2026,
+    # read in full), DESCRIPTION: "Each 1.5 g vial contains ampicillin 1 g and
+    # sulbactam 0.5 g (equivalent to 1.063 g ampicillin sodium and 0.547 g
+    # sulbactam sodium)" and "Each 3 g vial contains ampicillin 2 g and
+    # sulbactam 1 g"; DOSAGE AND ADMINISTRATION: "The recommended adult dosage
+    # of UNASYN is 1.5 g (ampicillin 1 g and sulbactam 0.5 g) to 3 g
+    # (ampicillin 2 g and sulbactam 1 g) every six hours."  The grams are the
+    # base, not the sodium salt, so a dose is entered as prescribed.
+    # Sulbactam is not drawn: it is a beta-lactamase inhibitor, and the source
+    # of the ampicillin model declined to give it a target of its own
+    # ("Because sulbactam itself has no antimicrobial effect ... we did not
+    # perform PTA for sulbactam", Reeder 2023).  Added 2026-12-31 for the
+    # perioperative antibiotic work; R/drugs_ampicillin.R.
+    shares = c(ampicillin = 2 / 3),
+    # The mass units and their schedules, as any product with shares takes,
+    # AND the 15-minute finite infusion, which is how both the label and the
+    # source give it ("Immediately after completion of a 15-minute
+    # intravenous infusion of UNASYN, peak serum concentrations ... are
+    # attained"; Reeder's own infusions were a median 0.25 h).  Entered as a
+    # bolus instead, a 2 g dose peaks about 170 mcg/mL against the label's
+    # 109 to 150, the whole difference being the fifteen minutes.  The unit
+    # passes through to ampicillin with the dose scaled by the share, and
+    # expandFiniteInfusions() rewrites it into a g/hr pair afterwards.
+    # Written out rather than built from combinationMassUnits(), which loads
+    # after this file, as Bactrim's and Kcentra's are.
+    doseUnits = c("g", "g q4h", "g qid", "g tid", "g bid", "g qd",
+                  "g over 15 min", "g over 15 min q4h", "g over 15 min qid",
+                  "g over 15 min tid",
+                  "mg", "mg q4h", "mg qid", "mg tid",
+                  "mg/kg", "mg/kg q4h", "mg/kg qid", "mg/kg tid",
+                  "g/hr", "mg/hr", "mg/kg/hr"),
+    dosedIn = paste("grams of the pair (g, mg, mg/kg, g/hr, and g over 15 min),",
+                    "of which two thirds is ampicillin"),
+    shareUnit = "mg per mg of ampicillin-sulbactam"
+  ),
   Zosyn = list(
     # Zosyn label (Zosyn in Galaxy containers, NDA 050750, DailyMed
     # 2023-03-24), section 3: "4.5 g (piperacillin sodium equivalent to 4 g

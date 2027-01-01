@@ -108,7 +108,7 @@ The response (JSON):
   },
   "patient": {
     "weight": 70, "weightUnit": "kg", "height": 170, "heightUnit": "cm",
-    "age": 50, "ageUnit": "years", "sex": "male", "pregnant": false, "pulmonaryHypertension": false, "infection": "none", "race": "notEntered", "ethnicity": "notEntered", "adjustToFFM": true,
+    "age": 50, "ageUnit": "years", "sex": "male", "pregnant": false, "pulmonaryHypertension": false, "heartFailure": false, "infection": "none", "race": "notEntered", "ethnicity": "notEntered", "adjustToFFM": true,
     "osmolality": 280, "creatinine": null, "gestationalAge": null, "albumin": null, "ast": null,
     "cyp2d6": "normal", "cyp2c19": "normal", "cyp2c9": "*1/*1", "cyp2b6": "normal",
     "vkorc1": "AA", "cyp4f2": "CC", "opioidTolerance": "none", "factorVIIIBaseline": null, "factorIXBaseline": null, "factorIIBaseline": null, "factorVIIBaseline": null, "factorXBaseline": null, "fibrinogenBaseline": null, "igGBaseline": null, "antithrombinBaseline": null, "vonWillebrandFactorBaseline": null
@@ -216,6 +216,7 @@ refused, whatever a query parameter says.
     "pregnant": false,       // late-pregnancy kinetics for the drugs that read it (default false);
                              //   true needs sex "female"
     "pulmonaryHypertension": false, // the PAH population for sildenafil and tadalafil (default false)
+    "heartFailure": false,           // chronic systolic heart failure, for ampicillin (default false)
     "infection": "none",     // none (default) | cUTI | cIAI | pneumonia | pneumoniaVentilated | other
     "race": "notEntered",    // notEntered (default) | white | black | asianChinese | asianJapanese |
                              //   asianSouth | asianOther | other
@@ -292,6 +293,7 @@ refused, whatever a query parameter says.
 | `sex` | yes | `male`, `female` |
 | `pregnant` | no | `false` (default) or `true`, which needs `sex` `female`. Only the drugs with a late-pregnancy model read it. |
 | `pulmonaryHypertension` | no | `false` (default) or `true`: the patient has pulmonary arterial hypertension. Only the drugs given both for PAH and for something else read it, `sildenafil` and `tadalafil`, which then use their PAH population's pharmacokinetics (slower clearance); `false` gives the population of their other use (erectile dysfunction, healthy volunteers). |
+| `heartFailure` | no | `false` (default) or `true`: the patient has chronic systolic heart failure. Only `ampicillin` reads it, lowering clearance by 52.5% (Reeder 2023, fitted in 5 of 40 patients, so the direction is better established than the size). |
 | `infection` | no | `none` (default), `cUTI` (complicated urinary tract infection), `cIAI` (complicated intra-abdominal infection), `pneumonia` (not ventilated), `pneumoniaVentilated` (mechanically ventilated) or `other`. Only the antibiotic models fitted separately in each kind of infection read it; none does yet. `none` gives the healthy volunteers' pharmacokinetics. |
 | `race` | no | `notEntered` (default), `white`, `black` (Black or African American), `asianChinese`, `asianJapanese`, `asianSouth` (South Asian), `asianOther` (other East or Southeast Asian) or `other` (another race, or more than one). Only the models whose source fitted a race term read it, each mapping the categories its source fitted; `notEntered` gives each model's own reference group. |
 | `ethnicity` | no | `notEntered` (default), `hispanic` (Hispanic or Latino) or `notHispanic`, asked separately from race. Only the models whose source fitted a Hispanic or Latino term read it; `notEntered` gives each model's own reference group. |

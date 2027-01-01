@@ -47,7 +47,7 @@ test_that("each antibiotic's default threshold is free drug at its MIC", {
                               "linezolid", "meropenem", "piperacillin", "vancomycin",
                               "colistin", "cefepime", "ceftolozane", "teicoplanin", "ceftazidime", "imipenem",
                               "cefuroxime", "levofloxacin", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "polymyxinB", "fosfomycin",
-                              "trimethoprim", "sulfamethoxazole"))
+                              "trimethoprim", "sulfamethoxazole", "ampicillin"))
   for (i in seq_len(nrow(tab))) {
     d <- tab$Drug[i]
     # The CSV ships the table's threshold
