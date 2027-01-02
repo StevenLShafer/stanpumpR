@@ -4,7 +4,12 @@
 \alias{macRecoveryTimeExact}
 \title{Time until the summed MAC falls to a threshold, with the gases coupled}
 \usage{
-macRecoveryTimeExact(washout, age, threshold = GAS_MAC_THRESHOLD)
+macRecoveryTimeExact(
+  washout,
+  age,
+  threshold = GAS_MAC_THRESHOLD,
+  compartment = 3
+)
 }
 \arguments{
 \item{washout}{output of \code{gasWashout()} with \code{rebreathing = FALSE}}
@@ -12,11 +17,14 @@ macRecoveryTimeExact(washout, age, threshold = GAS_MAC_THRESHOLD)
 \item{age}{patient age in years}
 
 \item{threshold}{target in multiples of MAC; one value, or one per time point}
+
+\item{compartment}{3 for the vessel-rich group (the default, the brain), 2
+for the alveolar (end-tidal) tensions (\code{macRecoveryTime()})}
 }
 \value{
 numeric vector of minutes, one per time point: zero where MAC is
-already at or below the threshold or there is no threshold, and
-\code{MINS_PER_DAY} if it has not been reached in a day
+at or below the threshold and not on its way above it, or there is no
+threshold, and \code{MINS_PER_DAY} if it has not been reached in a day
 }
 \description{
 Every potent agent is turned off, with no rebreathing, and the washout is

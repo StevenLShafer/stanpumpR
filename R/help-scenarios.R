@@ -55,7 +55,7 @@ helpScenarioDefaultOptions <- function() {
     # Each opioid's % MEAC on its own panel (R/meacOverlay.R); not with
     # showThreshold
     showMEAC = FALSE,
-    # V2 and V3, or MRG and FG, and the depot, each a panel under its drug's
+    # V2 and V3, or muscle and fat, and the depot, each a panel under its drug's
     # (R/compartments.R); needs normalization none
     showCompartments = FALSE,
     logY = FALSE,

@@ -59,11 +59,13 @@
 #' The compartments the plot can show beside a drug's plasma panel
 #'
 #' The peripheral volumes of a mammillary model, the muscle and fat groups of
-#' an inhaled agent, and the depot of an absorbed dose, in the order their
-#' panels are drawn under the drug's own.
+#' an inhaled agent (\code{GAS_COMPARTMENTS}; "MRG" and "FG" until
+#' 2027-01-02, when Steven L. Shafer asked for Muscle and Fat), and the depot
+#' of an absorbed dose, in the order their panels are drawn under the drug's
+#' own.
 #'
 #' @keywords internal
-COMPARTMENT_PANELS <- c("V2", "V3", "MRG", "FG", "Depot")
+COMPARTMENT_PANELS <- c("V2", "V3", "Muscle", "Fat", "Depot")
 
 
 #' Nudge a rate constant off every mode it ties with
@@ -300,6 +302,11 @@ compartmentSeries <- function(series)
 #' because the hover and the click find the series through it.  Every other
 #' panel is labelled with its own value, as before.
 #'
+#' An inhaled agent's muscle and fat panels are the exception: the plot gives
+#' them the agent, the unit and the compartment (\code{gasCompartmentStrip()},
+#' "Sevoflurane \%" over "(Muscle)"), and what this returns for them, "muscle"
+#' or "fat" and the unit, is what the hover reads.
+#'
 #' @param wrap facet values
 #' @returns the labels
 #' @keywords internal
@@ -309,6 +316,7 @@ compartmentPanelLabel <- function(wrap)
   title <- sub("\n.*$", "", wrap)
   rest  <- ifelse(grepl("\n", wrap), sub("^[^\n]*", "", wrap), "")
   hit <- compartmentSeries(title)
-  shown <- ifelse(hit$compartment == "Depot", "depot", hit$compartment)
+  shown <- ifelse(hit$compartment %in% c("Depot", GAS_COMPARTMENTS),
+                  tolower(hit$compartment), hit$compartment)
   ifelse(is.na(hit$drug), wrap, paste0(shown, rest))
 }

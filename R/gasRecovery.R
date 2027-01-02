@@ -75,10 +75,20 @@
 # -------------------
 #   * For each agent: the VESSEL-RICH GROUP (brain) tension, which is the gas
 #     counterpart of the effect site, as in gasDrugEntries().
-#   * For MAC: the ALVEOLAR tensions, summed over the potent agents as fractions
-#     of their age-adjusted MAC, because that is how the plotted MAC series is
-#     defined.  Every potent agent, nitrous oxide included, is turned off for
-#     this one: MAC cannot fall to a tenth with nitrous oxide still running.
+#   * For MAC: the VESSEL-RICH GROUP tensions too, summed over the potent
+#     agents as fractions of their age-adjusted MAC, which is the MAC panel's
+#     brain line (gasBrainMac()).  Every potent agent, nitrous oxide included,
+#     is turned off for this one: MAC cannot fall to a tenth with nitrous
+#     oxide still running.
+#     Until 2027-01-02 it was the ALVEOLAR tensions, "because that is how the
+#     plotted MAC series is defined", which it was when this was written.
+#     Since 2026-11-25 the panel's effect-site line, the one the default line
+#     types draw, has been the brain's, so the panel drew one thing and timed
+#     another: after two hours of 2% sevoflurane it read 9.4 minutes to 0.1
+#     MAC beside a sevoflurane panel reading 14.6 for the same patient and the
+#     same threshold.  Steven L. Shafer, 2027-01-02: "Switch MAC to brain."
+#     macRecoveryTime(compartment = 2) is the end-tidal reading, for an R
+#     caller who wants it; the app does not use it.
 #
 # Thresholds (Shafer, 2026-10-05, "personal choice, reflecting my clinical
 # experience")
@@ -597,15 +607,27 @@ gasRecoveryTime <- function(washout, gas, threshold, compartment = 3, exact = TR
 
 #' Time until the summed MAC falls to a threshold
 #'
-#' Alveolar tensions of the potent agents, each as a fraction of its
-#' age-adjusted MAC, summed -- exactly as the MAC series is built.  Every potent
-#' agent is taken to be turned off, with no rebreathing.
+#' The tensions of the potent agents in the vessel-rich group (the brain),
+#' each as a fraction of its age-adjusted MAC, summed -- the MAC panel's brain
+#' line (\code{gasBrainMac()}).  Every potent agent is taken to be turned off,
+#' with no rebreathing.
+#'
+#' Until 2027-01-02 the time was read off the summed ALVEOLAR (end-tidal) MAC,
+#' while the panel, with the default line types, drew the brain's line and each
+#' agent's own time until threshold was the brain's.  Steven L. Shafer,
+#' 2027-01-02: "Switch MAC to brain", after Michael M. Todd asked how to see the
+#' brain's concentration.  With 2 per cent sevoflurane for two hours and a
+#' threshold of 0.1 MAC the end-tidal reading was 9.4 minutes where the brain's
+#' is 14.6, which is what the sevoflurane panel itself shows.  MAC is defined
+#' at equilibrium, where the two are equal; while they differ it is the brain's
+#' tension that anesthetizes.  \code{compartment = 2} still gives the
+#' end-tidal reading.
 #'
 #' @param washout output of \code{gasWashout()}
 #' @param age patient age in years
 #' @param threshold target, in multiples of MAC.  May be a vector with one value
 #'   per time point, which is how the opioid interaction enters: an opioid that
-#'   lowers MAC by a fraction R makes a given end-tidal concentration worth
+#'   lowers MAC by a fraction R makes a given concentration worth
 #'   1 / (1 - R) times as much, so the threshold on the unadjusted MAC is
 #'   \code{threshold * (1 - R)}.
 #' @param exact TRUE, the default: the coupled forward simulation of
@@ -613,18 +635,21 @@ gasRecoveryTime <- function(washout, gas, threshold, compartment = 3, exact = TR
 #'   which leaves the coupling between gases out and reads long when nitrous
 #'   oxide is in use.  The shortcut is always used for a washout made with
 #'   \code{rebreathing = TRUE}.
+#' @param compartment 3 for the vessel-rich group (the default, the brain), 2
+#'   for the alveolar (end-tidal) tensions, as \code{gasRecoveryTime()} takes it
 #' @returns numeric vector of minutes, one per time point
 #' @export
 macRecoveryTime <- function(washout, age, threshold = GAS_MAC_THRESHOLD,
-                            exact = TRUE)
+                            exact = TRUE, compartment = 3)
 {
+  compartment <- macRecoveryCompartment(compartment)
   if (!is.null(washout$segments)) {
     threshold <- rep_len(threshold, length(washout$Time))
     return(gasRecoveryBySegment(washout, function(w, i)
-      macRecoveryTime(w, age, threshold[i], exact)))
+      macRecoveryTime(w, age, threshold[i], exact, compartment)))
   }
   if (exact && !isTRUE(washout$rebreathing) && !is.null(washout$state))
-    return(macRecoveryTimeExact(washout, age, threshold))
+    return(macRecoveryTimeExact(washout, age, threshold, compartment))
 
   nT <- length(washout$Time)
   threshold <- rep_len(threshold, nT)
@@ -635,7 +660,7 @@ macRecoveryTime <- function(washout, age, threshold = GAS_MAC_THRESHOLD,
 
   vapply(seq_len(nT), function(i) {
     if (is.na(threshold[i]) || threshold[i] <= 0) return(0)
-    amp <- unlist(lapply(potent, function(g) washout$amplitude[[g]][i, 2, ] / MAC[[g]]))
+    amp <- unlist(lapply(potent, function(g) washout$amplitude[[g]][i, compartment, ] / MAC[[g]]))
     lam <- unlist(lapply(potent, function(g) washout$rate[[g]][i, ]))
     recoveryCalc(amp, lam, threshold[i])
   }, numeric(1))
@@ -650,25 +675,49 @@ macRecoveryTime <- function(washout, age, threshold = GAS_MAC_THRESHOLD,
 #' @param washout output of \code{gasWashout()} with \code{rebreathing = FALSE}
 #' @param age patient age in years
 #' @param threshold target in multiples of MAC; one value, or one per time point
+#' @param compartment 3 for the vessel-rich group (the default, the brain), 2
+#'   for the alveolar (end-tidal) tensions (\code{macRecoveryTime()})
 #' @returns numeric vector of minutes, one per time point: zero where MAC is
-#'   already at or below the threshold or there is no threshold, and
-#'   \code{MINS_PER_DAY} if it has not been reached in a day
+#'   at or below the threshold and not on its way above it, or there is no
+#'   threshold, and \code{MINS_PER_DAY} if it has not been reached in a day
 #' @export
-macRecoveryTimeExact <- function(washout, age, threshold = GAS_MAC_THRESHOLD)
+macRecoveryTimeExact <- function(washout, age, threshold = GAS_MAC_THRESHOLD,
+                                 compartment = 3)
 {
+  compartment <- macRecoveryCompartment(compartment)
   props  <- gasPropertiesOf(washout$body)
   gases  <- names(washout$state)
   potent <- intersect(props$gas[props$potent], gases)
 
-  # MAC as a linear function of the state: each potent agent's alveolar tension
-  # over its age-adjusted MAC.
+  # MAC as a linear function of the state: each potent agent's tension in the
+  # compartment (the vessel-rich group, or the alveolar gas) over its
+  # age-adjusted MAC.  The coupled washout carries states 2 onward, so the
+  # alveolar tension is each gas's first column and the vessel-rich group's
+  # its second (the brain and heart alone when the cardiac output has split
+  # the group, gasTissueShares()).
   m <- gasStateCount(washout$body) - 1L
   target <- numeric(m * length(gases))
   for (g in potent)
-    target[(match(g, gases) - 1) * m + 1] <-
+    target[(match(g, gases) - 1) * m + (compartment - 1L)] <-
       1 / macForAge(props$MAC40[props$gas == g], age)
 
   gasCoupledRecovery(washout, off = potent, target = target, threshold = threshold)
+}
+
+
+#' The compartment a MAC time until threshold reads
+#'
+#' @param compartment 3, the vessel-rich group, or 2, the alveolar gas
+#' @returns the compartment as an integer; an error for anything else, since
+#'   a time read off the muscle or the fat group's "MAC" would be no statement
+#'   about anesthesia
+#' @keywords internal
+macRecoveryCompartment <- function(compartment)
+{
+  if (length(compartment) != 1 || is.na(compartment) || !compartment %in% c(2, 3))
+    stop("The MAC time until threshold reads the vessel-rich group (compartment = 3) ",
+         "or the alveolar gas (compartment = 2).", call. = FALSE)
+  as.integer(compartment)
 }
 
 
@@ -680,9 +729,11 @@ GAS_RECOVERY_STEP_LATER <- 0.25
 
 # The most a step may be, in time constants of the fastest rate a method
 # samples rather than solves.  In the first hour of washout, one: that hour
-# carries the crossings that ride on the fast alveolar washout (MAC's nearly
-# always), so there the step is the accuracy, and over one time constant the
-# classical Runge-Kutta factor, 0.375, is within 2% of the exact exp(-1).
+# carries the crossings that ride on the fast alveolar washout (the end-tidal
+# MAC's nearly always, and most of the vessel-rich group's, which follows the
+# alveolar gas within minutes), so there the step is the accuracy, and over
+# one time constant the classical Runge-Kutta factor, 0.375, is within 2% of
+# the exact exp(-1).
 # After it, two: only the slow tissues are left and the step need only be
 # stable.  Each gas's system is similar to a symmetric matrix, so its
 # eigenvalues are real and negative, and the classical Runge-Kutta method is

@@ -246,6 +246,22 @@ applyOpioidMacInteraction <- function(gasEntries, drugs, hypnotic = FALSE)
   # both stopped, threshold 0.1 MAC, reads 24.6 minutes where the time with
   # remifentanil washing out alongside is 22.5 (about 9% long).
   #
+  # MEASURED AGAIN on 2027-01-02, when the time moved from the end-tidal MAC
+  # to the vessel-rich group's (macRecoveryTime()), and it is not 9% now.
+  # The same case (70 kg, 170 cm, 40 years, a man; 2% sevoflurane in 2 L/min
+  # of oxygen at a ventilation of 4 L/min set) reads 64.2 minutes where the
+  # time with remifentanil washing out alongside is 14.2; on the end-tidal
+  # MAC, as it was read until that day, 44.7 where it is 10.7.  At that rate
+  # the effect site is 5.4 times the MEAC and R is 0.68, so the threshold held
+  # is 0.032 MAC of the agent alone, which the brain takes an hour to reach,
+  # while the remifentanil itself is gone in minutes.  What was different on
+  # 2026-11-25 is not recorded, and the 24.6 and 22.5 could not be
+  # reproduced.  The help page gives the new figures, and
+  # tests/testthat/test-opioid-mac.R holds them to the model.
+  # [decision] for Dr Shafer: the decision of 2026-11-25 was taken on an error
+  # of 9%; whether the held R stands at this size, ahead of his interaction
+  # model, is his to say.
+  #
   # The opioid's own times inside the plot join the MAC series, so a bolus's
   # peak effect is drawn where it is, not only at the gas engine's points
   # (2.4 minutes apart late in a 24-hour plot); the unadjusted MAC, a smooth
@@ -306,6 +322,8 @@ applyOpioidMacInteraction <- function(gasEntries, drugs, hypnotic = FALSE)
   )
   gasEntries[["MAC"]]$washout <- mac$washout
   gasEntries[["MAC"]]$age     <- mac$age
+  # what the panel's effect-site line is called (gasEffectSiteName())
+  gasEntries[["MAC"]]$effectSiteName <- mac$effectSiteName
   # The agent alone and MAC-awake beside it (macAwakeRisk()), unless an
   # intravenous hypnotic is given, which covers awareness itself, and only
   # where an opioid lowers MAC at all: one in the table at 0 leaves the

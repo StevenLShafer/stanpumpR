@@ -50,14 +50,19 @@ lastCrossing <- function(time, y, threshold, t) {
   time[i] + (threshold - y[i]) * (time[i + 1] - time[i]) / (y[i + 1] - y[i]) - t
 }
 
+# MAC is timed in the vessel-rich group, as each agent is (Steven L. Shafer,
+# 2027-01-02: "Switch MAC to brain"), so its reference is the engine's summed
+# brain MAC, gasBrainMac(); with compartment = 2 it is the engine's own MAC
+# series, the alveolar sum, which the time was read from until then and
+# macRecoveryTime(compartment = 2) still gives.
 bruteGas <- function(gasDose, weight, age, t, gas, threshold, off = gas,
-                     flush = TRUE, horizon = 240) {
+                     flush = TRUE, horizon = 240, compartment = 3) {
   if (identical(off, "MAC")) off <- potentAgents()
   b <- gasFlushEngine(turnedOff(gasDose, t, off, flush), t, weight, flush = flush, age = age,
                             original = gasDose, maximum = t + horizon,
                             resolution = round((t + horizon) * 10) + 1)
   if (gas == "MAC") {
-    m <- b$results[b$results$Drug == "MAC", ]
+    m <- if (compartment == 3) gasBrainMac(b) else b$results[b$results$Drug == "MAC", ]
     lastCrossing(m$Time, m$Y, threshold, t)
   } else {
     lastCrossing(b$timeLine, b$state[[gas]][, 3], threshold, t)   # vessel-rich group
@@ -73,10 +78,16 @@ test_that("a volatile agent alone: matches turning it off with no rebreathing", 
   w <- gasWashout(sim, gasDose, weight = 70)
   agent <- gasRecoveryTime(w, "sevoflurane", 0.21)
   mac   <- macRecoveryTime(w, 40, 0.1)
+  macEndTidal <- macRecoveryTime(w, 40, 0.1, compartment = 2)
 
   for (t in c(15, 60, 119)) {
     expect_lt(abs(at(w, agent, t) - bruteGas(gasDose, 70, 40, t, "sevoflurane", 0.21)), 0.2)
     expect_lt(abs(at(w, mac, t)   - bruteGas(gasDose, 70, 40, t, "MAC", 0.1, off = "MAC")), 0.2)
+    # the end-tidal reading, still offered, against the engine's own MAC series
+    expect_lt(abs(at(w, macEndTidal, t) -
+                    bruteGas(gasDose, 70, 40, t, "MAC", 0.1, off = "MAC", compartment = 2)), 0.2)
+    # the brain is the later of the two to fall
+    expect_gt(at(w, mac, t), at(w, macEndTidal, t) + 2)
   }
 
   # Longer anaesthetic, longer wait: the tissues have had time to fill.

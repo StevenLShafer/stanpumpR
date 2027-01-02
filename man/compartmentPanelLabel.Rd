@@ -20,4 +20,10 @@ value itself stays "\if{html}{\out{<drug>}} \if{html}{\out{<compartment>}}\\n(\i
 because the hover and the click find the series through it.  Every other
 panel is labelled with its own value, as before.
 }
+\details{
+An inhaled agent's muscle and fat panels are the exception: the plot gives
+them the agent, the unit and the compartment (\code{gasCompartmentStrip()},
+"Sevoflurane \\%" over "(Muscle)"), and what this returns for them, "muscle"
+or "fat" and the unit, is what the hover reads.
+}
 \keyword{internal}

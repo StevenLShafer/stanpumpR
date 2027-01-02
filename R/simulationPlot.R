@@ -391,6 +391,12 @@ simulationPlot <- function(
       GAS_OXYGEN_PANEL_TITLE
   # Each drug panel's concentration unit, for the compartment panels below
   panelUnits <- NULL
+  # The strips of the inhaled agents' panels, by facet value: the agent, its
+  # unit and the compartment drawn ("Sevoflurane %" over "(VRG)"; Shafer,
+  # 2027-01-02, R/gasDrugEntries.R).  The facet values themselves are as they
+  # were, since the hover and the click read them.
+  gasEffectSite <- gasEffectSiteShown(drugs)
+  gasStrips <- character(0)
 
   switch(
     normalization,
@@ -398,6 +404,7 @@ simulationPlot <- function(
       unitText <- plottedUnitText(plotTable$Concentration.Units, plotTable$Drug)
       panelUnits <- stats::setNames(unitText, plotTable$Drug)
       plotTable$Wrap <- paste0(panelName, "\n(", unitText, ")")
+      gasStrips <- gasPanelStrips(plotTable$Drug, plotTable$Wrap, unitText, allResults, gasEffectSite)
       plotTable$ymin <- plotTable$lowerTypical
       plotTable$ymax <- plotTable$upperTypical
       plotTable$y    <- plotTable$typical
@@ -793,8 +800,8 @@ simulationPlot <- function(
 
   # With "Peripheral compartments" ticked (R/compartments.R), one panel per
   # compartment directly under the drug's own panel, which is V1: V2 and V3
-  # (or an inhaled agent's muscle and fat groups, MRG and FG) in the drug's
-  # concentration unit, then the depot of an absorbed dose as an amount.
+  # (or an inhaled agent's muscle and fat groups, GAS_COMPARTMENTS) in the
+  # drug's concentration unit, then the depot of an absorbed dose as an amount.
   # Each series is named "<drug> <compartment>" so that it takes the drug's
   # colour without joining its legend entry, as the TCI rate series do.
   # Not under normalization, which has no peak to scale a compartment by
@@ -816,6 +823,10 @@ simulationPlot <- function(
         if (is.null(units)) next
         name <- paste(drug, comp)
         wrap <- paste0(name, "\n(", units, ")")
+        # An inhaled agent's muscle or fat panel says the agent, as its own
+        # panel does ("Sevoflurane %" over "(Muscle)")
+        if (isGasDrug(drug) && comp %in% GAS_COMPARTMENTS)
+          gasStrips[[wrap]] <- gasCompartmentStrip(drug, units, comp)
         keep <- cm$Time <= maximum
         plotResults <- rbind(plotResults, data.frame(
           Drug = name, Time = cm$Time[keep], Y = pmax(cm[[comp]][keep], 0),
@@ -1384,10 +1395,11 @@ simulationPlot <- function(
     }) +
     ggplot2::scale_linetype_manual(
       values = linetypes,
-      # an inhaled agent's two lines are its end-tidal and brain (Richard
-      # Epstein, 2026-12-09), named so in the legend: alone, or beside the
-      # plasma and effect site of the intravenous drugs
-      labels = gasLegendLabels(plotResults),
+      # an inhaled agent's two lines are its end-tidal gas and its
+      # vessel-rich group (Richard Epstein, 2026-12-09; "VRG", as the strip
+      # says, since 2027-01-02, "Brain" until then), named so in the legend:
+      # alone, or beside the plasma and effect site of the intravenous drugs
+      labels = gasLegendLabels(plotResults, gasEffectSite),
       # the carbon dioxide panel's two lines are named in the legend
       breaks = c("Plasma", "Effect Site",
                  intersect(c(VENTILATION_SITES, OXYGEN_SITES, BLOOD_GAS_SITES[c("endTidal", "arterial")],
@@ -1489,7 +1501,13 @@ simulationPlot <- function(
   # broken onto more lines (wrapStripLabel()), the same in the sizing and in
   # the strips drawn
   panelPx <- stripPanelPx(yAxisHeight, aspect, plotWidth - thresholdLabelPx)
-  stripLabel <- function(wrap) wrapStripLabel(compartmentPanelLabel(wrap), stripLineChars(panelPx))
+  stripLabel <- function(wrap) {
+    wrap <- as.character(wrap)
+    shown <- compartmentPanelLabel(wrap)
+    gas <- wrap %in% names(gasStrips)
+    shown[gas] <- unname(gasStrips[wrap[gas]])
+    wrapStripLabel(shown, stripLineChars(panelPx))
+  }
   stripSize <- stripTextSize(
     stripLabel(as.character(unique(plotTable$Wrap))),
     yAxisHeight, aspect, plotWidth - thresholdLabelPx)
@@ -1969,16 +1987,23 @@ wrapStripLabel <- function(labels, maxChars) {
 
 
 # The legend's names of the plasma and effect-site lines, where an inhaled
-# agent's (or the MAC panel's) are among them: its end-tidal and brain
-gasLegendLabels <- function(plotResults)
+# agent's (or the MAC panel's) are among them: its end-tidal gas and its
+# vessel-rich group, in the words its strip uses (GAS_SITE_NAMES;
+# `effectSite` is gasEffectSiteShown()'s, "Brain" where the cardiac output has
+# split the group)
+gasLegendLabels <- function(plotResults, effectSite = GAS_SITE_NAMES[["Effect Site"]])
 {
   drug <- as.character(plotResults$Drug)
   site <- as.character(plotResults$Site)
   lines <- site %in% c("Plasma", "Effect Site")
   gas <- lines & (isGasDrug(drug) | drug == "MAC")
   if (!any(gas)) return(ggplot2::waiver())
+  endTidal <- GAS_SITE_NAMES[["Plasma"]]
   names <- if (any(lines & !gas))
-    c(Plasma = "Plasma (gas: end-tidal)", `Effect Site` = "Effect site (gas: brain)")
-  else c(Plasma = "End-tidal", `Effect Site` = "Brain")
+    c(Plasma = paste0("Plasma (gas: ", tolower(endTidal), ")"),
+      `Effect Site` = paste0("Effect site (gas: ",
+                             if (identical(effectSite, GAS_SPLIT_EFFECT_SITE_NAME)) tolower(effectSite)
+                             else effectSite, ")"))
+  else c(Plasma = endTidal, `Effect Site` = effectSite)
   function(breaks) ifelse(breaks %in% names(names), names[breaks], breaks)
 }

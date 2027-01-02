@@ -35,7 +35,7 @@ With **Graph Options → % MEAC on opioid panels** ticked, each opioid's panel c
 
 ## The compartment panels
 
-With **Graph Options → Peripheral compartments** ticked, each drug's panel, which is the plasma (V1), is followed directly by a panel for each further compartment of its model: **V2** and **V3** in the drug's concentration units, or an inhaled agent's muscle (**MRG**) and fat (**FG**) groups, and the **depot**, the amount of an oral, sublingual, intramuscular, intranasal, subcutaneous or tissue dose still to be absorbed. Each is drawn in the drug's colour and labelled with the compartment alone, and a drug's TCI rate panel comes after them. See [Peripheral compartments and the depot](help:models/compartments).
+With **Graph Options → Peripheral compartments** ticked, each drug's panel, which is the plasma (V1), is followed directly by a panel for each further compartment of its model: **V2** and **V3** in the drug's concentration units, or an inhaled agent's **muscle** and **fat** groups, and the **depot**, the amount of an oral, sublingual, intramuscular, intranasal, subcutaneous or tissue dose still to be absorbed. Each is drawn in the drug's colour and labelled with the compartment alone (an inhaled agent's with the agent too, **Sevoflurane %** over **(Muscle)**), and a drug's TCI rate panel comes after them. See [Peripheral compartments and the depot](help:models/compartments).
 
 ## Interacting with the plot
 
@@ -52,10 +52,10 @@ With **Graph Options → Peripheral compartments** ticked, each drug's panel, wh
 | % MEAC | *Graph Options → Additional plots → MEAC* | Each opioid's effect-site concentration as a percentage of its minimum effective analgesic concentration, and their sum |
 | p response | *Graph Options → Additional plots → Interaction* | Probability of response to laryngoscopy from the propofol-opioid interaction surface |
 | Events | *Graph Options → Additional plots → Events* | Clinical events on the time axis |
-| MAC equivalents | Any potent inhaled agent is running | Alveolar concentration as a multiple of the age-adjusted MAC, summed over agents |
+| MAC equivalents | Any potent inhaled agent is running | The concentration in the vessel-rich group (the brain) and, with the plasma line on, the end-tidal concentration, each as a multiple of the age-adjusted MAC, summed over agents |
 | Oxygen | Any gas flow is running | Inspired and alveolar oxygen |
 | *drug* TCI | The drug has a *Plasma target* or *Effect site target* row | The pump rate the TCI controller ran; see [Target-controlled infusion](help:tci) |
-| V2, V3, MRG, FG, depot | *Peripheral compartments*, under the drug's panel | The concentration in each further compartment of the drug's model, and the amount still to be absorbed; see [Peripheral compartments and the depot](help:models/compartments) |
+| V2, V3, muscle, fat, depot | *Peripheral compartments*, under the drug's panel | The concentration in each further compartment of the drug's model, and the amount still to be absorbed; see [Peripheral compartments and the depot](help:models/compartments) |
 
 See [Additional plots](help:additional-plots).
 
