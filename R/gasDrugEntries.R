@@ -1195,7 +1195,7 @@ gasPanelTitle <- function(drug)
 #' @param sites the sites the panel draws, of "Plasma" and "Effect Site"
 #' @param effectSite the name of the effect-site line
 #'   (\code{gasEffectSiteName()})
-#' @returns e.g. "Sevoflurane \%\\n(VRG)"; the agent and unit alone where
+#' @returns e.g. "Sevoflurane %\\n(VRG)"; the agent and unit alone where
 #'   neither line is drawn
 #' @keywords internal
 gasPanelStrip <- function(drug, unit, sites, effectSite = GAS_SITE_NAMES[["Effect Site"]])
@@ -1231,7 +1231,7 @@ gasPanelStrips <- function(drug, wrap, unit, results, effectSite = GAS_SITE_NAME
 #' @param drug the agent
 #' @param unit the panel's unit, per cent
 #' @param compartment "Muscle" or "Fat"
-#' @returns e.g. "Sevoflurane \%\\n(Muscle)"
+#' @returns e.g. "Sevoflurane %\\n(Muscle)"
 #' @keywords internal
 gasCompartmentStrip <- function(drug, unit, compartment)
 {

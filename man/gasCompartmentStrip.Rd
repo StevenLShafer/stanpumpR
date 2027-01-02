@@ -14,7 +14,7 @@ gasCompartmentStrip(drug, unit, compartment)
 \item{compartment}{"Muscle" or "Fat"}
 }
 \value{
-e.g. "Sevoflurane \\%\\n(Muscle)"
+e.g. "Sevoflurane \%\\n(Muscle)"
 }
 \description{
 The strip of an inhaled agent's muscle or fat panel

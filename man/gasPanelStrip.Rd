@@ -17,7 +17,7 @@ gasPanelStrip(drug, unit, sites, effectSite = GAS_SITE_NAMES[["Effect Site"]])
 (\code{gasEffectSiteName()})}
 }
 \value{
-e.g. "Sevoflurane \\%\\n(VRG)"; the agent and unit alone where
+e.g. "Sevoflurane \%\\n(VRG)"; the agent and unit alone where
 neither line is drawn
 }
 \description{

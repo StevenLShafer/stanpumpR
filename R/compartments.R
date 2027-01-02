@@ -304,7 +304,7 @@ compartmentSeries <- function(series)
 #'
 #' An inhaled agent's muscle and fat panels are the exception: the plot gives
 #' them the agent, the unit and the compartment (\code{gasCompartmentStrip()},
-#' "Sevoflurane \%" over "(Muscle)"), and what this returns for them, "muscle"
+#' "Sevoflurane %" over "(Muscle)"), and what this returns for them, "muscle"
 #' or "fat" and the unit, is what the hover reads.
 #'
 #' @param wrap facet values
