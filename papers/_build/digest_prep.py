@@ -20,7 +20,7 @@ shows up as "needs digest" at once. Usage: python digest_prep.py
   is re-extracted when the hash changes, and a digest written before that change is listed as stale (unless the
   change is an OCR rewrite logged by ocr_scans.py, which adds a text layer to the same pages).
 """
-import hashlib, json, logging, os, re, subprocess, sys, time
+import atexit, hashlib, json, logging, os, re, socket, subprocess, sys, time
 
 try:
     import pypdf
@@ -41,6 +41,137 @@ for d in (TEXT, CTX, DIG):
     os.makedirs(d, exist_ok=True)
 if not os.path.isdir(CARDS):            # first run after the move, or the worktree was removed
     cards.sync()
+
+# --- The two guards on the caches this script rewrites (2027-01-02) -------------------------------
+# Two copies of this script writing digest_manifest.json and pdf_hashes.json at once interleave their
+# output and leave BOTH unreadable.  That happened on 2027-01-01 at 16:16: update.bat was started while
+# a digest run was still going, so the run's own closing digest_prep (digest_run.py section 5) met the
+# new chain's, and the spliced files had to be restored from another computer's copy before
+# check_index.py could report at all.  The two guards answer different halves of it, which is why
+# neither replaces the other: the LOCK stops two copies running together, and the ATOMIC WRITE stops a
+# torn file when a single copy is killed mid-write -- which is how the first repair attempt was lost
+# the same evening.  digest_run.py holds digest_run.lock and CALLS this script, so this is a lock of
+# its own and must never be that one.
+PREP_LOCK = os.path.join(HERE, "digest_prep.lock")
+PREP_LOCK_FOREIGN_HOURS = 12     # another computer's lock older than this is a dead run's (digest_run.py's figure)
+PREP_LOCK_WAIT_SECONDS = 600     # how long to wait for a live copy HERE: a scan is a couple of minutes
+PREP_LOCK_POLL_SECONDS = 5
+PREP_HELD = {"pid": os.getpid(), "host": socket.gethostname(),
+             "started": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+
+def release_prep_lock():
+    """Give the lock up, but only while it still holds exactly what this copy wrote.
+
+    A lock another copy took over must not be deleted on the way out, or the run holding it loses its
+    protection without knowing (the shape CodeRabbit found in digest_run.py's refresh, PR #1169).
+    Reading it here and removing it by pathname would be two operations with a window between them, so
+    the identity test and the removal happen together inside cards.release_run_lock()'s gate
+    (CodeRabbit, PR #1514)."""
+    cards.release_run_lock(PREP_LOCK, PREP_HELD)
+
+
+def read_prep_lock():
+    """The lock's text, its record and its age in hours, all from ONE open file.
+
+    Reading the file and then asking os.path.getmtime() for its time by PATH is two operations, and
+    the holder may finish between them: getmtime then raises FileNotFoundError, which is not caught
+    here, so this script would exit non-zero and take the rest of update.bat's chain down with it --
+    the very failure the exit-0 rule in take_prep_lock() exists to avoid (Devin, PR #1514).  One
+    open file answers both questions of the same bytes, and a file already gone at open() is simply
+    an unheld lock.  Returns (None, {}, 0.0) when there is no lock to read.
+    """
+    try:
+        with open(PREP_LOCK, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+            age_h = (time.time() - os.fstat(f.fileno()).st_mtime) / 3600
+    except OSError:
+        return None, {}, 0.0
+    try:
+        held = json.loads(text)
+    except ValueError:
+        return text, {}, age_h          # an unreadable lock: judged stale, replaced under the gate
+    # "[]" and "5" are valid JSON and have no .get(): held.get() would raise AttributeError, and an
+    # unhandled error here exits non-zero and stops update.bat's chain, which is what the exit-0 rule
+    # below exists to prevent.  Anything that is not an object is a malformed lock (CodeRabbit, PR #1514).
+    return text, held if isinstance(held, dict) else {}, age_h
+
+
+def take_prep_lock():
+    """Take PREP_LOCK, waiting for a live copy on this computer, or name who holds it and return False.
+
+    Judged as digest_run.py judges its own (its section 1): Google Drive syncs this archive between
+    computers, so a pid in another computer's lock means nothing here and that lock is respected until
+    it is older than PREP_LOCK_FOREIGN_HOURS; this computer's is cleared as soon as its process is gone.
+    The swap goes through cards.take_run_lock(), whose OS gate replaces the file only while it still
+    holds exactly the text judged stale, so two copies starting in the same second cannot both come
+    away with it -- and when that gate refuses, this waits and looks again rather than giving up.
+
+    It WAITS for a live copy on this computer rather than returning at once, because simply skipping
+    loses work: update.bat files PDFs before it runs this script, and the copy already going listed
+    the archive before those arrived, so nothing would index them and they would reach neither the
+    text, the context nor the digest queue until some later run (Devin, PR #1514).  A scan is a couple
+    of minutes, so PREP_LOCK_WAIT_SECONDS is generous; past it this gives up and says so, which keeps
+    arrivals.py running.  A lock from another computer is not waited for: there is no way to know from
+    here when that run will end.
+    """
+    deadline = time.time() + PREP_LOCK_WAIT_SECONDS
+    waiting = False
+    while True:
+        judged, held, age_h = read_prep_lock()
+        if judged is None:
+            taken = cards.take_run_lock(PREP_LOCK, PREP_HELD, None)
+        else:
+            other = held.get("host", PREP_HELD["host"]) != PREP_HELD["host"]
+            if other and age_h < PREP_LOCK_FOREIGN_HOURS:
+                print("digest_prep: a run on %s (started %s) holds %s; leaving the caches alone"
+                      % (held.get("host"), held.get("started"), PREP_LOCK))
+                return False
+            if not other and held.get("pid") and cards.pid_alive(held["pid"]):
+                if time.time() >= deadline:
+                    print("digest_prep: another copy (pid %s, started %s) is still going after %d s; "
+                          "leaving the caches alone" % (held["pid"], held.get("started"),
+                                                        PREP_LOCK_WAIT_SECONDS))
+                    return False
+                if not waiting:
+                    print("digest_prep: another copy (pid %s, started %s) is going; waiting up to %d s "
+                          "for it, so that anything filed since its scan is not left unindexed"
+                          % (held["pid"], held.get("started"), PREP_LOCK_WAIT_SECONDS))
+                    waiting = True
+                time.sleep(PREP_LOCK_POLL_SECONDS)
+                continue
+            print("digest_prep: cleared a stale lock (%s, pid %s, started %s)"
+                  % (held.get("host", PREP_HELD["host"]), held.get("pid"), held.get("started")))
+            taken = cards.take_run_lock(PREP_LOCK, PREP_HELD, judged)
+        if taken:
+            return True
+        if time.time() >= deadline:       # the gate kept refusing: another copy took it each time
+            print("digest_prep: could not take %s; leaving the caches alone" % PREP_LOCK)
+            return False
+        time.sleep(PREP_LOCK_POLL_SECONDS)
+
+
+def write_json(path, data, **kw):
+    """Write the file beside `path` and swap it in, so a reader never sees half of it.
+
+    json.dump straight into open(path, "w") truncates the file before a word is written, so a copy
+    killed mid-write leaves an unreadable cache -- and the NEXT run reads pdf_hashes.json with a bare
+    json.load, so this script cannot repair its own damage and a person has to.  digest_run.py's
+    save_log() and fetch_pmc.py's take the same precaution for the same reason.
+    """
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, **kw)
+    os.replace(tmp, path)
+
+
+if not take_prep_lock():
+    # Exit 0, NEVER non-zero: this script runs inside update.bat's && chain, so a non-zero exit here
+    # takes its successors down with it -- on 2027-01-01 a KeyError in build.py silenced arrivals.py
+    # exactly that way, and nothing said what had arrived.  Skipping is safe: the copy that holds the
+    # lock is rewriting these same files anyway.
+    sys.exit(0)
+atexit.register(release_prep_lock)
 
 
 AAM = re.compile(r"PMID_(\d+)_aam$")  # authors' accepted manuscript, filed by unpaywall_fetch.py (2026-10-28)
@@ -303,9 +434,8 @@ for fn in sorted(os.listdir(ARCH)):
                      "cited": bool(recs), "digest": state,
                      "title": pm.get("title"), "first_author": pm.get("first_author"), "year": pm.get("year")})
 
-json.dump(manifest, open(os.path.join(HERE, "digest_manifest.json"), "w", encoding="utf-8"), indent=1,
-          ensure_ascii=False)
-json.dump(hashes, open(HASHES, "w", encoding="utf-8"), indent=1, sort_keys=True)
+write_json(os.path.join(HERE, "digest_manifest.json"), manifest, indent=1, ensure_ascii=False)
+write_json(HASHES, hashes, indent=1, sort_keys=True)
 done = sum(m["digest"] == "done" for m in manifest)
 todo = [m for m in manifest if m["digest"] != "done"]
 aams = [m for m in manifest if m["edition"] == "accepted_manuscript"]

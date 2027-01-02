@@ -10,6 +10,12 @@
    together after that death leave exactly one winner, and a live holder makes a runner wait and give up.
 4. Through reread_run.take_lock(): a lock naming a LIVE process on this host is left alone (the run stops), and one
    naming a dead process is replaced.
+5. cards.release_run_lock(): it gives up this copy's own lock and NEVER removes one it did not write -- a successor's,
+   a malformed one, an empty one -- and it leaves no .tmp behind.  Including the interleaving CodeRabbit reported on
+   PR #1514: a lock replaced while the release is running (Google Drive delivering another computer's takeover, which
+   the gate cannot stop, since _gate_path() keeps the gate in this computer's temp directory) must survive.  That was
+   reproducible against the read-then-remove form, which is why the lock is now taken aside with os.replace() before
+   it is read: the bytes removed are then the bytes inspected.
 """
 import json
 import multiprocessing as mp
@@ -148,6 +154,68 @@ def main():
     bad += not took
     print("   pid_alive(): live %s, dead %s" % (rr.pid_alive(os.getpid()), rr.pid_alive(live.pid)))
     bad += not (rr.pid_alive(os.getpid()) and not rr.pid_alive(live.pid))
+
+    # 5. release_run_lock(): never remove a lock this copy did not write
+    d = tempfile.mkdtemp()
+    path = os.path.join(d, "run.lock")
+    mine = {"pid": os.getpid(), "host": socket.gethostname(), "started": "mine"}
+    other = {"pid": 424242, "host": "another-computer", "started": "theirs"}
+
+    def release_case(name, setup, expect_removed, expect_left):
+        global_bad = 0
+        if os.path.exists(path):
+            os.remove(path)
+        if setup is not None:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(setup)
+        got = cards.release_run_lock(path, mine)
+        left = open(path, encoding="utf-8").read() if os.path.exists(path) else None
+        strays = [f for f in os.listdir(d) if f != "run.lock"]
+        good = got == expect_removed and left == expect_left and not strays
+        print("5. release_run_lock, %-34s %s" % (name + ":", "PASS" if good else "FAIL"))
+        return 0 if good else 1
+
+    bad += release_case("this copy's own lock", json.dumps(mine), True, None)
+    bad += release_case("a successor's lock", json.dumps(other), False, json.dumps(other))
+    bad += release_case("no lock at all", None, False, None)
+    bad += release_case("a malformed lock", "{", False, "{")
+    bad += release_case("valid json, not an object", "[]", False, "[]")
+    bad += release_case("an empty lock file", "", False, "")
+
+    # The interleaving: the lock is replaced WHILE the release runs.  cards.open shadows the builtin
+    # inside that module, so this delivers the successor at the one moment that used to lose it --
+    # after the bytes are read and before they are removed.
+    if os.path.exists(path):
+        os.remove(path)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(mine))
+    real_open = open
+
+    def delivered_mid_release(*a, **k):
+        fh = real_open(*a, **k)
+
+        class Swapper(object):
+            def read(self, *ra):
+                text = fh.read(*ra)
+                fh.close()
+                with real_open(path, "w", encoding="utf-8") as successor:
+                    successor.write(json.dumps(other))
+                return text
+
+            def __getattr__(self, n):
+                return getattr(fh, n)
+
+        return Swapper()
+
+    cards.open = delivered_mid_release
+    try:
+        cards.release_run_lock(path, mine)
+    finally:
+        del cards.open
+    survived = os.path.exists(path) and real_open(path, encoding="utf-8").read() == json.dumps(other)
+    strays = [f for f in os.listdir(d) if f != "run.lock"]
+    print("5. a lock delivered mid-release survives:      %s" % ("PASS" if survived and not strays else "FAIL"))
+    bad += not (survived and not strays)
 
     print("\nALL PASS" if not bad else "\n%d FAILED" % bad)
     sys.exit(1 if bad else 0)
