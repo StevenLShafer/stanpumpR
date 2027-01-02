@@ -54,58 +54,101 @@ if not os.path.isdir(CARDS):            # first run after the move, or the workt
 # its own and must never be that one.
 PREP_LOCK = os.path.join(HERE, "digest_prep.lock")
 PREP_LOCK_FOREIGN_HOURS = 12     # another computer's lock older than this is a dead run's (digest_run.py's figure)
+PREP_LOCK_WAIT_SECONDS = 600     # how long to wait for a live copy HERE: a scan is a couple of minutes
+PREP_LOCK_POLL_SECONDS = 5
 PREP_HELD = {"pid": os.getpid(), "host": socket.gethostname(),
              "started": time.strftime("%Y-%m-%d %H:%M:%S")}
 
 
 def release_prep_lock():
-    """Give the lock up, but only while it still names this copy.
+    """Give the lock up, but only while it still holds exactly what this copy wrote.
 
     A lock another copy took over must not be deleted on the way out, or the run holding it loses its
-    protection without knowing (the shape CodeRabbit found in digest_run.py's refresh, PR #1169)."""
+    protection without knowing (the shape CodeRabbit found in digest_run.py's refresh, PR #1169).
+    Reading it here and removing it by pathname would be two operations with a window between them, so
+    the identity test and the removal happen together inside cards.release_run_lock()'s gate
+    (CodeRabbit, PR #1514)."""
+    cards.release_run_lock(PREP_LOCK, PREP_HELD)
+
+
+def read_prep_lock():
+    """The lock's text, its record and its age in hours, all from ONE open file.
+
+    Reading the file and then asking os.path.getmtime() for its time by PATH is two operations, and
+    the holder may finish between them: getmtime then raises FileNotFoundError, which is not caught
+    here, so this script would exit non-zero and take the rest of update.bat's chain down with it --
+    the very failure the exit-0 rule in take_prep_lock() exists to avoid (Devin, PR #1514).  One
+    open file answers both questions of the same bytes, and a file already gone at open() is simply
+    an unheld lock.  Returns (None, {}, 0.0) when there is no lock to read.
+    """
     try:
-        held = json.load(open(PREP_LOCK, encoding="utf-8"))
-    except (OSError, ValueError):
-        return
-    if (held.get("pid"), held.get("host")) == (PREP_HELD["pid"], PREP_HELD["host"]):
-        try:
-            os.remove(PREP_LOCK)
-        except OSError:
-            pass
+        with open(PREP_LOCK, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+            age_h = (time.time() - os.fstat(f.fileno()).st_mtime) / 3600
+    except OSError:
+        return None, {}, 0.0
+    try:
+        held = json.loads(text)
+    except ValueError:
+        return text, {}, age_h          # an unreadable lock: judged stale, replaced under the gate
+    # "[]" and "5" are valid JSON and have no .get(): held.get() would raise AttributeError, and an
+    # unhandled error here exits non-zero and stops update.bat's chain, which is what the exit-0 rule
+    # below exists to prevent.  Anything that is not an object is a malformed lock (CodeRabbit, PR #1514).
+    return text, held if isinstance(held, dict) else {}, age_h
 
 
 def take_prep_lock():
-    """Take PREP_LOCK, or name who holds it and return False.
+    """Take PREP_LOCK, waiting for a live copy on this computer, or name who holds it and return False.
 
-    Judged exactly as digest_run.py judges its own (its section 1): Google Drive syncs this archive
-    between computers, so a pid in another computer's lock means nothing here and that lock is
-    respected until it is older than PREP_LOCK_FOREIGN_HOURS; this computer's is cleared as soon as its
-    process is gone.  The swap goes through cards.take_run_lock(), whose OS gate replaces the file only
-    while it still holds exactly the text judged stale, so two copies starting in the same second
-    cannot both come away with it.
+    Judged as digest_run.py judges its own (its section 1): Google Drive syncs this archive between
+    computers, so a pid in another computer's lock means nothing here and that lock is respected until
+    it is older than PREP_LOCK_FOREIGN_HOURS; this computer's is cleared as soon as its process is gone.
+    The swap goes through cards.take_run_lock(), whose OS gate replaces the file only while it still
+    holds exactly the text judged stale, so two copies starting in the same second cannot both come
+    away with it -- and when that gate refuses, this waits and looks again rather than giving up.
+
+    It WAITS for a live copy on this computer rather than returning at once, because simply skipping
+    loses work: update.bat files PDFs before it runs this script, and the copy already going listed
+    the archive before those arrived, so nothing would index them and they would reach neither the
+    text, the context nor the digest queue until some later run (Devin, PR #1514).  A scan is a couple
+    of minutes, so PREP_LOCK_WAIT_SECONDS is generous; past it this gives up and says so, which keeps
+    arrivals.py running.  A lock from another computer is not waited for: there is no way to know from
+    here when that run will end.
     """
-    judged = None
-    if os.path.exists(PREP_LOCK):
-        try:
-            judged = open(PREP_LOCK, encoding="utf-8", errors="replace").read()
-            held = json.loads(judged)
-        except Exception:
-            judged, held = None, {}
-        other = held.get("host", PREP_HELD["host"]) != PREP_HELD["host"]
-        age_h = (time.time() - os.path.getmtime(PREP_LOCK)) / 3600
-        if other and age_h < PREP_LOCK_FOREIGN_HOURS:
-            print("digest_prep: a run on %s (started %s) holds %s; leaving the caches alone"
-                  % (held.get("host"), held.get("started"), PREP_LOCK))
-            return False
-        if not other and held.get("pid") and cards.pid_alive(held["pid"]):
-            print("digest_prep: another copy (pid %s, started %s) is still going; leaving the caches alone"
-                  % (held["pid"], held.get("started")))
-            return False
-        print("digest_prep: cleared a stale lock (%s, pid %s, started %s)"
-              % (held.get("host", PREP_HELD["host"]), held.get("pid"), held.get("started")))
+    deadline = time.time() + PREP_LOCK_WAIT_SECONDS
+    waiting = False
+    while True:
+        judged, held, age_h = read_prep_lock()
         if judged is None:
-            judged = ""
-    return cards.take_run_lock(PREP_LOCK, PREP_HELD, judged)
+            taken = cards.take_run_lock(PREP_LOCK, PREP_HELD, None)
+        else:
+            other = held.get("host", PREP_HELD["host"]) != PREP_HELD["host"]
+            if other and age_h < PREP_LOCK_FOREIGN_HOURS:
+                print("digest_prep: a run on %s (started %s) holds %s; leaving the caches alone"
+                      % (held.get("host"), held.get("started"), PREP_LOCK))
+                return False
+            if not other and held.get("pid") and cards.pid_alive(held["pid"]):
+                if time.time() >= deadline:
+                    print("digest_prep: another copy (pid %s, started %s) is still going after %d s; "
+                          "leaving the caches alone" % (held["pid"], held.get("started"),
+                                                        PREP_LOCK_WAIT_SECONDS))
+                    return False
+                if not waiting:
+                    print("digest_prep: another copy (pid %s, started %s) is going; waiting up to %d s "
+                          "for it, so that anything filed since its scan is not left unindexed"
+                          % (held["pid"], held.get("started"), PREP_LOCK_WAIT_SECONDS))
+                    waiting = True
+                time.sleep(PREP_LOCK_POLL_SECONDS)
+                continue
+            print("digest_prep: cleared a stale lock (%s, pid %s, started %s)"
+                  % (held.get("host", PREP_HELD["host"]), held.get("pid"), held.get("started")))
+            taken = cards.take_run_lock(PREP_LOCK, PREP_HELD, judged)
+        if taken:
+            return True
+        if time.time() >= deadline:       # the gate kept refusing: another copy took it each time
+            print("digest_prep: could not take %s; leaving the caches alone" % PREP_LOCK)
+            return False
+        time.sleep(PREP_LOCK_POLL_SECONDS)
 
 
 def write_json(path, data, **kw):

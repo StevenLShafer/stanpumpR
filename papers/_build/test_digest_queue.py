@@ -74,6 +74,12 @@ def card_author(path):
     return None, False
 
 
+# digest_run.py binds `pid_alive = cards.pid_alive` at import, and digest_prep.py judges a stale
+# lock with it, so the stub has to offer it or neither module imports at all (fda-labels, PR #1514).
+def pid_alive(pid):
+    return False
+
+
 def commit_and_push(*a, **k):
     raise AssertionError("a --dry run must never push")
 

@@ -165,6 +165,33 @@ def take_run_lock(path, record, judged=None, wait=30):
         _release_gate(gate)
 
 
+def release_run_lock(path, record, wait=30):
+    """Give up the run lock at `path`, but only while it still holds exactly `record`.
+
+    Reading the lock and then removing it by pathname are two operations, and the lock may be replaced
+    between them: another computer takes over one older than the caller's foreign-hours rule and Google
+    Drive delivers the replacement, so a bare os.remove() can delete a SUCCESSOR's lock and leave that
+    run with no protection at all (CodeRabbit, PR #1514).  Under the same OS gate take_run_lock() uses,
+    the file is read again and removed only while it is still the text this caller wrote -- which is
+    `json.dumps(record)`, since that is what take_run_lock() created it with.  Returns True when the
+    lock was removed, False when it was another's, already gone, or the gate stayed busy."""
+    import json
+    gate = _hold_gate(path, wait)
+    if gate is None:
+        return False
+    try:
+        try:
+            now = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            return False                  # already gone: nothing of ours to give up
+        if now != json.dumps(record):
+            return False                  # a successor's lock, or one rewritten since: leave it
+        os.remove(path)
+        return True
+    finally:
+        _release_gate(gate)
+
+
 def git(*args, tree=None, check=False):
     """Run git in TREE (or `tree`) and return the completed process."""
     return subprocess.run(["git", "-C", tree or TREE] + list(args),
