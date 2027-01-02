@@ -8,7 +8,9 @@ COMPARTMENT_PANELS
 }
 \description{
 The peripheral volumes of a mammillary model, the muscle and fat groups of
-an inhaled agent, and the depot of an absorbed dose, in the order their
-panels are drawn under the drug's own.
+an inhaled agent (\code{GAS_COMPARTMENTS}; "MRG" and "FG" until
+2027-01-02, when Steven L. Shafer asked for Muscle and Fat), and the depot
+of an absorbed dose, in the order their panels are drawn under the drug's
+own.
 }
 \keyword{internal}

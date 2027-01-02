@@ -22,6 +22,14 @@ result of the dialog's last showing (a browser draws an output it is handed
 again with the last value it was sent, which no server test can see;
 `R/tdm-schedule-server.R`).
 
+One file is about another app of the package, TDMEngineR, and starts it for
+itself on port 7401 (`STANPUMPR_TDM_URL` names one already running):
+`tdm-drug-link.test.js`, the drug link, `?drug=<name>` in the page's address.
+The page served is always TDMEngineR's own and the server puts the drug's
+edition in its place once the browser has connected, so every frame from the
+first is read and none may show TDMEngineR's own page on the way
+(`tdmEngineAppServer()` in `R/tdmEngineApp.R`).
+
 It was written against the rhandsontable grid first, so that its replacement
 was held to the same bar; rhandsontable was removed on 2026-11-06
 (`docs/grid-replacement.md` keeps what it failed).

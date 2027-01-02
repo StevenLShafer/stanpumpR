@@ -49,9 +49,18 @@ ARCH = os.path.dirname(HERE)
 # HEAD at a merge from weeks before, holding 1,506 cards against master's 6,444, and this
 # script read it and reported 75 of the 87 cards missing.  A default that resolves to a stale
 # checkout is the same hazard as a drive letter that resolves to an abandoned archive.
-_argv = sys.argv[1:] if __name__ == "__main__" else []
+# Gated on __main__ no longer: an IMPORT then left _argv empty and REPO at the default,
+# so a test that imported this module and passed --repo silently read the stale checkout
+# and every feeds_a_model() answer came back False (measured 2026-12-31).  A default that
+# resolves to the wrong tree on the import path is the same hazard as one that resolves to
+# an abandoned archive.  A caller may also just set rename_aam.REPO before calling.
+_argv = sys.argv[1:]
 REPO = _argv[_argv.index("--repo") + 1] if "--repo" in _argv else r"C:\dev\stanpumpR"
-CARDS = os.path.join(REPO, "papers", "digests")
+
+
+def cards_dir():
+    """The card folder, read from REPO at CALL time so a caller can set REPO."""
+    return os.path.join(REPO, "papers", "digests")
 TEXT = os.path.join(HERE, "text")
 CONTEXT = os.path.join(HERE, "context")
 QUEUE = os.path.join(ARCH, "stanpumpr-queue.csv")
@@ -87,14 +96,35 @@ def banner_on_page_one(stem):
 
 
 def feeds_a_model(stem):
-    """True when the card's `Used by stanpumpR` section cites an R/ file."""
-    p = os.path.join(CARDS, stem + ".md")
+    """True when the card's `Used by stanpumpR` section cites an R/ file.
+
+    None when the card has no such heading, which is NOT the same as False: the section
+    is where a card lists each repo location and what it uses the paper for, so without
+    it this reader has nothing to read and cannot answer.  Returning False there made the
+    answer silently depend on a heading -- on 2026-12-31, of the 87 manuscripts this script
+    renamed, three cards (PMID_23266742, PMID_33512723, PMID_36624576) used an older
+    heading ("What this means for stanpumpR", "Verification against stanpumpR") and were
+    counted as feeding no model without being looked at.  Mirrors banner_on_page_one():
+    cannot tell, so never guess, and the caller names them.
+
+    Deliberately NOT widened to a scan of the whole card.  Those three each mention an
+    R/ file somewhere, and reading what the mention SAYS settles two of them the other
+    way: PMID_23266742's is inside an interactions note recording that the comparison is
+    univariate and "NOT a covariate in the population model, which retained nothing", and
+    PMID_36624576's own Verification section opens "No library model changes."  A card
+    cites an R/ file to say a model does NOT use the paper as often as to say it does, so
+    a whole-card scan would reopen queue rows no model is waiting on -- and a reopened row
+    can take a DocXpress slot, of which there is one a day, from a paper that blocks a model.
+    """
+    p = os.path.join(cards_dir(), stem + ".md")
     if not os.path.exists(p):
         return False
     with io.open(p, encoding="utf-8", errors="replace") as f:
         t = f.read()
     m = re.search(r"^## Used by stanpumpR(.*?)(?=^## |\Z)", t, re.M | re.S)
-    return bool(m and USES_R_FILE.search(m.group(1)))
+    if m is None:
+        return None
+    return bool(USES_R_FILE.search(m.group(1)))
 
 
 def find():
@@ -130,7 +160,7 @@ def main(argv):
         dst = stem + "_aam"
         if os.path.exists(os.path.join(ARCH, dst + ".pdf")):
             blocked.append("%s: %s.pdf already exists" % (stem, dst))
-        if not os.path.exists(os.path.join(CARDS, stem + ".md")):
+        if not os.path.exists(os.path.join(cards_dir(), stem + ".md")):
             blocked.append("%s: no card in the repository" % stem)
     if blocked:
         print("\n  REFUSING: %d conflict(s)" % len(blocked))
@@ -138,8 +168,18 @@ def main(argv):
             print("     " + b)
         return 1
 
-    model = [s for s in stems if feeds_a_model(s)]
+    verdicts = [(s, feeds_a_model(s)) for s in stems]
+    model = [s for s, v in verdicts if v is True]
+    unassessed = [s for s, v in verdicts if v is None]
     print("    of which a card cites an R/ file (numbers reached a model): %d" % len(model))
+    if unassessed:
+        # Named, not counted into either side: a card with no `Used by stanpumpR` heading
+        # cannot be answered by reading one, and whether its paper feeds a model is for a
+        # person to settle from the card's own text.  See feeds_a_model().
+        print("    CANNOT TELL for %d card(s) with no `Used by stanpumpR` heading, "
+              "neither reopened nor counted above:" % len(unassessed))
+        for s in unassessed:
+            print("       %s" % s)
 
     if not apply:
         print("\n  DRY RUN.  --apply renames; --reopen also returns %d queue row(s) to pending."

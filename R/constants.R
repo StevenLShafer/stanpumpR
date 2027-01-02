@@ -406,6 +406,18 @@ STRIP_CHAR_EM <- 0.6
 # of 11 pt).
 PLOT_FURNITURE_PX <- 245
 PANEL_SPACING_PX <- 22
+# That furniture was measured with strips of two lines, a name and its units.
+# Each further line of the widest strip comes out of the panels' width, and
+# with the fixed aspect ratio out of their height: 19.5 px for a line of 18 pt
+# (1.08 em), measured 2027-01-02 on the sevoflurane wash-in, where the agent's
+# strip has three lines when both of its lines are drawn and the panels came
+# out 9.5 px shorter, enough to cut the ends off "MAC equivalents".  1.5 em
+# is allowed for each, not 1.08: on a plot with the gases' long legend the
+# furniture is some 60 px more than the constant above, which the two-line
+# strips get away with only because their text stops at 18 pt, and a strip
+# with a further line has no such slack (stripExtraLinesPx()).
+STRIP_LINES_MEASURED <- 2L
+STRIP_EXTRA_LINE_EM <- 1.5
 MAX_DRUGNAME_LENGTH <- 128L
 MAX_TIME_STRING_LENGTH <- 32L
 MAX_UNIT_STRING_LENGTH <- 32L
@@ -1504,6 +1516,28 @@ PK_VARIABILITY_COVARIANCE_SCALE <- "omega_covariance"
 # be used (pkVariabilityOmega()); anything else is recorded and not used, as in
 # therapeuticRanges.csv and pregnancyRegistry.csv
 PK_VARIABILITY_READ <- c("read_full_text", "read_abstract")
+# A row that no source prints: this project's own re-estimate from a source's
+# individual data, with the document that records it named in `source`
+# (amiodarone, docs/bayesian-tdm-review/amiodarone.md).  It is its own label so
+# that nobody takes it for a published number, and it is used for ONE thing,
+# the starting priors of a drug's therapeutic drug monitoring page
+# (pkVariabilityPrior(), below).  The probability of target attainment takes
+# only what was read in a primary source (PK_VARIABILITY_READ), as before.
+PK_VARIABILITY_REESTIMATED <- "reestimated"
+# The verification values a monitoring page's starting priors may come from
+PK_VARIABILITY_PRIOR <- c(PK_VARIABILITY_READ, PK_VARIABILITY_REESTIMATED)
+# The registry's residual row, a proportional (or log-transformed) residual
+PK_VARIABILITY_RESIDUAL <- "residual_proportional"
+# Which of a drug's recorded parameters the Bayesian update's two factors
+# start from (pkVariabilityPrior(); Steven L. Shafer, 2026-12-31, "Build it
+# that way").  The clearance factor multiplies cl1 and takes cl1's.  The
+# volume factor multiplies every volume and every intercompartmental
+# clearance, and one number has to stand for them: the central volume's,
+# which nearly every source reports and many report alone, and where a source
+# estimated none on the central volume (amiodarone, whose data support none
+# there) the first it did report, in this order.
+PK_PRIOR_CLEARANCE_PARAMETER <- "cl1"
+PK_PRIOR_VOLUME_ORDER <- c("v1", "v2", "v3", "cl2", "cl3")
 # Probability of target attainment (R/targetAttainment.R).  The samples are a
 # compromise: the standard error of a probability near 0.95 is
 # sqrt(0.95 x 0.05 / n), so 400 samples give about 1.1 percentage points, which
@@ -1635,6 +1669,27 @@ TDM_EXAMPLE_WAIT_MS <- 5000
 TDM_EXAMPLE_NOT_LOADED <- paste(
   "The example was not loaded: the patient's fields did not take its values.",
   "The doses and levels on the page are as they were. Choose Load this example again.")
+# A patient's laboratory fields, which an example loaded into the page can
+# only empty: a number in one is in the units the page is showing
+# (R/internationalUnits.R), so a teaching scenario that sets one is not
+# offered as an example (tdmEngineExampleCovariates())
+TDM_EXAMPLE_NUMBER_FIELDS <- c("creatinine", "albumin", "ast", "gestationalAge")
+# TDMEngineR's drug link (R/tdmEngineApp.R; Steven L. Shafer, 2026-12-31):
+# "?drug=<name>" in the page's address opens the page for that one drug.  The
+# name is whatever somebody put in an address, so it is read as untrusted:
+# from a query string of at most TDM_LINK_SEARCH_MAX bytes, given once, and
+# shown back on the page only where it has the shape of a library name,
+# letters and digits and no more than TDM_LINK_NAME_MAX of them (the longest
+# name in the library is 31), so that a link cannot put a sentence of its
+# sender's on the page.
+TDM_LINK_PARAMETER <- "drug"
+TDM_LINK_SEARCH_MAX <- 2048
+TDM_LINK_NAME_MAX <- 40
+# How many of the drugs the page offers are suggested for a name it has not
+TDM_LINK_SUGGESTIONS <- 4
+# The page's variability sliders run from 0 to this, CV per cent; a starting
+# value read from the registry (tdmEnginePriors()) is held between 1 and it
+TDM_VARIABILITY_SLIDER_MAX <- 100
 # The most segments a schedule has, the maintenance included: each costs a
 # simulation of the drug for its basis
 TDM_SCHEDULE_MAX_SEGMENTS <- 16L

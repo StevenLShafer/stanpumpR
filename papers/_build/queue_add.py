@@ -74,7 +74,7 @@ def main():
         return 1
 
     have = archived()
-    with open(QUEUE, encoding="utf-8") as f:
+    with open(QUEUE, encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         rows, fields = list(reader), reader.fieldnames
     held = {(r.get("pmid") or "").strip() for r in rows}

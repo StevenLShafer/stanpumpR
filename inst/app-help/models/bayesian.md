@@ -60,6 +60,17 @@ The prediction compared with each measurement is exactly what the plot draws at 
 
 The calculation was checked against **mapbayr** (Le Louedec 2021), the R package for MAP Bayesian estimation on mrgsolve models. The test was vancomycin, a two-compartment model, given as 1 g over an hour every 12 hours, with three levels. Given the same model, priors and log-normal residual error, mapbayr 0.10.2 estimated clearance x 0.6111885 and volume x 0.7970002, and stanpumpR estimated 0.6111886 and 0.7970008. The test suite holds stanpumpR to those values.
 
+## On a page of its own
+
+The same update runs on a page of its own, [TDMEngineR](https://tdmenginer.io): one drug and one patient, the doses, the measured levels, the estimate, the plot and *Suggest a schedule*. It offers the drugs that have a therapeutic range drawn.
+
+Adding `?drug=` and a drug's name to that address opens the page for that drug alone, for a bookmark or a link from elsewhere, as in `https://tdmenginer.io/?drug=tacrolimus`. The name is the drug's name in stanpumpR's library, in any capitals.
+
+- The drug is fixed, and the drug's teaching cases can be loaded as examples.
+- The three variabilities start at the drug's own values where they have been read from its model's source. Where they have not, they start at the general values above. A sentence under the sliders says which.
+- A name the page does not have is said on the page, with the nearest names it has. No other drug is opened in its place.
+- For amiodarone the link opens the page of [AmiodaroneR](https://amiodaroner.io), which is that drug's own.
+
 ## Cautions
 
 - **A point estimate.** The update gives the single most probable clearance and volume. It does not show how uncertain they are, and with one or two measurements they can be quite uncertain.

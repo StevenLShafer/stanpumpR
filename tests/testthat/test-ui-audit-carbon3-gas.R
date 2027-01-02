@@ -201,7 +201,10 @@ carbon3Brute <- function(gasDose, weight, t, gas, threshold, horizon = 12) {
                            stringsAsFactors = FALSE))
   b <- gasFlushEngine(d, t, weight, age = 40, maximum = t + horizon, original = gasDose,
                             resolution = round((t + horizon) * 50) + 1)
-  y <- if (gas == "MAC") b$results$Y[b$results$Drug == "MAC"] else b$state[[gas]][, 3]
+  # MAC is timed in the vessel-rich group, as each agent is (Steven L. Shafer,
+  # 2027-01-02, "Switch MAC to brain"; the engine's own MAC series, the
+  # alveolar sum, until then)
+  y <- if (gas == "MAC") gasBrainMac(b)$Y else b$state[[gas]][, 3]
   time <- b$timeLine
   keep <- time >= t
   time <- time[keep]; y <- y[keep]
@@ -237,8 +240,10 @@ test_that("H2.3: where the Runge-Kutta step would not serve, the answer matches 
   # coupling is in play, and 70 kg at 100 L/min: the washout's fastest rates
   # are over 30 per minute, where the fixed 0.1-minute step was unstable.
   # Brute force, at a step of 0.02 minute, agrees with the time until
-  # threshold to within a few seconds (the crossing of MAC, inside the first
-  # 0.1-minute step, is interpolated across it).
+  # threshold to within a few seconds (the crossing of the end-tidal MAC,
+  # which the time was read from until 2027-01-02, was inside the first
+  # 0.1-minute step and interpolated across it; the vessel-rich group's,
+  # which it is read from now, comes minutes later).
   # Since 2026-12-02 the washout is held to the ventilation that gives an
   # end-tidal carbon dioxide of 35 mmHg (gasWashoutVentilationLimit()), at
   # which no washout from the app is this stiff: the limit is lifted here, in

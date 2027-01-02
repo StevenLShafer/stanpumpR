@@ -126,16 +126,21 @@ test_that("the patient is locked while a case runs, and a moved control is marke
   })
 })
 
-test_that("an inhaled agent's lines are named end-tidal and brain", {
+# "Brain" until 2027-01-02, when the panel's strip began to say which line it
+# draws and Steven L. Shafer asked for "(VRG)" and then "(VRG and Brain)"
+# there: the legend and the hover use the strip's words
+# (tests/testthat/test-gas-panel-labels.R has the rest)
+test_that("an inhaled agent's lines are named end-tidal and VRG and Brain", {
   r <- data.frame(Time = c(0, 10, 0, 10), Y = c(0, 2, 0, 1.5),
                   Site = c("Plasma", "Plasma", "Effect Site", "Effect Site"))
   expect_equal(gasAgentHover(r, 10, "sevoflurane", "%"),
-               "sevoflurane end-tidal: 2 %, brain: 1.5 %")
-  expect_equal(gasAgentHover(r, 10, "MAC", ""), "MAC end-tidal: 2, brain: 1.5")
+               "sevoflurane end-tidal: 2 %, VRG and brain: 1.5 %")
+  expect_equal(gasAgentHover(r, 10, "MAC", ""), "MAC end-tidal: 2, VRG and brain: 1.5")
   alone <- gasLegendLabels(data.frame(Drug = "sevoflurane", Site = c("Plasma", "Effect Site")))
-  expect_equal(alone(c("Plasma", "Effect Site", "FiO2")), c("End-tidal", "Brain", "FiO2"))
+  expect_equal(alone(c("Plasma", "Effect Site", "FiO2")), c("End-tidal", "VRG and Brain", "FiO2"))
   both <- gasLegendLabels(data.frame(Drug = c("sevoflurane", "propofol"), Site = "Plasma"))
   expect_equal(both("Plasma"), "Plasma (gas: end-tidal)")
+  expect_equal(both("Effect Site"), "Effect site\n(gas: VRG and brain)")
   expect_s3_class(gasLegendLabels(data.frame(Drug = "propofol", Site = "Plasma")), "waiver")
 })
 
