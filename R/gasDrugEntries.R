@@ -1098,7 +1098,7 @@ gasEntry <- function(drug, alveolar, brain, xout, drugDefaults,
 # -----------------------------------------------------------------------------
 # What an inhaled agent's panels are called
 # -----------------------------------------------------------------------------
-# Steven L. Shafer, 2027-01-02, after Michael M. Todd asked how to see the
+# Steven L. Shafer, 2027-01-02, after a colleague asked how to see the
 # brain's sevoflurane on a plot that was already drawing it: "'Sevoflurane %'
 # isn't clear.  I looked at it and thought it was end-tidal.  I think it
 # should say 'Sevoflurane %<cr>(VRG)'.  When I ask to show peripheral

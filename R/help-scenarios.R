@@ -221,8 +221,8 @@ helpMeasurements <- function(...) {
 # generated block "mannitol-scenarios"), so the set cannot drift apart as
 # scenarios are added.  (Steven L. Shafer, 2026-12-27: scenarios "for the use
 # of stanpumpR in titrating mannitol", to be shared as a set for an expert's
-# feedback.)  Eight since 2026-12-30: that expert, Michael M. Todd, asked for
-# the dose over 15 minutes, as his own study gave it, and as a bolus.
+# feedback.)  Eight since 2026-12-30: that expert asked for the dose over 15
+# minutes, as Kaneda 2010 gave it, and as a bolus.
 MANNITOL_SCENARIOS <- c(
   "mannitol-craniotomy-dose",
   "mannitol-fifteen-minutes",
@@ -1803,7 +1803,7 @@ helpScenarioDefinitions <- function() {
     # Five more on titrating mannitol, to be read as a set with
     # mannitol-osmolar-gap above (Steven L. Shafer, 2026-12-27: "Please create
     # several teaching scenarios for the use of stanpumpR in titrating
-    # mannitol. I want to share these with Mike Todd and ask for his feedback
+    # mannitol. I want to share these with [a colleague] and ask for his feedback
     # on what we've built").  One thing each: the dose and how fast it is
     # given; which weight a dose per kilogram means; a reduced renal function
     # known beforehand; the kidneys failing during the course; and a rising
@@ -1824,10 +1824,9 @@ helpScenarioDefinitions <- function() {
       timeUnits = "hours", maximum = 8 * MINS_PER_HOUR,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
-    # Two more on how fast the dose is given, after Michael M. Todd's review
-    # of the set (2026-12-30): the 15 minutes of Kaneda 2010, whose senior
-    # author he is and whose model this is, and a 5-minute bolus, which he
-    # teaches as what not to do (a transient fall in blood pressure, as with
+    # Two more on how fast the dose is given, after an expert's review of the
+    # set (2026-12-30): the 15 minutes of Kaneda 2010, whose model this is,
+    # and a 5-minute bolus, which the reviewer teaches as what not to do (a transient fall in blood pressure, as with
     # any hyperosmolar solution given fast).  The same patient and dose as
     # mannitol-craniotomy-dose, so the three plots differ only in the length
     # of the infusion.  In minutes over two hours, where the difference is.

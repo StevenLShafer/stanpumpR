@@ -1,11 +1,11 @@
 # The mannitol teaching scenarios (R/help-scenarios.R, MANNITOL_SCENARIOS):
 # the five added on 2026-12-27 for Steven L. Shafer ("Please create several
 # teaching scenarios for the use of stanpumpR in titrating mannitol. I want to
-# share these with Mike Todd and ask for his feedback on what we've built"),
+# share these with [a colleague] and ask for his feedback on what we've built"),
 # beside mannitol-osmolar-gap, whose own numbers are held by
-# test-osmolar-gap.R; and the two added on 2026-12-30 after Michael M. Todd's
+# test-osmolar-gap.R; and the two added on 2026-12-30 after an expert's
 # review of the set, the same dose over 15 minutes and as a 5-minute bolus,
-# with what his review added to the pages that were there (the dose that
+# with what that review added to the pages that were there (the dose that
 # reaches 320, one 100 g bag in obesity, the first peak in renal impairment).
 # The bolus page's comparison with a measured bolus (Ravussin 1986) came
 # the same day, once the three papers behind that page had been read in full.

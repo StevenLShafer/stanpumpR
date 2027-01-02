@@ -570,8 +570,8 @@ finiteInfusionBaseUnits <- as.vector(outer(
 # ("tid", "qid", "q4h"), are added to scheduledUnits below.  (Claude Code,
 # 2026-12-26, at the request of Steven L. Shafer: "Build both".)
 #
-# Three lengths since 2026-12-30, after Michael M. Todd's review of the
-# mannitol teaching scenarios: 30 minutes, the label's; 15 minutes, the
+# Three lengths since 2026-12-30, after an expert's review of the mannitol
+# teaching scenarios: 30 minutes, the label's; 15 minutes, the
 # infusion of Kaneda 2010, the model's own source; and 5 minutes, a bolus,
 # which is given to teach what a fast infusion does and is not a way to give
 # the drug (R/finite-infusion.R).  The 30-minute units come first, so the

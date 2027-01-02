@@ -45,7 +45,7 @@ with no rebreathing.
 Until 2027-01-02 the time was read off the summed ALVEOLAR (end-tidal) MAC,
 while the panel, with the default line types, drew the brain's line and each
 agent's own time until threshold was the brain's.  Steven L. Shafer,
-2027-01-02: "Switch MAC to brain", after Michael M. Todd asked how to see the
+2027-01-02: "Switch MAC to brain", after a colleague asked how to see the
 brain's concentration.  With 2 per cent sevoflurane for two hours and a
 threshold of 0.1 MAC the end-tidal reading was 9.4 minutes where the brain's
 is 14.6, which is what the sevoflurane panel itself shows.  MAC is defined

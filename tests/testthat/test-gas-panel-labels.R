@@ -1,12 +1,12 @@
 # What an inhaled agent's panels are called, and which compartment the MAC
 # panel's time until threshold is read from.
 #
-# Steven L. Shafer, 2027-01-02.  Michael M. Todd had written, of the
-# sevoflurane wash-in: "I only see ONE sev curve - and it looks like ET.  How
-# do I look at brain conc?"  The one curve was the brain's: with the default
-# line types (plasma blank, effect site solid) an agent's panel draws its
-# vessel-rich group, and nothing on the panel but a word in the legend said
-# so.  Shafer: "'Sevoflurane %' isn't clear.  I looked at it and thought it
+# Steven L. Shafer, 2027-01-02.  A colleague had asked, of the sevoflurane
+# wash-in, how to look at the brain's concentration: the plot seemed to draw
+# one curve, which looked like the end-tidal one.  The one curve was the
+# brain's: with the default line types (plasma blank, effect site solid) an
+# agent's panel draws its vessel-rich group, and nothing on the panel but a
+# word in the legend said so.  Shafer: "'Sevoflurane %' isn't clear.  I looked at it and thought it
 # was end-tidal.  I think it should say 'Sevoflurane %<cr>(VRG)'.  When I ask
 # to show peripheral compartments, it says 'FG<cr>%' and 'MRG<cr>%'.  I think
 # those should say 'Sevoflurane %<cr>(Fat)' and 'Sevoflurane %<cr>(Muscle)'."
