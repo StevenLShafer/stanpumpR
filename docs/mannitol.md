@@ -658,8 +658,9 @@ be built ("Build both"):
    small change (an ACT in seconds) should read more than two was not
    looked at.
 6. **Naming the reviewer.** The scenario pages do not attribute anything to
-   the review, and since 2027-01-02 nothing in the repository names the
-   reviewer (Dr Shafer: his name stays out until he has given permission).
+   the review, and since 2027-01-02 nothing in the repository attributes the
+   review to anyone by name (Dr Shafer: the reviewer's name stays out until he
+   has given permission).
    Whether the help should acknowledge the review is his and Dr Shafer's to
    decide. Citing published work is a different matter and is unchanged.
 
