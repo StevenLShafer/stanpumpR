@@ -241,26 +241,33 @@ weekly update does is changed in the repository and never in the job. It
 starts the build as the account the builds already run as. A deploy by hand
 (section 4) works as before, and the weekly run then finds nothing to do.
 
-**Not yet run on Google Cloud** (written 2026-12-31): both files were run
-only against stand-ins for `gcloud` and `curl`. The first run is the test,
-so after setting the job up, run it once by hand and read its build:
+**First run, 2027-01-02.** The job was set up and run once by hand
+(`gcloud scheduler jobs run stanpumpr-api-weekly --location us-central1
+--project stanpumpr-api`). A run that deploys shows as two builds: the
+scheduler's own (no source, about 7 minutes, the wait for the other
+included) and the build and deploy it starts (about 5 minutes). A run that
+finds `/health` already naming master's commit shows as the scheduler's
+build alone, short and successful, and that too is a run that worked. Both
+builds of the first run succeeded, and `/health` then named master's
+commit, `2505249d`. Until then both files had been run only against stand-ins for
+`gcloud` and `curl`.
+
+To see a run:
 
 ```
-gcloud scheduler jobs run stanpumpr-api-weekly --location us-central1 --project stanpumpr-api
 gcloud builds list --project stanpumpr-api --limit 5
 ```
 
 A weekly build that fails sends nobody a message: it shows only in that
 list, and in `/health` still naming an older commit.
 
-Read on 2026-12-31: the service answered `/health` with build `1309a580`,
-the master commit of 2026-12-27 just before PR 1472, with no `/robots.txt`
-and the earlier TCI limits in `GET /tci/v1/drugs`. So PR 1472 (`0fe96dcf`:
-the narrower TCI bounds, `/robots.txt`, and `--service-account` in
-`cloudbuild.yaml`) had not been deployed, and the next deploy, by hand or
-by the weekly job, is the first run of that line on Google Cloud. If it
-fails at the deploy step with a permission error naming
-`stanpumpr-api-run`, the running service is not affected.
+That run was also the first deploy of PR 1472 (`0fe96dcf`), the service
+having answered with build `1309a580`, a master commit of 2026-12-27 from
+before it, until then. Read after it: `/robots.txt` 200 with allow-all,
+the per-unit `maxRateByUnits` and `minResolutionShare` in the `limits` of
+`GET /tci/v1/drugs`, and every `/health` path answering. It was the first
+run on Google Cloud of `--service-account` in `cloudbuild.yaml`, which
+deployed without a permission error.
 
 ## 5. Afterwards, in the repository
 
