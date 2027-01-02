@@ -54,7 +54,7 @@ group's flow with its volume to the 0.75, Weber 2021's Equation 1
 share of it follows.
 }
 At the reference man this is GasMan's standard exactly (6.0, 33.0 and 14.5
-L; 76, 18 and 6\\% of 5 L/min).  The lean groups follow the patient's
+L; 76, 18 and 6\% of 5 L/min).  The lean groups follow the patient's
 fat-free mass, which rises a little with weight at a given height (Al-Sallami),
 so a heavier patient's lean volumes and flows are larger too, not as they
 were; the fat group's flow is its volume^0.75 (Weber 2021, Equation 1:
@@ -97,8 +97,8 @@ lean and fat flows, so the fat adds little.  The share of the delivered
 oxygen the body consumes is then the same at every size.  Until then it
 was 3.5 mL/kg/min of total weight while the cardiac output was
 allometric, so a 3.5 kg neonate consumed 12 mL/min (measured: about 6 to
-7 mL/kg/min) and took 11\\% of the oxygen delivered, and a 200 kg patient
-took 44\\%, which desaturated the venous blood and, through the shunt, the
+7 mL/kg/min) and took 11\% of the oxygen delivered, and a 200 kg patient
+took 44\%, which desaturated the venous blood and, through the shunt, the
 arterial.  GasMan has no oxygen, so the validation against it is
 unchanged.
 

@@ -16,9 +16,9 @@
 # 36920230).  Author list and affiliations read from the paper's own title
 # page; an earlier draft of this header named six authors who are not on it.
 #
-# Added for the perioperative antibiotic work: Frank Dexter named
-# ampicillin-sulbactam among the antibiotics his protocol uses, and the
-# library had none (2026-12-30).
+# Added for the perioperative antibiotic work: the protocol it supports
+# names ampicillin-sulbactam among its antibiotics, and the library had
+# none (2026-12-30).
 #
 # THE SOURCE
 # ==========
@@ -207,8 +207,8 @@
 # is the precedent for a drug that is both dosable (PRIMAXIN) and a component
 # (RECARBRIO).  It is left component-only here for two reasons, neither
 # decisive: the source fitted ampicillin given AS ampicillin-sulbactam to
-# surgical patients, and Frank Dexter's protocol, which this drug was added
-# for, uses the combination; and offering plain ampicillin would need its own
+# surgical patients, and the protocol this drug was added for uses the
+# combination; and offering plain ampicillin would need its own
 # FDA label row (a different label from UNASYN) and, for the oral capsules,
 # an absorption model this source does not contain.  Making it dosable is a
 # row's worth of work if he wants it.

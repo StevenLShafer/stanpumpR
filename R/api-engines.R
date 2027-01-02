@@ -1264,7 +1264,22 @@ apiTdmSchedule <- function(request)
   start <- or(start, seed$start)
   every <- or(every, seed$levels)
   course <- flag("course", isTRUE(seed$course))
-  metricCode <- if (is.null(metric)) seed$target$metric else TDM_API_METRICS[[metric]]
+  # A target RECORDED in a range's place (vancomycin's area over 24 hours,
+  # R/tdmTargets.R, 2027-01-01) answers only a request that gives no `value`,
+  # which until then was refused.  A request that gives its own `value` is
+  # read exactly as it was before the target was recorded: `metric` left out
+  # is the concentration, and a bound left out is no bound.  Read as the
+  # default for every request, the recorded target made `{"value": 20}` an
+  # area of 20 and gave `{"metric": "auc24", "value": 350}` a band of 400 to
+  # 600 that refused it, two requests that had been answered (Devin's review
+  # of PR 1510): within /tdm/v1 a change may add an answer and never change
+  # one.  A therapeutic range keeps the rule it had.
+  seedTarget <- seed$target
+  if (identical(seedTarget$basis, "recorded") &&
+      !is.null(number(target, "value", "schedule.target.value")))
+    seedTarget <- list(metric = "curve", after = NA_real_, value = NA_real_, lower = NA_real_,
+                       upper = NA_real_, source = NULL, basis = NULL)
+  metricCode <- if (is.null(metric)) seedTarget$metric else TDM_API_METRICS[[metric]]
   if (metricCode == "auc" && !course)
     apiError("`schedule.target.metric` \"auc\" is the area under the curve of a course: set ",
              "`schedule.course` to true, so that the drug stops at `schedule.holdTo`. For a ",
@@ -1277,19 +1292,20 @@ apiTdmSchedule <- function(request)
   # the drug; with a value of 180 the band's top of 11 refused it (Devin's
   # review of PR 1469).
   after <- minutes(target, "after", "schedule.target.after")
-  ranged <- identical(metricCode, seed$target$metric) &&
+  ranged <- identical(metricCode, seedTarget$metric) &&
     (metricCode != "after" || is.null(after) ||
-       isTRUE(abs(after - seed$target$after) < 1e-6))
+       isTRUE(abs(after - seedTarget$after) < 1e-6))
   fromRange <- function(x) if (ranged) x else NA_real_
-  value <- or(number(target, "value", "schedule.target.value"), fromRange(seed$target$value))
+  value <- or(number(target, "value", "schedule.target.value"), fromRange(seedTarget$value))
   if (length(value) != 1 || !is.finite(value) || value <= 0)
     apiError("`schedule.target.value` is required and must be above 0: ",
-             if (ranged || !isTRUE(is.finite(seed$target$value)))
+             if (ranged || !isTRUE(is.finite(seedTarget$value)))
                paste0(drug, " has no therapeutic range drawn to take a target from.")
-             else paste0(drug, "'s therapeutic range is read as \"",
-                         names(TDM_API_METRICS)[match(seed$target$metric, TDM_API_METRICS)],
-                         "\"", if (identical(seed$target$metric, "after"))
-                           paste0(" (", seed$target$after, " minutes after a dose)"),
+             else paste0(drug, "'s ", if (identical(seedTarget$basis, "recorded")) "recorded target"
+                                      else "therapeutic range", " is read as \"",
+                         names(TDM_API_METRICS)[match(seedTarget$metric, TDM_API_METRICS)],
+                         "\"", if (identical(seedTarget$metric, "after"))
+                           paste0(" (", seedTarget$after, " minutes after a dose)"),
                          ", so it gives no target read as \"", metric, "\"",
                          if (identical(metricCode, "after")) " at that time", "."))
   plan <- list(
@@ -1304,9 +1320,9 @@ apiTdmSchedule <- function(request)
     target = list(
       metric = names(TDM_API_METRICS)[match(metricCode, TDM_API_METRICS)],
       value = value,
-      lower = or(number(target, "lower", "schedule.target.lower"), fromRange(seed$target$lower)),
-      upper = or(number(target, "upper", "schedule.target.upper"), fromRange(seed$target$upper)),
-      after = or(after, if (identical(metricCode, seed$target$metric)) seed$target$after
+      lower = or(number(target, "lower", "schedule.target.lower"), fromRange(seedTarget$lower)),
+      upper = or(number(target, "upper", "schedule.target.upper"), fromRange(seedTarget$upper)),
+      after = or(after, if (identical(metricCode, seedTarget$metric)) seedTarget$after
                         else NA_real_),
       from = or(minutes(target, "from", "schedule.target.from"), seed$aucFrom)))
   if (isTRUE(plan$maxDose <= 0)) apiError("`schedule.maxDose` must be above 0.")
@@ -1605,7 +1621,8 @@ tdmApiRouter <- function()
           any(combinationExpandDrugNames(d) %in% apiAttainmentDrugs()), logical(1))
         catalog <- catalog[!catalog$Drug %in% names(COMBINATION_PRODUCTS) |
                              computable, , drop = FALSE]
-        # the drugs TDMEngineR's page offers: those with a drawn therapeutic range
+        # the drugs TDMEngineR's page offers: those with a drawn therapeutic
+        # range, and those with a dosing target recorded in its place
         catalog$TDMEngineR <- catalog$Drug %in% tdmEngineDrugChoices()
         # those POST /tdm/v1/attainment can compute: a published
         # between-patient variability read in its source, named in

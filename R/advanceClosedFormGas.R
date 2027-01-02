@@ -275,11 +275,17 @@
 #     site" line is the summed brain (vessel-rich group) MAC,
 #     sum_i F_brain,i / MAC_i(age), built the same day (gasBrainMac(), read
 #     by gasDrugEntries()); its "plasma" line, the end-tidal MAC, and the time
-#     until threshold, read off end-tidal, are unchanged.  Shafer: "I think
-#     Ted Eger would have approved."  Until then both lines were the
-#     end-tidal MAC.  With the default line types (plasma blank, effect site
-#     solid) the panel shows the brain MAC, as an agent's panel shows its
-#     brain tension.
+#     until threshold, read off end-tidal, were left unchanged that day.
+#     Shafer: "I think Ted Eger would have approved."  Until then both lines
+#     were the end-tidal MAC.  With the default line types (plasma blank,
+#     effect site solid) the panel shows the brain MAC, as an agent's panel
+#     shows its brain tension.
+#     DECIDED (Shafer, 2027-01-02: "Switch MAC to brain"): the panel's time
+#     until threshold reads the brain MAC too (macRecoveryTime() in
+#     R/gasRecovery.R, which says what it read before and by how much the two
+#     differ).  The series this engine returns as Drug "MAC" is still the
+#     end-tidal MAC: it is what a machine displays (R/gasMachine.R) and what
+#     the gas API's MAC column is documented as.
 #
 # LINEARITY AND THE METHOD OF SOLUTION
 # ====================================
@@ -2382,9 +2388,9 @@ gasBrainMac <- function(sim)
 #' the same capacity times tension is fewer molecules in a warmer tissue.
 #' \code{molecules} carries that: the old body's \code{gasMachineLitres()}
 #' over the new one's, (273.15 + T_new) / (273.15 + T_old), which keeps the
-#' agent itself across a step in temperature (3\% from 37 to 28 C).  Until
+#' agent itself across a step in temperature (3% from 37 to 28 C).  Until
 #' 2026-11-28 the capacity times tension was kept, and a cooled patient gained
-#' that 3\% of every tissue's agent (Devin's review of PR 1013, reproduced).
+#' that 3% of every tissue's agent (Devin's review of PR 1013, reproduced).
 #'
 #' @param state named list of state vectors, one per gas
 #' @param from,to gasPropertiesAt() tables of the two bodies

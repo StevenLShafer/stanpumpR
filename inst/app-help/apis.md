@@ -97,14 +97,14 @@ curl -X POST http://127.0.0.1:8000/tdm/v1/fit -H "Content-Type: application/json
 
 The answer's `estimate` gives the patient's clearance and volume as multiples of the published model's. It describes the patient the measured concentrations found. It is not a dose recommendation.
 
-Sent to `/tdm/v1/schedule` with one more object, the same request also returns a dose schedule for that patient, as TDMEngineR's *Suggest a schedule* does. Vancomycin has no therapeutic range drawn, so the target is given: here an area under the curve of 500 mg·h/L over 24 hours, in doses twice a day rounded to 250 mg.
+Sent to `/tdm/v1/schedule` with one more object, the same request also returns a dose schedule for that patient, as TDMEngineR's *Suggest a schedule* does. Vancomycin has no therapeutic range drawn. Its target is recorded in a range's place, an area under the curve of 500 mg·h/L over 24 hours in a band of 400 to 600, and is the default; it is written out here, with doses twice a day rounded to 250 mg.
 
 ```
   "schedule": {"units": "mg bid", "step": 250,
                "target": {"metric": "auc24", "value": 500, "lower": 400, "upper": 600}}
 ```
 
-The answer's `rows` are the doses to give: 500 mg twice a day from 24 hours, for a patient the two levels found to clear vancomycin at 0.43 of the model's rate. Every entry of the page's dialog can be given in `schedule`, and one left out takes the dialog's default, which for a drug with a therapeutic range drawn includes the target. It takes the drugs whose concentration is in proportion to the dose and that are given by infusion or as a repeated dose. The schedule is for the most likely patient, it is rounded to a step and not to tablet strengths, and it is a suggestion for a clinician to judge, not a prescription; each answer says so.
+The answer's `rows` are the doses to give: 500 mg twice a day from 24 hours, for a patient the two levels found to clear vancomycin at 0.43 of the model's rate. Every entry of the page's dialog can be given in `schedule`, and one left out takes the dialog's default, which for a drug with a therapeutic range drawn, or a target recorded in its place, includes the target. It takes the drugs whose concentration is in proportion to the dose and that are given by infusion or as a repeated dose. The schedule is for the most likely patient, it is rounded to a step and not to tablet strengths, and it is a suggestion for a clinician to judge, not a prescription; each answer says so.
 
 And this asks how long 2 g of cefazolin, given again at four hours, keeps patients like this one above the drug's threshold:
 

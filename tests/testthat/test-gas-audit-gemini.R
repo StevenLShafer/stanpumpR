@@ -81,13 +81,17 @@ test_that("D-01: the opioid-adjusted time until threshold is computed where the 
   potent <- intersect(props$gas[props$potent], gases)
   m <- gasStateCount(w$body) - 1L
   target <- numeric(m * length(gases))
+  # (the vessel-rich group's tension, each gas's second column of the coupled
+  # washout's states, which macRecoveryTime() times since 2027-01-02; the
+  # alveolar tension, its first, until then)
   for (g in potent)
-    target[(match(g, gases) - 1) * m + 1] <- 1 / macForAge(props$MAC40[props$gas == g], 40)
+    target[(match(g, gases) - 1) * m + 2] <- 1 / macForAge(props$MAC40[props$gas == g], 40)
   every <- gasCoupledRecovery(w, off = potent, target = target, threshold = threshold,
                               maxPoints = Inf)
   sampled <- macRecoveryTime(w, 40, threshold)
   # Within 0.1 minute of every row computed (the 120-row sample read 4.3
-  # minutes where every row gives 8.7, at 5.9 minutes)
+  # minutes where every row gives 8.7, at 5.9 minutes, on the end-tidal MAC,
+  # which the time was read from when this was found)
   near <- w$Time >= 5 & w$Time <= 15
   expect_lt(max(abs(sampled[near] - every[near])), 0.1)
   # A threshold constant within each interval adds nothing to the sample

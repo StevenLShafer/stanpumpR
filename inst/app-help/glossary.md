@@ -50,7 +50,7 @@
 
 **MAC.** Minimum alveolar concentration: the alveolar concentration of an inhaled agent at which half of patients do not move to incision. A property of the agent, falling with age.
 
-**MAC equivalents.** The patient's alveolar concentration as a multiple of the age-adjusted MAC, summed over agents present. The panel's effect-site line is the same multiple of the brain tension.
+**MAC equivalents.** The patient's alveolar concentration as a multiple of the age-adjusted MAC, summed over agents present. The panel's effect-site line, the one the default line types draw and the one its time until threshold is read from, is the same multiple of the tension in the vessel-rich group (VRG), which includes the brain.
 
 **Mammillary.** A compartment model in which the peripheral compartments connect only to the central one, like a hub and spokes.
 
@@ -94,6 +94,6 @@
 
 **Typical range.** The shaded band: a published therapeutic range for a typical indication, from the drug library.
 
-**Vessel-rich group (VRG).** The highly perfused tissues (brain, heart, liver, kidneys) in the gas model; plotted as the gas's "effect site" line, labelled brain.
+**Vessel-rich group (VRG).** The highly perfused tissues (brain, heart, liver, kidneys) in the gas model; plotted as the gas's "effect site" line, which is the line an inhaled agent's panel draws with the default line types; the panel's label and the legend call it "VRG and Brain".
 
 **Volume of distribution (V).** The apparent volume into which a dose distributes to give the observed concentration, L. V1 is the central compartment.

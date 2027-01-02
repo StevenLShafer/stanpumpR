@@ -593,7 +593,7 @@ def enqueue(wanted_by):
     if not wanted_by:
         return [], [], ""
     try:
-        with open(QUEUE, encoding="utf-8") as f:
+        with open(QUEUE, encoding="utf-8-sig") as f:
             reader = csv.DictReader(f)
             rows, fields = list(reader), reader.fieldnames
     except FileNotFoundError:

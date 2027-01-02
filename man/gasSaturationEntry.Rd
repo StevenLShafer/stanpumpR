@@ -14,8 +14,8 @@ gasSaturationEntry(arterialO2, xout)
 \description{
 Named SpO2 as the pulse oximeter names it; it is the engine's SaO2, no
 oximeter being modelled.  Its band is \code{GAS_SPO2_BAND}, its axis 80 to
-100\\% unless the run desaturates below 80 (\code{simulationPlot()};
+100\% unless the run desaturates below 80 (\code{simulationPlot()};
 Shafer, 2026-12-04: "the sat panel should probably be drawn from 80 to
-100\\%, only dropping lower to accommodate a desaturation down to 50\\%").
+100\%, only dropping lower to accommodate a desaturation down to 50\%").
 }
 \keyword{internal}

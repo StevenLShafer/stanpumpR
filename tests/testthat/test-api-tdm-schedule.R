@@ -422,6 +422,115 @@ test_that("the deadlines are counted in the time between levels as the engine us
   expect_equal(used$levels, 18 * hour)
 })
 
+test_that("a drug with a target recorded in a range's place starts from it", {
+  # Vancomycin has no therapeutic range drawn, and its target is recorded
+  # (inst/extdata/tdmTargets.csv; R/tdmTargets.R).  Asked for no `value`, the
+  # schedule aims at the area under the curve over 24 hours, 500 in 400 to
+  # 600; until 2027-01-01 that request was refused for want of a target, so
+  # this adds an answer.
+  with <- function(target) {
+    request <- scheduleVancomycin()
+    request$schedule["target"] <- list(target)
+    request
+  }
+  asked <- function(target) suppressMessages(apiTdmSchedule(scheduleParsed(with(target))))
+  numbers <- function(out) unlist(lapply(out$schedule$target[c("value", "lower", "upper")],
+                                         function(x) if (is.null(x)) NA_real_ else x),
+                                  use.names = FALSE)
+  bare <- asked(NULL)
+  expect_identical(bare$schedule$target$metric, "auc24")
+  expect_equal(numbers(bare), c(500, 400, 600))
+  # the schedule of the request that spells the same target out
+  spelled <- suppressMessages(apiTdmSchedule(scheduleParsed(scheduleVancomycin())))
+  expect_equal(bare$rows, spelled$rows)
+  expect_equal(bare$schedule$target, spelled$schedule$target)
+  # the reading it is recorded as, named with no numbers, takes them; and a
+  # band given with no value keeps the recorded value
+  named <- asked(list(metric = "auc24"))
+  expect_equal(named$rows, spelled$rows)
+  expect_equal(numbers(named), c(500, 400, 600))
+  banded <- asked(list(lower = 450, upper = 550))
+  expect_identical(banded$schedule$target$metric, "auc24")
+  expect_equal(numbers(banded), c(500, 450, 550))
+  # another reading has no number to take, and the refusal says whose the
+  # recorded one is: a recorded target, not a therapeutic range
+  e <- scheduleRefused(with(list(metric = "trough")),
+                       "vancomycin's recorded target is read as \"auc24\"")
+  expect_false(grepl("therapeutic range", conditionMessage(e), fixed = TRUE))
+  # a drug with a range drawn is still said to have a range
+  ranged <- scheduleRequest()
+  ranged$schedule <- list(target = list(metric = "trough"))
+  scheduleRefused(ranged, "amiodarone's therapeutic range is read as")
+})
+
+test_that("a request that gives its own value is read as it was before a target was recorded", {
+  # Within /tdm/v1 a change may add an answer and never change one.  With
+  # vancomycin's target recorded, `{"value": 20}` became an area over 24
+  # hours of 20, and `{"metric": "auc24", "value": 350}` took a band of 400
+  # to 600 that refused it: two requests that had been answered (Devin's
+  # review of PR 1510, each reproduced against master first).  So the
+  # recorded target answers only a request with no `value`.
+  asked <- function(target) {
+    request <- scheduleVancomycin()
+    request$schedule["target"] <- list(target)
+    suppressMessages(apiTdmSchedule(scheduleParsed(request)))
+  }
+  unbounded <- function(out)
+    all(vapply(out$schedule$target[c("lower", "upper")], function(x) is.null(x) || is.na(x),
+               logical(1)))
+  # no reading named: the concentration, as before, and no band
+  plain <- asked(list(value = 20))
+  expect_identical(plain$schedule$target$metric, "concentration")
+  expect_equal(plain$schedule$target$value, 20)
+  expect_true(unbounded(plain))
+  # the area named, with a value outside the recorded band: answered, no band
+  low <- asked(list(metric = "auc24", value = 350))
+  expect_identical(low$schedule$target$metric, "auc24")
+  expect_equal(low$schedule$target$value, 350)
+  expect_true(unbounded(low))
+  expect_gt(nrow(low$rows), 0)
+  # above the recorded band, and at the recorded value itself: no band either
+  high <- asked(list(metric = "auc24", value = 650))
+  expect_equal(high$schedule$target$value, 650)
+  expect_true(unbounded(high))
+  same <- asked(list(metric = "auc24", value = 500))
+  expect_true(unbounded(same))
+  # one bound given is that bound alone
+  half <- asked(list(metric = "auc24", value = 500, upper = 650))
+  expect_true(is.null(half$schedule$target$lower) || is.na(half$schedule$target$lower))
+  expect_equal(half$schedule$target$upper, 650)
+  # another reading with its own value, as ever
+  trough <- asked(list(metric = "trough", value = 15))
+  expect_identical(trough$schedule$target$metric, "trough")
+  expect_true(unbounded(trough))
+
+  # Held to the engine asked as it was before the table existed: with the
+  # drug's default target taken away, each of these requests gives the same
+  # schedule
+  withoutTable <- function(target) {
+    local_mocked_bindings(tdmTarget = function(drug) NULL)
+    asked(target)
+  }
+  for (target in list(list(value = 20), list(metric = "auc24", value = 350),
+                      list(metric = "auc24", value = 650),
+                      list(metric = "auc24", value = 500),
+                      list(metric = "auc24", value = 500, lower = 400, upper = 600),
+                      list(metric = "trough", value = 15))) {
+    now <- asked(target)
+    before <- withoutTable(target)
+    expect_equal(now$rows, before$rows, info = paste(names(target), unlist(target), collapse = " "))
+    expect_equal(now$schedule$target, before$schedule$target,
+                 info = paste(names(target), unlist(target), collapse = " "))
+  }
+  # and what was refused before is what the table now answers
+  local({
+    local_mocked_bindings(tdmTarget = function(drug) NULL)
+    request <- scheduleVancomycin()
+    request$schedule$target <- NULL
+    scheduleRefused(request, "no therapeutic range drawn to take a target from")
+  })
+})
+
 test_that("a course that ends in another unit keeps the unit chosen, and takes no step from the other", {
   course <- function(...) list(
     patient = list(weight = 70, height = 170, age = 40, sex = "male"),

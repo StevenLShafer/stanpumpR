@@ -110,8 +110,8 @@
 #                 estimate
 tdmEngineEdition <- function(name = "TDMEngineR", drug = NULL,
                              intro = c("Enter the drug, the patient, the doses given and the levels measured. ",
-                                       "The plot shows the model's prediction, this patient's, the levels and the ",
-                                       "therapeutic range."),
+                                       "The plot shows the model's prediction, this patient's, the levels and, ",
+                                       "where the drug has one, the therapeutic range."),
                              units = names(TIME_UNITS), unit = "hours",
                              lengths = NULL, longest = BAYES_MAX_TIME, ahead = 0,
                              patient = list(weight = 70, height = 170, age = 40),
@@ -280,17 +280,67 @@ tdmEngineExampleRows <- function(example) {
 
 # The drugs TDMEngineR offers: those with a therapeutic range DRAWN
 # (inst/extdata/therapeuticRanges.csv, band_status "drawn" or
-# "drawn_on_metabolite"), that a user can dose and that are offered on their
-# own (visibleDrugNames(): a Category, not a model candidate, not illicit).
-# A drawn range is the schedule's default target (decision 2); a drug reached
-# only by an explicit target (methotrexate's AUC course) comes later, so it
-# is not in this set.  Warfarin and phenytoin are in it: their Bayesian
-# update works today, and their schedule is greyed until step 2 of the review
-# (decision 4), which phase 2 handles.
+# "drawn_on_metabolite"), and those with a dosing target RECORDED in its
+# place (inst/extdata/tdmTargets.csv, R/tdmTargets.R), that a user can dose
+# and that are offered on their own (visibleDrugNames(): a Category, not a
+# model candidate, not illicit).
+#
+# A drawn range is the schedule's default target (decision 2).  A drug whose
+# target a band cannot carry is reached by its recorded target, the "others
+# in later" path of that decision: vancomycin, dosed to an area under the
+# curve over 24 hours, since 2027-01-01 (Steven L. Shafer, asked what to do
+# for vancomycin, which the page did not offer: "Offer it in TDMEngineR").
+# Such a drug's panel shades no range (tdmEngineBand()) and the page says
+# what it is dosed to (tdmEngineTargetNote()).  Methotrexate's course, whose
+# area is typed by the clinician, is still not in this set.  Warfarin and
+# phenytoin are in it: their Bayesian update works today, and their schedule
+# is greyed until step 2 of the review (decision 4), which phase 2 handles.
 tdmEngineDrugChoices <- function(drugDefaults = getDrugDefaultsGlobal()) {
+  sort(intersect(union(tdmEngineRangeDrugs(), tdmTargetDrugs()),
+                 visibleDrugNames(FALSE, drugDefaults)))
+}
+
+# The drugs with a therapeutic range drawn, on their own row or a metabolite's
+tdmEngineRangeDrugs <- function() {
   tr <- therapeuticRanges()
-  drawn <- unique(as.character(tr$drug[tr$band_status %in% c("drawn", "drawn_on_metabolite")]))
-  sort(intersect(drawn, visibleDrugNames(FALSE, drugDefaults)))
+  unique(as.character(tr$drug[tr$band_status %in% c("drawn", "drawn_on_metabolite")]))
+}
+
+# Is the drug offered through a recorded target alone, with no therapeutic
+# range drawn?  (Vancomycin.)
+tdmEngineTargetOnly <- function(drug) {
+  is.character(drug) && length(drug) == 1 && !is.na(drug) &&
+    !drug %in% tdmEngineRangeDrugs() && !is.null(tdmTarget(drug))
+}
+
+# What the plot shades on a drug's panel: the edition's band, and nothing for
+# a drug offered through a recorded target (tdmEngineTargetOnly()).  The band
+# the Drug Library holds for such a drug is not a therapeutic range
+# (vancomycin's is free drug at the MBC of the common pathogens), and on a
+# monitoring page a shaded band reads as the range to keep a level in.
+tdmEngineBand <- function(edition, drug) {
+  if (tdmEngineTargetOnly(drug)) "none" else edition$band
+}
+
+# What the page says, under the estimate, of a drug offered through a
+# recorded target: what the drug is dosed to, with the band in the units the
+# page shows and where it was read, that Suggest a schedule starts from it,
+# and that no range is shaded.  NULL for every other drug.  `unitText` is the
+# drug's concentration unit as the page shows it.
+tdmEngineTargetNote <- function(drug, drugDefaults = getDrugDefaultsGlobal(),
+                                unitText = tdmEngineConcentrationUnit(drug, drugDefaults)) {
+  if (!tdmEngineTargetOnly(drug)) return(NULL)
+  target <- tdmScheduleTargetDefault(drug, drugDefaults)
+  if (!isTRUE(is.finite(target$value))) return(NULL)
+  reading <- names(TDM_SCHEDULE_METRICS)[match(target$metric, TDM_SCHEDULE_METRICS)]
+  reading <- paste0(tolower(substr(reading, 1, 1)), substring(reading, 2))
+  units <- paste0(unitText, if (target$metric %in% c("auc", "auc24")) " \u00D7 h" else "")
+  band <- if (is.finite(target$lower) && is.finite(target$upper))
+    paste0(tdmScheduleShown(target$lower), " to ", tdmScheduleShown(target$upper), " ", units)
+  else paste0(tdmScheduleShown(target$value), " ", units)
+  paste0(drug, " is dosed to its ", reading, ", ", band, " (", target$source,
+         "), which Suggest a schedule starts from. No therapeutic range is shaded on the plot: ",
+         "the target is not a concentration to keep a level in.")
 }
 
 # The unit a level of the drug is entered in, as the levels grid's column
@@ -699,9 +749,10 @@ tdmEngineScheduleForm <- function(seed, entry, levels, format, reference, concUn
                                         tdmScheduleShown(seed$target$value))),
       shiny::column(4, shiny::textInput("tdmSchLower", "Band bottom", tdmScheduleShown(seed$target$lower))),
       shiny::column(4, shiny::textInput("tdmSchUpper", "Band top", tdmScheduleShown(seed$target$upper)))),
-    if (!is.null(seed$target$source))
-      shiny::tags$p(class = "small text-muted",
-                    paste0("From the therapeutic range: ", seed$target$source, ".")),
+    # said only while the reading is of the kind the numbers are for
+    if (!is.null(tdmScheduleTargetNote(seed$target)))
+      shiny::conditionalPanel(tdmScheduleKindCondition("tdmSchMetric", seed$target$metric),
+        shiny::tags$p(class = "small text-muted", tdmScheduleTargetNote(seed$target))),
     pair(shiny::textInput("tdmSchReachBy", label("Reach the target by"), time(seed$reachBy)),
          shiny::textInput("tdmSchHoldTo", label("Hold it to"), time(seed$holdTo))),
     shiny::checkboxInput("tdmSchCourse",
@@ -797,7 +848,8 @@ tdmEngineDrugAbout <- function(drug, stanpumpRUrl = "https://stanpumpr.io/") {
   shiny::tagList(
     shiny::h4("The model"),
     shiny::p(class = "small",
-      "The model, its source and its therapeutic range are stanpumpR's: ",
+      if (tdmEngineTargetOnly(drug)) "The model and its source are stanpumpR's: "
+      else "The model, its source and its therapeutic range are stanpumpR's: ",
       shiny::tags$a(href = page, target = "_blank", rel = "noopener noreferrer",
                     paste0(drug, " in stanpumpR's help"), .noWS = "after"), "."),
     shiny::p(class = "small",
@@ -824,10 +876,14 @@ tdmEngineDrugEdition <- function(drug, stanpumpRUrl = "https://stanpumpr.io/",
     name = paste0("TDMEngineR: ", drug),
     drug = drug,
     unit = unit,
+    # a drug offered through a recorded target has no range to shade
+    # (tdmEngineBand()); what it is dosed to is said under the estimate
     intro = c(paste0("Therapeutic drug monitoring for ", drug, ". "),
               "Enter the patient, the doses given and the levels measured. ",
-              "The plot shows the model's prediction, this patient's, the levels and the ",
-              "therapeutic range."),
+              if (tdmEngineTargetOnly(drug))
+                "The plot shows the model's prediction, this patient's and the levels."
+              else c("The plot shows the model's prediction, this patient's, the levels and the ",
+                     "therapeutic range.")),
     variability = priors$variability,
     variabilityStep = priors$step,
     variabilityNote = tdmEnginePriorNote(drug, priors),
@@ -983,7 +1039,8 @@ tdmEngineLinkNotice <- function(asked, offered, drugDefaults = getDrugDefaultsGl
     parts
   }
   notOffered <- paste(
-    "TDMEngineR offers the drugs that have a therapeutic range to read a level against.")
+    "TDMEngineR offers the drugs that have a therapeutic range to read a level against,",
+    "and those with a dosing target recorded in its place.")
   inStanpumpR <- shiny::tagList(
     "stanpumpR's Therapeutic Drug Monitoring panel fits measured levels of any drug in its library: ",
     shiny::tags$a(href = sub("[?#].*$", "", stanpumpRUrl), target = "_blank",
@@ -1000,7 +1057,7 @@ tdmEngineLinkNotice <- function(asked, offered, drugDefaults = getDrugDefaultsGl
     return(box(
       shiny::p(shiny::tags$strong(paste0("TDMEngineR does not offer ", inLibrary, "."))),
       shiny::p(paste0(inLibrary, " is in stanpumpR's library, but no therapeutic range is drawn ",
-                      "for it. ", notOffered)),
+                      "and no dosing target is recorded for it. ", notOffered)),
       # "heparin" is not offered, and heparinCPB is
       if (length(near)) do.call(shiny::p, c(list("It does offer "), listed(near), list("."))),
       shiny::p(inStanpumpR),
@@ -1019,7 +1076,8 @@ tdmEngineLinkNotice <- function(asked, offered, drugDefaults = getDrugDefaultsGl
     if (length(near)) do.call(shiny::p, c(list("Did you mean "), listed(near), list("?"))),
     if (!is.null(beyond))
       shiny::p(paste0("The nearest name in stanpumpR's library is ", beyond,
-                      ", which TDMEngineR does not offer: no therapeutic range is drawn for it. "),
+                      ", which TDMEngineR does not offer: no therapeutic range is drawn and no ",
+                      "dosing target is recorded for it. "),
                inStanpumpR),
     choose)
 }
@@ -1189,6 +1247,7 @@ tdmEngineUI <- function(edition = tdmEngineEdition()) {
       ".tdm-estimate { margin: 8px 0; font-size: 14px; }",
       ".tdm-estimate .estimate { font-weight: bold; }",
       ".tdm-problem { color: #a05a00; }",
+      ".tdm-target { color: #444; margin-top: 4px; }",
       "@media (max-width: 900px) { .tdm-shell { flex-direction: column; } .tdm-side { width: 100%; } }",
       paste0("#tdm-busy { position: fixed; inset: 0; z-index: 10000; display: none; ",
              "background: rgba(255,255,255,0.55); cursor: progress; }"),
@@ -1554,6 +1613,9 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       parts <- c(parts, list(shiny::div(class = "small",
         "Enter one or more measured levels to fit this patient's clearance and volume.")))
     for (p in f$problems) parts <- c(parts, list(shiny::div(class = "small tdm-problem", p)))
+    # a drug dosed to a recorded target, not to a range: what that target is
+    target <- tdmEngineTargetNote(d, defaults, tdmEngineConcentrationUnit(d, defaults, units()))
+    if (!is.null(target)) parts <- c(parts, list(shiny::div(class = "small tdm-target", target)))
     shiny::div(class = "tdm-estimate", parts)
   })
 
@@ -1576,7 +1638,7 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
       xAxisLabel = sprintf("Time (%s)", tools::toTitleCase(u)),
       xMaximum = m,
       observations = observations(),
-      typical = edition$band,
+      typical = tdmEngineBand(edition, drug()),
       international = units())
     result$plotObject
   })
@@ -1778,6 +1840,12 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     if (!is.null(unreadable))
       return(paste0(unreadable, " could not be read: enter a number, such as 1600, ",
                     "with no commas or units."))
+    # A default's number under a reading of another kind is refused, whatever
+    # the page did with the fields
+    carried <- tdmScheduleCarriedTarget(
+      metric, list(input$tdmSchTarget, input$tdmSchLower, input$tdmSchUpper),
+      defaultTarget(drug()))
+    if (!is.null(carried)) return(carried)
     c(times, list(
       drug = drug(),
       units = asScalarString(input$tdmSchUnits),
@@ -1835,7 +1903,22 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     shiny::updateTextInput(session, "tdmSchTarget",
                            label = paste0("Target (", concUnitsOf(d),
                                           if (area) " \u00D7 h" else "", ")"))
+    # The default's numbers belong to the default's reading: under a reading
+    # of another kind they are emptied, and put back with it (R/tdm-schedule.R,
+    # "A target is a number and what it is read as, together")
+    fields <- tdmScheduleTargetOnMetric(
+      asScalarString(input$tdmSchMetric),
+      list(input$tdmSchTarget, input$tdmSchLower, input$tdmSchUpper), defaultTarget(d))
+    if (!is.null(fields)) {
+      shiny::updateTextInput(session, "tdmSchTarget", value = fields[["value"]])
+      shiny::updateTextInput(session, "tdmSchLower", value = fields[["lower"]])
+      shiny::updateTextInput(session, "tdmSchUpper", value = fields[["upper"]])
+    }
   })
+
+  # The drug's default target as the form shows it
+  defaultTarget <- function(d)
+    tdmScheduleShownTarget(tdmScheduleTargetDefault(d, defaults))
 
   shiny::observeEvent(input$tdmSchSuggest, {
     scheduleSuggestion(NULL)

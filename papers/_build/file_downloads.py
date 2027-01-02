@@ -285,7 +285,7 @@ def requested_ref(pmid):
         _requested["rows"] = set()
         try:
             import csv
-            with open(os.path.join(ARCHIVE, "stanpumpr-queue.csv"), encoding="utf-8") as f:
+            with open(os.path.join(ARCHIVE, "stanpumpr-queue.csv"), encoding="utf-8-sig") as f:
                 _requested["rows"] = {(r.get("pmid") or "").strip() for r in csv.DictReader(f)}
         except Exception:
             pass                                  # no queue: behave exactly as before
@@ -322,7 +322,7 @@ def requested_ref_by_doi(doi):
         _requested.setdefault("by_doi", {})
         try:
             import csv
-            with open(os.path.join(ARCHIVE, "stanpumpr-queue.csv"), encoding="utf-8") as f:
+            with open(os.path.join(ARCHIVE, "stanpumpr-queue.csv"), encoding="utf-8-sig") as f:
                 for r in csv.DictReader(f):
                     d, p = (r.get("doi") or "").strip().lower(), (r.get("pmid") or "").strip()
                     if d and p:

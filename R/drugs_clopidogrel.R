@@ -129,7 +129,7 @@ clopidogrelSize <- function(weight, height, age, sex, adjustToFFM)
 
 #' Clopidogrel, oral, forming its active thiol metabolite H4 (Danielak 2017)
 #'
-#' One compartment of clopidogrel with first-order absorption, 4.5\% of
+#' One compartment of clopidogrel with first-order absorption, 4.5% of
 #' whose clearance forms the H4 thiol metabolite (\code{clopidogrelH4}),
 #' less in an intermediate or poor CYP2C19 metaboliser.  See the header of
 #' \code{R/drugs_clopidogrel.R}.

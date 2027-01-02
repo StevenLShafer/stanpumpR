@@ -283,10 +283,13 @@ test_that("an inhaled agent's muscle and fat groups come from its gas states", {
   sim <- simulateGases(DT, maximum = 120)
   entries <- gasDrugEntries(sim, DT, getDrugDefaultsGlobal(), 120)
   cm <- entries$sevoflurane$compartments
-  expect_named(cm, c("Time", "MRG", "FG"))
-  expect_equal(cm$MRG, sim$state$sevoflurane[, 4])
-  expect_equal(cm$FG, sim$state$sevoflurane[, 5])
-  expect_true(cm$FG[nrow(cm)] < cm$MRG[nrow(cm)])
+  # Muscle and Fat (GAS_COMPARTMENTS): "MRG" and "FG" until 2027-01-02
+  expect_named(cm, c("Time", GAS_COMPARTMENTS))
+  expect_named(cm, c("Time", "Muscle", "Fat"))
+  expect_equal(cm$Muscle, sim$state$sevoflurane[, 4])
+  expect_equal(cm$Fat, sim$state$sevoflurane[, 5])
+  expect_true(cm$Fat[nrow(cm)] < cm$Muscle[nrow(cm)])
+  expect_true(all(GAS_COMPARTMENTS %in% COMPARTMENT_PANELS))
   expect_null(entries$oxygen$compartments)
   expect_null(entries$MAC$compartments)
 })
@@ -314,9 +317,15 @@ test_that("the compartment panels go directly under their drug's, before its TCI
   expect_match(levels(off$plotResults$Wrap)[2], "^propofol TCI")
   expect_equal(on$plotHeight - off$plotHeight, 7 * 150)
   # The strips name the compartment alone; the values stay unique to the drug
+  # (an inhaled agent's muscle and fat panels are given the agent's name by
+  # the plot, gasCompartmentStrip(); this is what the hover reads of them)
   expect_equal(compartmentPanelLabel(c("propofol V2\n(mcg/ml)", "morphine Depot\n(mg)",
-                                       "propofol\n(mcg/ml)", "sevoflurane FG\n(%)")),
-               c("V2\n(mcg/ml)", "depot\n(mg)", "propofol\n(mcg/ml)", "FG\n(%)"))
+                                       "propofol\n(mcg/ml)", "sevoflurane Fat\n(%)",
+                                       "nitrousOxide Muscle\n(%)")),
+               c("V2\n(mcg/ml)", "depot\n(mg)", "propofol\n(mcg/ml)", "fat\n(%)", "muscle\n(%)"))
+  expect_equal(compartmentSeries(c("sevoflurane Fat", "nitrousOxide Muscle", "sevoflurane MRG")),
+               data.frame(drug = c("sevoflurane", "nitrousOxide", NA),
+                          compartment = c("Fat", "Muscle", NA), stringsAsFactors = FALSE))
   # The compartment series join no legend
   built <- ggplot2::ggplot_build(on$plotObject)
   expect_silent(ggplot2::ggplot_gtable(built))

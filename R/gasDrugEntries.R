@@ -91,7 +91,8 @@ GAS_FLOW_GASES <- c("air", "oxygen", "nitrousOxide")
 #'   entry also carries the "time until threshold": for an agent, the time for
 #'   its vessel-rich group tension to fall to the \code{endCe} threshold in
 #'   \code{drugDefaults}, adjusted for age; for MAC, the time for the summed
-#'   MAC to fall to \code{macThreshold}.  See R/gasRecovery.R.
+#'   MAC of the vessel-rich group, the panel's brain line, to fall to
+#'   \code{macThreshold}.  See R/gasRecovery.R.
 #' @param age patient age in years, for the age-adjusted thresholds
 #' @param macThreshold threshold for the MAC series, in multiples of MAC
 #' @param bloodGases \code{"carbonDioxide"} to add the carbon dioxide panel
@@ -245,13 +246,18 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
           Start = sim$bodySteps$time,
           endCe = vapply(temps, function(t) gasThresholdForTemperature(g, endCeAtAge, t), numeric(1)))
     }
+    # What the panel's "effect site" line is called: the vessel-rich group,
+    # or the brain when the cardiac output has split the group
+    # (gasEffectSiteName())
+    out[[g]]$effectSiteName <- gasEffectSiteName(sim$body)
     # The muscle group (state 4) and the fat group (state 5), the gas's
     # counterparts of V2 and V3, as tensions in % of an atmosphere, for the
     # compartment panels (R/compartments.R).  Oxygen has no tissue states.
+    # Named Muscle and Fat (GAS_COMPARTMENTS); until 2027-01-02 MRG and FG.
     state <- sim$state[[g]]
     if (!is.null(state) && ncol(state) >= 5 && !is.null(sim$timeLine)) {
       out[[g]]$compartments <- data.frame(Time = sim$timeLine,
-                                          MRG = state[, 4], FG = state[, 5])
+                                          Muscle = state[, 4], Fat = state[, 5])
       # Every state of the agent (circuit, lungs, VRG, muscle, fat), the body
       # and circuit they were solved with, the cardiac output and dead space
       # they ran on, and the gas rows, for the Visualizer's gas run
@@ -281,11 +287,14 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
   }
 
   # MAC gets its own series when any potent agent is running: the summed
-  # end-tidal MAC as its "plasma" line, which the time until threshold
-  # reads, and the summed brain (vessel-rich group) MAC as its "effect site"
-  # line (gasBrainMac(); Shafer, 2026-11-25, Gemini's gas-engine audit of
-  # 2026-11-23, C-04 and D-05: "I think Ted Eger would have approved").
-  # Until then the effect-site line was the end-tidal MAC again.
+  # end-tidal MAC as its "plasma" line, and the summed brain (vessel-rich
+  # group) MAC as its "effect site" line (gasBrainMac(); Shafer, 2026-11-25,
+  # Gemini's gas-engine audit of 2026-11-23, C-04 and D-05: "I think Ted Eger
+  # would have approved"), which the time until threshold reads
+  # (macRecoveryTime(); Shafer, 2027-01-02: "Switch MAC to brain"; until
+  # then it read the end-tidal line while the default line types drew the
+  # brain's).  Until 2026-11-25 the effect-site line was the end-tidal MAC
+  # again.
   potent <- intersect(potentAgents(), report)
   if (length(potent) > 0)
   {
@@ -317,6 +326,7 @@ gasDrugEntries <- function(sim, gasDose, drugDefaults = NULL, maximum = 60,
       # threshold against the opioid-reduced MAC without re-running anything.
       out[["MAC"]]$washout <- washout
       out[["MAC"]]$age     <- age
+      out[["MAC"]]$effectSiteName <- gasEffectSiteName(sim$body)
     }
   }
 
@@ -403,7 +413,7 @@ gasSettingAtRows <- function(sim, rows)
 
 #' The SpO2 panel's axis
 #'
-#' 80 to 100\% (\code{GAS_SPO2_AXIS_FLOOR}), lower only to show a
+#' 80 to 100% (\code{GAS_SPO2_AXIS_FLOOR}), lower only to show a
 #' desaturation below 80: then from the run's lowest value, rounded down to
 #' a multiple of 5, never below 50, where the simulation stops
 #' (\code{GAS_HYPOXIA_STOP_SATURATION}).  A geom_blank floor: a value drawn
@@ -424,9 +434,9 @@ gasSaturationAxis <- function(y)
 #'
 #' Named SpO2 as the pulse oximeter names it; it is the engine's SaO2, no
 #' oximeter being modelled.  Its band is \code{GAS_SPO2_BAND}, its axis 80 to
-#' 100\% unless the run desaturates below 80 (\code{simulationPlot()};
+#' 100% unless the run desaturates below 80 (\code{simulationPlot()};
 #' Shafer, 2026-12-04: "the sat panel should probably be drawn from 80 to
-#' 100\%, only dropping lower to accommodate a desaturation down to 50\%").
+#' 100%, only dropping lower to accommodate a desaturation down to 50%").
 #' @param arterialO2 gasArterialOxygen()'s value
 #' @param xout the equispaced output times
 #' @keywords internal
@@ -460,10 +470,10 @@ GAS_BLOOD_GAS_TITLES <- c(minuteVentilation = "Ventilation", carbonDioxide = "Ca
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
 GAS_FLOW_SERIES <- c(air = "air flow", oxygen = "oxygen flow", nitrousOxide = "nitrousOxide flow")
-#' The SpO2 panel's band, 95 to 100\% (Claude's choice of 2026-12-04, a
+#' The SpO2 panel's band, 95 to 100% (Claude's choice of 2026-12-04, a
 #' \code{[decision]} for Steven L. Shafer: the saturation the arterial
 #' oxygen panel's band, 75 to 100 mmHg, gives), and the floor of its axis,
-#' 80\%, which the axis passes only to show a desaturation below it
+#' 80%, which the axis passes only to show a desaturation below it
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
 GAS_SPO2_BAND <- c(lower = 95, typical = 97.5, upper = 100)
@@ -471,7 +481,7 @@ GAS_SPO2_BAND <- c(lower = 95, typical = 97.5, upper = 100)
 #' @keywords internal
 GAS_SPO2_AXIS_FLOOR <- 80
 #' The title of the oxygen panel, which draws the inspired oxygen alone
-#' (Shafer, 2026-12-04: "inspired Oxygen \% (remove end-tidal, just
+#' (Shafer, 2026-12-04: "inspired Oxygen % (remove end-tidal, just
 #' inspired)")
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
@@ -553,7 +563,7 @@ VENTILATION_SITES <- c(set = "Ventilation set", delivered = "Ventilation deliver
 #' modelled, and shares the panel's 0 to 100 axis.
 #'
 #' Since 2026-12-04 the panel draws the inspired oxygen alone, solid, and is
-#' titled "Inspired oxygen" (Shafer, that day: "inspired Oxygen \% (remove
+#' titled "Inspired oxygen" (Shafer, that day: "inspired Oxygen % (remove
 #' end-tidal, just inspired), Arterial oxygen, SpO2 (it needs it's own graph
 #' - this reverses my earlier call)"): the end-tidal oxygen is no longer
 #' drawn, and the saturation is a panel of its own
@@ -1082,6 +1092,179 @@ gasEntry <- function(drug, alveolar, brain, xout, drugDefaults,
                                      Cp = maxCp, Ce = maxCe,
                                      stringsAsFactors = FALSE)
   )
+}
+
+
+# -----------------------------------------------------------------------------
+# What an inhaled agent's panels are called
+# -----------------------------------------------------------------------------
+# Steven L. Shafer, 2027-01-02, after Michael M. Todd asked how to see the
+# brain's sevoflurane on a plot that was already drawing it: "'Sevoflurane %'
+# isn't clear.  I looked at it and thought it was end-tidal.  I think it
+# should say 'Sevoflurane %<cr>(VRG)'.  When I ask to show peripheral
+# compartments, it says 'FG<cr>%' and 'MRG<cr>%'.  I think those should say
+# 'Sevoflurane %<cr>(Fat)' and 'Sevoflurane %<cr>(Muscle)'.  I'm not sure how
+# the Muscle Group became 'MRG'."  (MRG and FG were the words of his own
+# request of 2026-10-19, quoted at the head of R/compartments.R; the
+# Visualizer has said VRG, Muscle and Fat since it first drew a gas.)
+#
+# So an agent's strip is its name and unit on the first line and, on the
+# second, the compartment the panel draws: the vessel-rich group with the
+# default line types, which blank the "plasma" (end-tidal) line; the
+# end-tidal gas with that line alone; both when both are drawn.  The legend
+# and the hover use the same words, so one line has one name on the plot
+# (until then "Brain", from 2026-12-09).
+#
+# Only the strip changes.  The facet value stays "<drug>\n(<unit>)" and
+# "<drug> <compartment>\n(<unit>)", which the hover and the click find a
+# panel's series through (compartmentPanelLabel() in R/compartments.R).
+#
+# "VRG and Brain" (Shafer, later the same day, having seen the panels on the
+# pull request's preview: "change the label 'VRG' to 'VRG and Brain'"): the
+# anesthesiologist asking the question asks about the brain, and the brain is
+# in the vessel-rich group, so the line's name says both.  It is one name,
+# GAS_SITE_NAMES, for the strip, the legend and the hover.
+#
+# [decision] for Dr Shafer, Claude's choices in carrying out the above:
+#   * both lines drawn reads "(End-tidal," over "VRG and Brain)", each line of
+#     the panel on a line of the strip: on one line it is 26 characters, which
+#     at the default panel height is broken after "and" and takes every
+#     strip's text down to the smallest size (stripTextSize() sizes all the
+#     strips by the longest line);
+#   * the legend says "VRG and Brain" where it said "Brain" until that day;
+#     within a sentence, which is the hover and the legend's "Effect site
+#     (gas: ...)" beside intravenous drugs, it is written "VRG and brain"
+#     (gasSiteInSentence());
+#   * with the cardiac output off normal the engine's state 3 is the brain and
+#     heart alone, the rest of the vessel-rich group being a state of its own
+#     (gasTissueShares()), and the line is then called "Brain", which is what
+#     it is, in the strip, the legend and the hover;
+#   * the MAC panel's strip ("MAC equivalents") is as it was;
+#   * a normalized panel's strip is as it was.
+# -----------------------------------------------------------------------------
+
+#' The names of an inhaled agent's muscle and fat compartments
+#'
+#' The columns of a gas entry's \code{compartments}, the compartment panels'
+#' names (\code{COMPARTMENT_PANELS}) and what their strips say.
+#' @keywords internal
+GAS_COMPARTMENTS <- c("Muscle", "Fat")
+
+#' What an inhaled agent's two lines are called
+#'
+#' Its "Plasma" line is the end-tidal gas and its "Effect Site" line the
+#' vessel-rich group (\code{gasDrugEntries()}), which holds the brain and is
+#' named for both.
+#' @keywords internal
+GAS_SITE_NAMES <- c(Plasma = "End-tidal", `Effect Site` = "VRG and Brain")
+
+#' What the vessel-rich group's line is called when the cardiac output has
+#' split the group, and state 3 is the brain and heart alone
+#' @keywords internal
+GAS_SPLIT_EFFECT_SITE_NAME <- "Brain"
+
+#' The name of a gas run's "effect site" line
+#'
+#' @param body the gas body the run was solved with
+#' @returns "VRG and Brain", or "Brain" where the cardiac output has split
+#'   the vessel-rich group (\code{gasTissueShares()})
+#' @keywords internal
+gasEffectSiteName <- function(body)
+{
+  if (!is.null(body) && !is.null(body$f_vrgRest)) GAS_SPLIT_EFFECT_SITE_NAME
+  else GAS_SITE_NAMES[["Effect Site"]]
+}
+
+#' The name of the "effect site" line of the gas entries being drawn
+#'
+#' One run makes every gas entry, so they agree; the first that says is
+#' taken.
+#' @param drugs the entries handed to \code{simulationPlot()}
+#' @returns "VRG and Brain" unless an entry says otherwise
+#' @keywords internal
+gasEffectSiteShown <- function(drugs)
+{
+  for (entry in drugs) {
+    name <- if (is.list(entry)) entry[["effectSiteName", exact = TRUE]] else NULL
+    if (is.character(name) && length(name) == 1 && !is.na(name) && nzchar(name)) return(name)
+  }
+  GAS_SITE_NAMES[["Effect Site"]]
+}
+
+#' The name of a gas run's "effect site" line as a sentence writes it
+#'
+#' The strip and the legend give the line its name, "VRG and Brain" or
+#' "Brain"; the hover, and the legend's "Effect site (gas: ...)" beside
+#' intravenous drugs, use it inside a phrase, where the brain is not
+#' capitalized.
+#' @param effectSite the line's name (\code{gasEffectSiteName()})
+#' @returns "VRG and brain", "brain"
+#' @keywords internal
+gasSiteInSentence <- function(effectSite)
+{
+  sub("Brain", "brain", effectSite, fixed = TRUE)
+}
+
+#' An inhaled agent's name as a panel's strip gives it
+#'
+#' @param drug library names ("sevoflurane", "nitrousOxide")
+#' @returns "Sevoflurane", "Nitrous oxide"
+#' @keywords internal
+gasPanelTitle <- function(drug)
+{
+  words <- tolower(gsub("([a-z])([A-Z])", "\\1 \\2", as.character(drug)))
+  paste0(toupper(substr(words, 1, 1)), substring(words, 2))
+}
+
+#' The strip of an inhaled agent's own panel
+#'
+#' @param drug the agent
+#' @param unit the panel's unit, per cent
+#' @param sites the sites the panel draws, of "Plasma" and "Effect Site"
+#' @param effectSite the name of the effect-site line
+#'   (\code{gasEffectSiteName()})
+#' @returns e.g. "Sevoflurane %\\n(VRG and Brain)"; with both lines drawn each
+#'   has a line of the strip, "Sevoflurane %\\n(End-tidal,\\nVRG and Brain)";
+#'   the agent and unit alone where neither line is drawn
+#' @keywords internal
+gasPanelStrip <- function(drug, unit, sites, effectSite = GAS_SITE_NAMES[["Effect Site"]])
+{
+  lines <- c(if ("Plasma" %in% sites) GAS_SITE_NAMES[["Plasma"]],
+             if ("Effect Site" %in% sites) effectSite)
+  paste0(gasPanelTitle(drug), " ", unit,
+         if (length(lines)) paste0("\n(", paste(lines, collapse = ",\n"), ")"))
+}
+
+#' The strips of the inhaled agents' own panels, by facet value
+#'
+#' @param drug,wrap,unit the plot table's drugs, their facet values and units
+#' @param results the series being drawn, after the line types have removed
+#'   what they blank
+#' @param effectSite the name of the effect-site line
+#' @returns a character vector named by facet value, empty where no panel is
+#'   an inhaled agent's
+#' @keywords internal
+gasPanelStrips <- function(drug, wrap, unit, results, effectSite = GAS_SITE_NAMES[["Effect Site"]])
+{
+  out <- character(0)
+  drug <- as.character(drug)
+  for (i in which(drug %in% potentAgents())) {
+    sites <- unique(as.character(results$Site[results$Drug == drug[i]]))
+    out[[as.character(wrap[i])]] <- gasPanelStrip(drug[i], unit[i], sites, effectSite)
+  }
+  out
+}
+
+#' The strip of an inhaled agent's muscle or fat panel
+#'
+#' @param drug the agent
+#' @param unit the panel's unit, per cent
+#' @param compartment "Muscle" or "Fat"
+#' @returns e.g. "Sevoflurane %\\n(Muscle)"
+#' @keywords internal
+gasCompartmentStrip <- function(drug, unit, compartment)
+{
+  paste0(gasPanelTitle(drug), " ", unit, "\n(", compartment, ")")
 }
 
 

@@ -577,17 +577,18 @@ test_that("a drug of the library that the page does not offer is said to be one"
   expect_null(typed$edition)
   expect_identical(linkNoticeText(typed$notice), paste(
     "TDMEngineR has no drug named \"cefazolim\". The nearest name in stanpumpR's library is",
-    "cefazolin, which TDMEngineR does not offer: no therapeutic range is drawn for it.",
-    "stanpumpR's Therapeutic Drug Monitoring panel fits measured levels of any drug in its",
-    "library: stanpumpR. Choose a drug below."))
+    "cefazolin, which TDMEngineR does not offer: no therapeutic range is drawn and no dosing",
+    "target is recorded for it. stanpumpR's Therapeutic Drug Monitoring panel fits measured",
+    "levels of any drug in its library: stanpumpR. Choose a drug below."))
   expect_true(linkPunctuated(typed$notice))
   meant <- tdmEngineLink("?drug=Cefazolin", "https://stanpumpr.io/?x=1")
   expect_null(meant$edition)
   expect_identical(linkNoticeText(meant$notice), paste(
     "TDMEngineR does not offer cefazolin. cefazolin is in stanpumpR's library, but no",
-    "therapeutic range is drawn for it. TDMEngineR offers the drugs that have a therapeutic",
-    "range to read a level against. stanpumpR's Therapeutic Drug Monitoring panel fits measured",
-    "levels of any drug in its library: stanpumpR. Choose a drug below."))
+    "therapeutic range is drawn and no dosing target is recorded for it. TDMEngineR offers the",
+    "drugs that have a therapeutic range to read a level against, and those with a dosing target",
+    "recorded in its place. stanpumpR's Therapeutic Drug Monitoring panel fits measured levels of",
+    "any drug in its library: stanpumpR. Choose a drug below."))
   expect_true(linkPunctuated(meant$notice))
   expect_match(as.character(meant$notice), 'href="https://stanpumpr.io/"', fixed = TRUE)
   # no link opens what the page does not offer

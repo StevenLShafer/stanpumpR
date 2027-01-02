@@ -689,8 +689,8 @@ app_ui <- function() {
                     paste(
                       "Under each drug's panel, which is the plasma (V1), draw",
                       "the concentrations in its peripheral compartments, V2",
-                      "and V3, or for an inhaled agent the muscle (MRG) and fat",
-                      "(FG) groups, and, for a dose given by mouth, under the",
+                      "and V3, or for an inhaled agent the muscle and fat",
+                      "groups, and, for a dose given by mouth, under the",
                       "tongue, intramuscularly, intranasally, subcutaneously or",
                       "by tissue injection, the amount still in the depot."
                     ),

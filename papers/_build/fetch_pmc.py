@@ -135,7 +135,7 @@ try:
     import csv as _csv
     known = {str(t["PMID"]) for t in todo if t["PMID"]}
     qwant = []
-    with open(os.path.join(ARCHIVE, "stanpumpr-queue.csv"), encoding="utf-8") as _f:
+    with open(os.path.join(ARCHIVE, "stanpumpr-queue.csv"), encoding="utf-8-sig") as _f:
         for _r in _csv.DictReader(_f):
             _p = (_r.get("pmid") or "").strip()
             _n = _r.get("notes") or ""

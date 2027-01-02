@@ -482,6 +482,57 @@ k<sub>10</sub> = CL/V now varies as (FFM / 54.5)<sup>-0.25</sup>. That is
 intended. The rate constants were only ever fixed because the original study
 scaled everything linearly with weight.
 
+### The normal-fat-mass form
+
+Fat-free mass is one end of a scale. Normal fat mass (Holford and Anderson
+2017; Equations 2 to 4 of O'Hanlon 2023) counts a share of the fat as well:
+
+```
+NFM = FFM + Ffat × (weight − FFM)
+```
+
+Ffat is the share of fat mass that counts toward size. At 0 the size is
+fat-free mass, and at 1 it is total body weight. It belongs to the drug and to
+the parameter: a source that estimates it usually reports one value for the
+clearances and another for the volumes.
+
+`pkSizeFactors()` is written in this form since 2027-01-02:
+
+| Parameter | Multiplier |
+|---|---|
+| Every volume | NFM / NFM<sub>ref</sub>, at the volumes' Ffat (`ffatVolume`) |
+| Every clearance | (NFM / NFM<sub>ref</sub>)<sup>0.75</sup>, at the clearances' Ffat (`ffatClearance`) |
+
+NFM<sub>ref</sub> is the reference man's normal fat mass at the same Ffat,
+54.5 + Ffat × (70 − 54.5) kg, so his factors are exactly 1 at any Ffat. **Both
+Ffat default to 0**, which is the table under [The scaling](#the-scaling)
+unchanged: no model's numbers moved when the form was introduced, and a test
+holds the default to the earlier expression bit for bit.
+
+**No model passes an Ffat yet.** The form is the place for a published Ffat
+to go when one is adopted for a drug whose parameters take the library's
+factors. That is a decision for each drug, made from a source that estimated
+the value, and the drug's header then names the source. A test lists the
+models that pass one, so the list here cannot fall behind the code.
+
+Three things the form does not change:
+
+- **Models that carry their source's own normal fat mass** (busulfan,
+  dexmedetomidine, acetaminophen, ibuprofen) keep it as published. They are
+  centered on their source's standard, not on the reference man here, so moving
+  them to `pkSizeFactors()` would change their numbers.
+- **The pharmacokinetic weight**, 70 kg × FFM / FFM<sub>ref</sub>, which a model
+  with its own weight term is evaluated at, is derived from fat-free mass
+  whatever the Ffat.
+- **The switch off** is each model's published scaling, as before.
+
+A cohort anchor has to be computed on the same normal fat mass as the patient:
+`cohortSizeFactors()` takes the same two arguments, and `pkSizeFactors()`
+refuses a cohort computed with other values.
+
+The scaling is written this way so that a published Ffat can be used wherever
+one exists while the default stays fat-free mass.
+
 ### Which models are scaled
 
 The table covers the original anaesthesia library. The drug classes added since (antiseizure,
@@ -611,7 +662,11 @@ For a drug labelled 1 mg/kg, the 120 kg man's bolus is 91 mg, not 120 mg.
   drug such as fentanyl tracks fat mass and is larger, not smaller, in an obese
   patient. Fat-free-mass scaling therefore underestimates V3 for such drugs in
   obesity. Clearance, which governs the maintenance rate and the eventual
-  decline, is the better-supported part of the scaling.
+  decline, is the better-supported part of the scaling. The principled answer
+  is a fat share for the drug's volumes
+  ([The normal-fat-mass form](#the-normal-fat-mass-form)), which the scaling
+  can now take but which no model has been given, because it has to come from
+  a source that estimated it for that drug.
 - **Extreme covariates.** The Janmahasatian equations were developed between 41
   and 216 kg and BMI 17 to 70. Outside that range they are extrapolated.
 - **Sex.** Because the reference patient is a man, sex enters every scaled
@@ -637,6 +692,10 @@ Every model added to the library must do one of two things:
    covariate belong to the source's cohort, not the reference man: pass
    `cohort = cohortSizeFactors(...)` from the cohort's printed demographics
    ([Anchoring at the source's cohort](#anchoring-at-the-sources-cohort)).
+   Where a source estimated the drug's fat share, pass it as `ffatVolume` and
+   `ffatClearance`, to `cohortSizeFactors()` as well
+   ([The normal-fat-mass form](#the-normal-fat-mass-form)); otherwise leave
+   both at their default of 0.
 
 Either way the function signature is
 `<name>(weight, height, age, sex, adjustToFFM = TRUE)` and the unit test pins

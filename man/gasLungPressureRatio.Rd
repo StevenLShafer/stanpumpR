@@ -22,8 +22,8 @@ consumed and the exhaled carbon dioxide were divided by the pressure ratio
 alone, P_B / 760, which at sea level is the same thing.  Once the fresh gas
 was counted in the lungs' litres (\code{gasFreshGasExpansion()}), which
 carries the humidity, the two no longer matched at altitude: at 5000 m with
-0.5 L/min of oxygen the alveolar gases summed to 25.6\\% of a sea-level
-atmosphere where the dry pressure there is 52.3\\%, and the alveolar oxygen
+0.5 L/min of oxygen the alveolar gases summed to 25.6\% of a sea-level
+atmosphere where the dry pressure there is 52.3\%, and the alveolar oxygen
 read 131 mmHg (Devin's review of PR 1013, 2026-11-28, reproduced).  A body
 whose volumes are taken as stated keeps the pressure ratio.
 }
