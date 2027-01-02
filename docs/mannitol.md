@@ -390,8 +390,8 @@ The default unit is still g/hr. Suggest a schedule is still refused for
 mannitol: the unit is for entering what was given, and the teaching scenario
 `mannitol-osmolar-gap` now holds its eight doses as two rows.
 
-**Over 15 and over 5 minutes — added 2026-12-30** (*Michael M. Todd's
-review*, below):
+**Over 15 and over 5 minutes — added 2026-12-30** (*The expert review of
+2026-12-30*, below):
 
 | Unit | What one row does |
 |---|---|
@@ -418,8 +418,8 @@ six units to mannitol's row.
 ### Teaching scenarios — added 2026-12-27
 
 Dr Shafer, 2026-12-27: "Please create several teaching scenarios for the use
-of stanpumpR in titrating mannitol. I want to share these with Mike Todd and
-ask for his feedback on what we've built." There were six, and since his
+of stanpumpR in titrating mannitol. I want to share these with [a colleague]
+and ask for his feedback on what we've built." There were six, and since his
 review of 2026-12-30 (below) there are eight, meant to be read
 in this order (`MANNITOL_SCENARIOS` in `R/help-scenarios.R`; each page ends
 with the same generated list of them all, and the osmolar gap's help page
@@ -475,19 +475,20 @@ judge than the papers read so far:
    are entered as a rate. Are 15 and 20 minutes common enough to want their
    own?
 
-### Michael M. Todd's review — 2026-12-30
+### The expert review of 2026-12-30
 
-Dr Shafer sent the six scenarios to Michael M. Todd, the senior author of
-Kaneda 2010, who replied on 2026-12-30. Dr Shafer, the same day: "Mike Todd
-replied with several suggestions. Please implement his suggestions." His
-points are paraphrased below with what was done for each. His email is not
+Dr Shafer sent the six scenarios to an expert on mannitol, who replied on
+2026-12-30 and is not named here until he has given permission (Dr Shafer,
+2027-01-02). Dr Shafer, on 2026-12-30: "[He] replied with several
+suggestions. Please implement his suggestions." His points are paraphrased
+below with what was done for each. His email is not
 in the repository, and neither are the unpublished measurements he attached
 to it, which are not reproduced or summarized here; how the model compares
 with them was reported to Dr Shafer directly.
 
 | His point | What was done |
 |---|---|
-| His study infused over 15 minutes, which was for research; 30 minutes is the likelier length in practice. A curve "over 15 min" would be useful for teaching. | The units `g over 15 min` and `g/kg over 15 min`, alone or repeated (*Dose units*, above); the scenario `mannitol-fifteen-minutes`; the craniotomy page's *Give it faster* now uses the unit. |
+| The 15-minute infusion of Kaneda 2010 was for research; 30 minutes is the likelier length in practice. A curve "over 15 min" would be useful for teaching. | The units `g over 15 min` and `g/kg over 15 min`, alone or repeated (*Dose units*, above); the scenario `mannitol-fifteen-minutes`; the craniotomy page's *Give it faster* now uses the unit. |
 | A bolus, say over 5 minutes, would help. He teaches residents what a bolus of mannitol does: it is a vasodilator, the pressure falls for a while, and that is an effect of the intravascular osmolality which any hyperosmolar solution given rapidly has. | The units `g over 5 min` and `g/kg over 5 min`; the scenario `mannitol-bolus`. Its hemodynamics are from published work, not from his email: Coté 1979 and Ravussin 1986 and 1988 (References), read in full since (*The three bolus papers, read in full*, below). |
 | The baseline that can be changed is good. | Nothing to change. |
 | Obesity is not handled systematically in practice: above about 100 kg a patient is typically given one 100 g bag. | *Give one bag* on the obesity page: 100 g in the 120 kg woman (19.4 above her baseline) and in a 105 kg man (15.8). |
@@ -589,7 +590,7 @@ journal's correction (1989;70:662) all say it fell, which is what the pages
 say. Its Figure 5 regresses the change in the first five minutes on the
 starting pressure across all 49 patients (r = 0.79; the line crosses zero at
 14.4 mm Hg), which the craniotomy page now quotes: it is the published form
-of Dr Todd's point that the response depends on where the pressure starts.
+of the reviewer's point that the response depends on where the pressure starts.
 The pressure measured was the lumbar cerebrospinal fluid pressure, in
 patients chosen to have no obstruction between the ventricles and the
 lumbar cistern.
@@ -632,8 +633,8 @@ be built ("Build both"):
    scatter directly. Dr Shafer has not said whether he accepts them.
 2. **A factor that rises with time.** The osmolality is 0.555 times the
    plasma mannitol at every time. Measured osmolality stays higher than
-   that from about two hours after a dose (*Michael M. Todd's review*,
-   above), so the tail of the osmolality curve is probably too low, while
+   that from about two hours after a dose (*The expert review of
+   2026-12-30*, above), so the tail of the osmolality curve is probably too low, while
    the mannitol under it is not. A factor that rises from 0.555 toward 1
    would need a source that measured mannitol, osmolality and sodium
    together for hours; Rudehill's Table 3 is one, in fifteen patients.
@@ -656,10 +657,12 @@ be built ("Build both"):
    2026-12-30, above. Whether other panels with a large baseline under a
    small change (an ACT in seconds) should read more than two was not
    looked at.
-6. **Naming Dr Todd.** The investigators page now names him as an author of
-   Kaneda 2010, which is published. The scenario pages do not attribute
-   anything to his review. Whether the help should acknowledge the review is
-   his and Dr Shafer's to decide.
+6. **Naming the reviewer.** The scenario pages do not attribute anything to
+   the review, and since 2027-01-02 nothing in the repository attributes the
+   review to anyone by name (Dr Shafer: the reviewer's name stays out until he
+   has given permission).
+   Whether the help should acknowledge the review is his and Dr Shafer's to
+   decide. Citing published work is a different matter and is unchanged.
 
 ### Not modelled
 

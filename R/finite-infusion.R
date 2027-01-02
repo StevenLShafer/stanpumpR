@@ -30,9 +30,9 @@
 # rate is in force at a time: the two are not meant to be mixed.
 #
 # Two more lengths since 2026-12-30 (FINITE_INFUSION_GRAM_MINUTES), asked for
-# by Michael M. Todd when he reviewed the mannitol teaching scenarios for
-# Steven L. Shafer: "g over 15 min" and "g/kg over 15 min", the infusion of
-# Kaneda 2010, whose senior author he is and whose model this is, also every
+# by an expert who reviewed the mannitol teaching scenarios for Steven L.
+# Shafer: "g over 15 min" and "g/kg over 15 min", the infusion of Kaneda
+# 2010, whose model this is, also every
 # 8, 6 or 4 hours; and "g over 5 min" and "g/kg over 5 min", a bolus, one dose
 # only (FINITE_INFUSION_GRAM_REPEATED_MINUTES leaves it out).  The bolus is
 # there to teach what a fast infusion does to the plasma osmolality, the

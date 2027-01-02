@@ -88,8 +88,8 @@ test_that("Suggest a schedule can target an aminoglycoside peak after the infusi
 # hours.  The label gives 0.25 g/kg "as an intravenous infusion over 30
 # minutes which may be repeated every six to eight hours".  Since 2026-12-30
 # also over 15 minutes (the infusion of Kaneda 2010, repeated the same ways)
-# and over 5 minutes (a bolus, one dose), which Michael M. Todd asked for when
-# he reviewed the mannitol teaching scenarios.
+# and over 5 minutes (a bolus, one dose), which an expert asked for when
+# reviewing the mannitol teaching scenarios.
 
 mannitolAt <- function(DT, at, weight = 80, maximum = 1440) {
   w <- suppressMessages(withOutputTimes(at, simulateDrugsWithCovariates(
@@ -99,7 +99,7 @@ mannitolAt <- function(DT, at, weight = 80, maximum = 1440) {
 
 test_that("the gram units are finite infusions, with their own repeats", {
   # three lengths since 2026-12-30: the label's 30 minutes first, then the 15
-  # minutes of Kaneda 2010 and a 5-minute bolus (Michael M. Todd's review)
+  # minutes of Kaneda 2010 and a 5-minute bolus (an expert's review)
   expect_equal(finiteInfusionGramUnits,
                c("g over 30 min", "g/kg over 30 min", "g over 15 min", "g/kg over 15 min",
                  "g over 5 min", "g/kg over 5 min"))
