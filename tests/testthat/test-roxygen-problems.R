@@ -85,10 +85,13 @@ roxygenFixture <- function(mistakes = TRUE, name = if (mistakes) "roxygenFixture
   dir
 }
 
-# roxygen2 loads the package it documents; take it out again afterwards.
+# roxygen2 loads the package it documents; take it out again afterwards.  Base
+# R's unloadNamespace() and not pkgload's own unload: a package the tests call
+# by `::` has to be declared in DESCRIPTION, and the first version of this
+# file added pkgload to the package check's list of those that are not.
 unloadFixture <- function(dir) {
   name <- basename(dir)
-  if (name %in% loadedNamespaces()) try(pkgload::unload(name, quiet = TRUE), silent = TRUE)
+  if (name %in% loadedNamespaces()) try(unloadNamespace(name), silent = TRUE)
   invisible()
 }
 
