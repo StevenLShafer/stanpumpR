@@ -1,8 +1,11 @@
 # The plot's width, and a plot that is not on screen.
 #
-# The page measures the plot's section and sends its width (input$plotWidth,
-# watchPlotWidth() in inst/www/app.js), and the server draws the plot at it.
-# A section that is not shown measures 0: the Simulator's, while the Help tab
+# The page measures the plot's own element and sends its width
+# (input$plotWidth, watchPlotWidth() in inst/www/app.js), and the server draws
+# the plot at it.  (The element Shiny draws the image in: until 2027-01-02 the
+# page measured the card around it, 32 px wider, and every plot was laid out
+# for a width it was not drawn at; the last block here.)
+# An element that is not shown measures 0: the Simulator's, while the Help tab
 # or Single Paper Review is open.  That 0 was sent and read as a width, which
 # is not one the plot can be drawn at, so coming back from Help showed "The
 # simulation could not be drawn. Invalid plot width." until the real width
@@ -85,7 +88,7 @@ test_that("a plot that goes off screen keeps its width and is not built again", 
     expect_gte(n, 1)
     expect_equal(built$widths[[n]], 800)
 
-    # The Help tab is opened: the plot's section measures 0.  Nothing is
+    # The Help tab is opened: the plot measures 0.  Nothing is
     # said, the plot is still the plot, and nothing is built
     session$setInputs(plotWidth = 0)
     expect_null(plotMessage())
@@ -218,13 +221,22 @@ test_that("the page sends the plot's width only while the plot is on screen", {
   expect_equal(out$seen$dragged, c(496, 496, 700, 320))
 })
 
-test_that("the page starts watching the plot's width as the session starts", {
+test_that("the page starts watching the plot's own width as the session starts", {
+  # The plot's own element, the one Shiny draws the image in, and not the card
+  # around it.  Until 2027-01-02 the page measured the card (#plotContainer),
+  # which is wider than the image by the card's padding, 32 px, so the server
+  # laid every plot out for a width it was not drawn at, and on a narrow plot
+  # the panels came out shorter than the text beside them had been sized for
+  # ("lexmedetomidin" on stanpumpR.io; Devin's browser check of PR 1512).
   skipWithoutNode()
   out <- appJS("
     let watched = null;
     globalThis.ResizeObserver = function (f) { this.observe = function (box) { watched = box; }; };
+    const card = document.createElement('div');
+    card.id = 'plotContainer';
+    document.body.appendChild(card);
     const plot = document.createElement('div');
-    plot.id = 'plotContainer';
+    plot.id = 'PlotSimulation';
     document.body.appendChild(plot);
     // each handler of the event on its own: the time sliders' needs jQuery's
     // data(), which the stub has not, and is not what is tested here
@@ -232,8 +244,17 @@ test_that("the page starts watching the plot's width as the session starts", {
     (handlers['shiny:sessioninitialized'] || []).forEach(function (f) {
       try { f({}); ran++; } catch (err) {}
     });
-    return {watched: watched === plot, ran: ran};
+    return {watched: watched === plot, card: watched === card, ran: ran, id: PLOT_OUTPUT_ID};
   ")
   expect_gte(out$ran, 1)
   expect_true(out$watched)
+  expect_false(out$card)
+  # and that element is the plot's output on the page: the id the script
+  # watches is the one app_ui() gives the plot, inside the card
+  expect_identical(out$id, "PlotSimulation")
+  page <- paste(deparse(body(app_ui), width.cutoff = 500L), collapse = "\n")
+  expect_match(page, sprintf('outputId = "%s"', out$id), fixed = TRUE)
+  expect_match(page, 'id = "plotContainer"', fixed = TRUE)
+  expect_lt(regexpr('id = "plotContainer"', page, fixed = TRUE),
+            regexpr(sprintf('outputId = "%s"', out$id), page, fixed = TRUE))
 })

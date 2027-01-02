@@ -1,5 +1,5 @@
-// To the Help tab and back.  The page measures the plot's section and sends
-// its width (input$plotWidth), and while the Help tab is open the section is
+// To the Help tab and back.  The page measures the plot and sends
+// its width (input$plotWidth), and while the Help tab is open the plot is
 // not on screen and measures 0.  That 0 was sent as a width, the server
 // called it invalid, and coming back showed "The simulation could not be
 // drawn. Invalid plot width." until the real width had arrived and the plot

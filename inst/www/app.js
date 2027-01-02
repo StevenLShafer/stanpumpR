@@ -12,12 +12,23 @@ $(document).on('shiny:sessioninitialized', function(event) {
     Shiny.setInputValue('show_intro_modal', true, {priority: 'event'});
   }
 
-  // send shiny the width of the plot section
-  watchPlotWidth(document.getElementById('plotContainer'));
+  // send shiny the width of the plot
+  watchPlotWidth(document.getElementById(PLOT_OUTPUT_ID));
 });
 
-// The width of the plot's section, which the server draws the plot at
-// (input$plotWidth).  A section that is not on screen measures 0: the
+// The width of the plot, which the server lays the plot out for
+// (input$plotWidth): the width of the plot's OWN element, the one Shiny
+// draws the image in, and not of the card around it.  Until 2027-01-02 it
+// was the card's (#plotContainer), which is wider than the image by the
+// card's padding, 32 px: the server laid every plot out for a width it was
+// not drawn at, so the panels came out shorter than the layout reckoned
+// (148 px for 170 where the image is 464 px wide) and the ends of the
+// longest name beside them were cut off ("lexmedetomidin" on stanpumpR.io in
+// a window 1280 px wide; Devin's browser check of pull request 1512).  Shiny
+// draws the image at this element's width, so the two cannot differ again
+// whatever is put around the plot.
+//
+// An element that is not on screen measures 0: the
 // Simulator's, while the Help tab or Single Paper Review is open.  That is
 // not a width, and it was sent as one, so the server called the plot's width
 // invalid, and coming back from Help showed "The simulation could not be
@@ -28,6 +39,7 @@ $(document).on('shiny:sessioninitialized', function(event) {
 // coming back, the same width being no change, redraws nothing.  The server
 // reads a 0 the same way (plotWidthHidden() in R/utils.R), for a browser that
 // still holds this file as it was.
+var PLOT_OUTPUT_ID = 'PlotSimulation';   // the plot's output (R/app_ui.R)
 var PLOT_WIDTH_DELAY = 100;   // ms without a new width before one is sent
 function plotWidthOnScreen(width) {
   return typeof width === 'number' && isFinite(width) && width > 0;

@@ -11,11 +11,15 @@ the server:
   (`inst/www/table-grid.js`, `R/table-grid.R`), checked in what the grid sends
   and in what each dialog's Apply writes.
 
-Three more files are not about the grids and run with them:
+Four more files are not about the grids and run with them:
 `back-navigation.test.js`, the browser's Back into the app;
 `help-return.test.js`, the Help tab and back, where the plot must be as it
-was, with nothing said in its place (the plot's section measures 0 while it
-is hidden, `watchPlotWidth()` in `inst/www/app.js`); and
+was, with nothing said in its place (the plot measures 0 while it
+is hidden, `watchPlotWidth()` in `inst/www/app.js`);
+`plot-width.test.js`, where the width the page sends the server is the width
+the plot's image is drawn at, and not the wider card's around it, which it
+was until 2027-01-02 and which cut the ends off the name beside a narrow
+plot; and
 `schedule-reopen.test.js`, Suggest a schedule opened a second time, where
 every frame from the click on is read and none may show the form or the
 result of the dialog's last showing (a browser draws an output it is handed

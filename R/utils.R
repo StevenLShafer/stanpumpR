@@ -11,8 +11,8 @@ is_valid_number <- function(x, min = -Inf, max = Inf) {
 
 #' Whether a plot width from the page says the plot is not on screen
 #'
-#' The page measures the plot's section and sends its width
-#' (\code{input$plotWidth}, inst/www/app.js).  A section that is not shown,
+#' The page measures the plot's own element and sends its width
+#' (\code{input$plotWidth}, inst/www/app.js).  An element that is not shown,
 #' the Simulator's while the Help tab or Single Paper Review is open, measures
 #' 0, and nothing has been measured yet when a session starts.  Neither is a
 #' width to draw at: the plot keeps the last width measured on screen
