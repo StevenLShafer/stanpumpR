@@ -258,6 +258,9 @@ test_that("the estimate agrees with mapbayr's", {
   expect_equal(res2$fits$vancomycin$clearance, fit$clearance, tolerance = 0.01)
 })
 
+# mapbayr and mrgsolve are in Suggests for this block alone (2027-01-02), so the
+# package check installs both and runs it; until then it was skipped there.
+# mrgsolve compiles the model as the block runs, so it needs a C++ compiler.
 test_that("the estimate agrees with mapbayr's, run live", {
   skip_on_cran()
   skip_if_not_installed("mapbayr")
