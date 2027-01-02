@@ -275,13 +275,14 @@ addDisplayTimeColumn <- function(df, unit = "minutes")
 # "Plasma" line, and the vessel-rich group's, its "Effect Site" line
 # (gasDrugEntries()), named as the anesthesiologist knows them (Richard
 # Epstein, 2026-12-09) and as the panel's strip and the legend name them
-# (`effectSite`, gasEffectSiteShown(): "VRG", or "Brain" where the cardiac
-# output has split the group; "brain" always until 2027-01-02)
+# (`effectSite`, gasEffectSiteShown(): "VRG and Brain", or "Brain" where the
+# cardiac output has split the group, each as a sentence writes it,
+# gasSiteInSentence(); "brain" always until 2027-01-02)
 gasAgentHover <- function(results, x, name, units, effectSite = GAS_SITE_NAMES[["Effect Site"]])
 {
   et <- seriesAt(results, "Plasma", x)
   vrg <- seriesAt(results, "Effect Site", x)
   unit <- if (nzchar(units) && units != name) paste0(" ", units) else ""
-  site <- if (identical(effectSite, GAS_SPLIT_EFFECT_SITE_NAME)) tolower(effectSite) else effectSite
-  paste0(name, " end-tidal: ", signif(et, 3), unit, ", ", site, ": ", signif(vrg, 3), unit)
+  paste0(name, " end-tidal: ", signif(et, 3), unit, ", ", gasSiteInSentence(effectSite), ": ",
+         signif(vrg, 3), unit)
 }

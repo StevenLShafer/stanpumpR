@@ -392,8 +392,8 @@ simulationPlot <- function(
   # Each drug panel's concentration unit, for the compartment panels below
   panelUnits <- NULL
   # The strips of the inhaled agents' panels, by facet value: the agent, its
-  # unit and the compartment drawn ("Sevoflurane %" over "(VRG)"; Shafer,
-  # 2027-01-02, R/gasDrugEntries.R).  The facet values themselves are as they
+  # unit and the compartment drawn ("Sevoflurane %" over "(VRG and Brain)";
+  # Shafer, 2027-01-02, R/gasDrugEntries.R).  The facet values themselves are as they
   # were, since the hover and the click read them.
   gasEffectSite <- gasEffectSiteShown(drugs)
   gasStrips <- character(0)
@@ -1396,8 +1396,9 @@ simulationPlot <- function(
     ggplot2::scale_linetype_manual(
       values = linetypes,
       # an inhaled agent's two lines are its end-tidal gas and its
-      # vessel-rich group (Richard Epstein, 2026-12-09; "VRG", as the strip
-      # says, since 2027-01-02, "Brain" until then), named so in the legend:
+      # vessel-rich group (Richard Epstein, 2026-12-09; "VRG and Brain", as
+      # the strip says, since 2027-01-02, "Brain" until then), named so in the
+      # legend:
       # alone, or beside the plasma and effect site of the intravenous drugs
       labels = gasLegendLabels(plotResults, gasEffectSite),
       # the carbon dioxide panel's two lines are named in the legend
@@ -2001,9 +2002,21 @@ gasLegendLabels <- function(plotResults, effectSite = GAS_SITE_NAMES[["Effect Si
   endTidal <- GAS_SITE_NAMES[["Plasma"]]
   names <- if (any(lines & !gas))
     c(Plasma = paste0("Plasma (gas: ", tolower(endTidal), ")"),
-      `Effect Site` = paste0("Effect site (gas: ",
-                             if (identical(effectSite, GAS_SPLIT_EFFECT_SITE_NAME)) tolower(effectSite)
-                             else effectSite, ")"))
+      `Effect Site` = paste0("Effect site", gasLegendBreak(effectSite), "(gas: ",
+                             gasSiteInSentence(effectSite), ")"))
   else c(Plasma = endTidal, `Effect Site` = effectSite)
   function(breaks) ifelse(breaks %in% names(names), names[breaks], breaks)
+}
+
+# Between "Effect site" and its "(gas: ...)" in the legend beside intravenous
+# drugs: a space, or a line break where the whole would be the legend's
+# widest entry by far.  The legend takes its width from the panels, and
+# "Effect site (gas: VRG and brain)" on one line, 32 characters against the
+# 23 of "Plasma (gas: end-tidal)", took about a sixth of a 584 px plot's
+# panel width (measured 2027-01-02).
+GAS_LEGEND_LINE_CHARS <- 24
+gasLegendBreak <- function(effectSite)
+{
+  whole <- paste0("Effect site (gas: ", gasSiteInSentence(effectSite), ")")
+  if (nchar(whole) > GAS_LEGEND_LINE_CHARS) "\n" else " "
 }

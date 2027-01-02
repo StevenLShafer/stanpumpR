@@ -11,7 +11,8 @@
 # to show peripheral compartments, it says 'FG<cr>%' and 'MRG<cr>%'.  I think
 # those should say 'Sevoflurane %<cr>(Fat)' and 'Sevoflurane %<cr>(Muscle)'."
 # And, of the MAC panel, which drew the brain's line and timed the end-tidal
-# one: "Switch MAC to brain."
+# one: "Switch MAC to brain."  Later that day, the panels seen on the pull
+# request's preview: "change the label 'VRG' to 'VRG and Brain'."
 
 labelRows <- function(nitrous = FALSE) {
   d <- data.frame(Drug = c("oxygen", "sevoflurane", "ventilation"), Time = 0, Dose = c(6, 2, 6.2),
@@ -52,10 +53,14 @@ test_that("an agent's name on a strip is a name, not the library's code", {
 
 
 test_that("the strip says which of its two lines an agent's panel draws", {
-  expect_equal(gasPanelStrip("sevoflurane", "%", "Effect Site"), "Sevoflurane %\n(VRG)")
+  expect_equal(gasPanelStrip("sevoflurane", "%", "Effect Site"), "Sevoflurane %\n(VRG and Brain)")
   expect_equal(gasPanelStrip("sevoflurane", "%", "Plasma"), "Sevoflurane %\n(End-tidal)")
+  # both lines: each has a line of the strip, so that no line of it is longer
+  # than the others' and the strips' text keeps its size
   expect_equal(gasPanelStrip("sevoflurane", "%", c("Effect Site", "Plasma")),
-               "Sevoflurane %\n(End-tidal, VRG)")
+               "Sevoflurane %\n(End-tidal,\nVRG and Brain)")
+  expect_equal(gasPanelStrip("sevoflurane", "%", c("Effect Site", "Plasma"), "Brain"),
+               "Sevoflurane %\n(End-tidal,\nBrain)")
   # the normalization series and the like are neither line
   expect_equal(gasPanelStrip("nitrousOxide", "%", c("CpNormCp", "Plasma")),
                "Nitrous oxide %\n(End-tidal)")
@@ -74,15 +79,20 @@ test_that("with the default line types the sevoflurane panel says it is the vess
   expect_equal(unique(as.character(p$plotResults$Site[p$plotResults$Drug == "sevoflurane"])),
                "Effect Site")
   strips <- stripsOf(p)
-  expect_equal(strips[["sevoflurane\n(%)"]], "Sevoflurane %\n(VRG)")
+  expect_equal(strips[["sevoflurane\n(%)"]], "Sevoflurane %\n(VRG and Brain)")
   # the MAC panel's strip is as it was
   expect_equal(strips[["MAC equivalents\n(age-adjusted)"]], "MAC equivalents\n(age-adjusted)")
 
   # the end-tidal line alone, and both
   expect_equal(stripsOf(labelPlot(drugs, plasma = "solid", effect = "blank"))[["sevoflurane\n(%)"]],
                "Sevoflurane %\n(End-tidal)")
-  expect_equal(stripsOf(labelPlot(drugs, plasma = "dashed", effect = "solid"))[["sevoflurane\n(%)"]],
-               "Sevoflurane %\n(End-tidal, VRG)")
+  both <- labelPlot(drugs, plasma = "dashed", effect = "solid")
+  expect_equal(stripsOf(both)[["sevoflurane\n(%)"]], "Sevoflurane %\n(End-tidal,\nVRG and Brain)")
+  # no line of an agent's strip is longer than the longest of the other
+  # panels', which is what sizes every strip's text (stripTextSize())
+  longest <- function(strips) max(nchar(unlist(strsplit(strips, "\n", fixed = TRUE))))
+  expect_lte(longest(stripsOf(both)[["sevoflurane\n(%)"]]),
+             longest(stripsOf(both)[["MAC equivalents\n(age-adjusted)"]]))
 })
 
 
@@ -94,7 +104,7 @@ test_that("an intravenous drug's strip, and a normalized gas panel's, are as the
     maximum = 30, plotRecovery = FALSE)
   strips <- stripsOf(labelPlot(c(drugs, iv)))
   expect_equal(strips[["propofol\n(mcg/ml)"]], "propofol\n(mcg/ml)")
-  expect_equal(strips[["sevoflurane\n(%)"]], "Sevoflurane %\n(VRG)")
+  expect_equal(strips[["sevoflurane\n(%)"]], "Sevoflurane %\n(VRG and Brain)")
 
   norm <- stripsOf(labelPlot(drugs, plasma = "solid", normalization = "Peak plasma"))
   expect_equal(unname(norm[grepl("^sevoflurane", names(norm))]), "sevoflurane\n(% Peak Cp)")
@@ -110,8 +120,8 @@ test_that("the muscle and fat panels name the agent and the compartment, and MRG
                  "MAC equivalents\n(age-adjusted)"))
   strips <- stripsOf(p)
   expect_equal(unname(strips),
-               c("Nitrous oxide %\n(VRG)", "Nitrous oxide %\n(Muscle)", "Nitrous oxide %\n(Fat)",
-                 "Sevoflurane %\n(VRG)", "Sevoflurane %\n(Muscle)", "Sevoflurane %\n(Fat)",
+               c("Nitrous oxide %\n(VRG and Brain)", "Nitrous oxide %\n(Muscle)", "Nitrous oxide %\n(Fat)",
+                 "Sevoflurane %\n(VRG and Brain)", "Sevoflurane %\n(Muscle)", "Sevoflurane %\n(Fat)",
                  "MAC equivalents\n(age-adjusted)"))
   expect_false(any(grepl("MRG|FG", c(names(strips), strips))))
   # the hover and the click still find the drug behind a compartment panel
@@ -131,21 +141,42 @@ test_that("the muscle and fat panels name the agent and the compartment, and MRG
 
 test_that("the legend and the hover use the strip's word for the line", {
   drugs <- labelEntries()
-  expect_equal(drugs$sevoflurane$effectSiteName, "VRG")
-  expect_equal(drugs$MAC$effectSiteName, "VRG")
-  expect_equal(gasEffectSiteShown(drugs), "VRG")
+  expect_equal(GAS_SITE_NAMES[["Effect Site"]], "VRG and Brain")
+  expect_equal(drugs$sevoflurane$effectSiteName, "VRG and Brain")
+  expect_equal(drugs$MAC$effectSiteName, "VRG and Brain")
+  expect_equal(gasEffectSiteShown(drugs), "VRG and Brain")
   # nothing to go by: the ordinary name
-  expect_equal(gasEffectSiteShown(list()), "VRG")
-  expect_equal(gasEffectSiteShown(list(list(drug = "propofol"), list(effectSiteName = NA))), "VRG")
+  expect_equal(gasEffectSiteShown(list()), "VRG and Brain")
+  expect_equal(gasEffectSiteShown(list(list(drug = "propofol"), list(effectSiteName = NA))),
+               "VRG and Brain")
 
   p <- labelPlot(drugs, plasma = "dashed")
   legend <- gasLegendLabels(p$plotResults, gasEffectSiteShown(drugs))
-  expect_equal(legend(c("Plasma", "Effect Site")), c("End-tidal", "VRG"))
+  expect_equal(legend(c("Plasma", "Effect Site")), c("End-tidal", "VRG and Brain"))
+  # inside a sentence the brain is not capitalized
+  expect_equal(gasSiteInSentence(c("VRG and Brain", "Brain", "End-tidal")),
+               c("VRG and brain", "brain", "End-tidal"))
   expect_equal(gasAgentHover(drugs$sevoflurane$results, 10, "sevoflurane", "%",
                              gasEffectSiteShown(drugs)),
                paste0("sevoflurane end-tidal: ",
-                      signif(seriesAt(drugs$sevoflurane$results, "Plasma", 10), 3), " %, VRG: ",
+                      signif(seriesAt(drugs$sevoflurane$results, "Plasma", 10), 3), " %, VRG and brain: ",
                       signif(seriesAt(drugs$sevoflurane$results, "Effect Site", 10), 3), " %"))
+})
+
+
+test_that("beside an intravenous drug the legend's long entry takes two lines", {
+  # "Effect site (gas: VRG and brain)" on one line is the legend's widest
+  # entry by nine characters, and the legend's width comes out of the panels'
+  both <- gasLegendLabels(data.frame(Drug = c("sevoflurane", "propofol"), Site = "Effect Site"))
+  expect_equal(both("Effect Site"), "Effect site\n(gas: VRG and brain)")
+  expect_equal(both("Plasma"), "Plasma (gas: end-tidal)")
+  expect_lte(max(nchar(strsplit(both("Effect Site"), "\n", fixed = TRUE)[[1]])),
+             nchar(both("Plasma")))
+  # the brain alone is short enough for one
+  split <- gasLegendLabels(data.frame(Drug = c("sevoflurane", "propofol"), Site = "Effect Site"), "Brain")
+  expect_equal(split("Effect Site"), "Effect site (gas: brain)")
+  expect_equal(gasLegendBreak("Brain"), " ")
+  expect_equal(gasLegendBreak("VRG and Brain"), "\n")
 })
 
 
@@ -156,7 +187,7 @@ test_that("with the cardiac output off normal the line is the brain's, and says 
   expect_equal(drugs$sevoflurane$effectSiteName, "Brain")
   expect_equal(gasEffectSiteShown(drugs), "Brain")
   p <- labelPlot(drugs, plasma = "dashed")
-  expect_equal(stripsOf(p)[["sevoflurane\n(%)"]], "Sevoflurane %\n(End-tidal, Brain)")
+  expect_equal(stripsOf(p)[["sevoflurane\n(%)"]], "Sevoflurane %\n(End-tidal,\nBrain)")
   expect_equal(stripsOf(labelPlot(drugs))[["sevoflurane\n(%)"]], "Sevoflurane %\n(Brain)")
   legend <- gasLegendLabels(p$plotResults, "Brain")
   expect_equal(legend(c("Plasma", "Effect Site")), c("End-tidal", "Brain"))
@@ -248,10 +279,9 @@ test_that("in the app, the hover on an agent's panels uses the same words, and a
                       levels(plotted$Wrap)))
 
     said <- xy_str(list(x = 5, y = 1, panelvar1 = "sevoflurane\n(%)"))
-    expect_match(said, "sevoflurane end-tidal: [0-9.]+ %, VRG: [0-9.]+ %")
-    expect_no_match(said, "brain", ignore.case = TRUE)
+    expect_match(said, "sevoflurane end-tidal: [0-9.]+ %, VRG and brain: [0-9.]+ %")
     mac <- xy_str(list(x = 5, y = 1, panelvar1 = "MAC equivalents\n(age-adjusted)"))
-    expect_match(mac, "MAC equivalents end-tidal: [0-9.]+, VRG: [0-9.]+")
+    expect_match(mac, "MAC equivalents end-tidal: [0-9.]+, VRG and brain: [0-9.]+")
     muscle <- xy_str(list(x = 30, y = 0.1, panelvar1 = "sevoflurane Muscle\n(%)"))
     expect_match(muscle, "sevoflurane muscle: [0-9.]+ %")
     fat <- xy_str(list(x = 30, y = 0.01, panelvar1 = "sevoflurane Fat\n(%)"))

@@ -94,6 +94,6 @@
 
 **Typical range.** The shaded band: a published therapeutic range for a typical indication, from the drug library.
 
-**Vessel-rich group (VRG).** The highly perfused tissues (brain, heart, liver, kidneys) in the gas model; plotted as the gas's "effect site" line, which is the line an inhaled agent's panel draws with the default line types; the panel's label and the legend call it VRG.
+**Vessel-rich group (VRG).** The highly perfused tissues (brain, heart, liver, kidneys) in the gas model; plotted as the gas's "effect site" line, which is the line an inhaled agent's panel draws with the default line types; the panel's label and the legend call it "VRG and Brain".
 
 **Volume of distribution (V).** The apparent volume into which a dose distributes to give the observed concentration, L. V1 is the central compartment.

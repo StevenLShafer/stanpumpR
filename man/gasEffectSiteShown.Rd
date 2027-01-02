@@ -10,7 +10,7 @@ gasEffectSiteShown(drugs)
 \item{drugs}{the entries handed to \code{simulationPlot()}}
 }
 \value{
-"VRG" unless an entry says otherwise
+"VRG and Brain" unless an entry says otherwise
 }
 \description{
 One run makes every gas entry, so they agree; the first that says is
