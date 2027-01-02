@@ -947,6 +947,62 @@ helpScenarioDefinitions <- function() {
       # spike of a bolus would set each panel's axis
       maximum = 120
     ),
+    # Three scenarios on how body size enters a model: normal fat mass in a
+    # model that estimated the share of fat that counts, size and maturation
+    # from infancy, and two patients with one fat-free mass.  Each page links
+    # the other two and the two fat-free-mass scenarios above.  Every number
+    # their pages quote is recomputed by
+    # tests/testthat/test-body-size-scenarios.R.
+    # (Claude Code, 2027-01-02, at the request of Steven L. Shafer, for the
+    # authors of the fat-free mass and normal fat mass methods to try.)
+    #
+    # Dexmedetomidine's model (Morse 2020) carries normal fat mass itself:
+    # its volumes count 0.293 of the fat and its clearance none.  The load
+    # is the label's, 1 mcg/kg over 10 minutes, as a rate.
+    helpScenario(
+      "dexmedetomidine-obesity",
+      "Dexmedetomidine in obesity: normal fat mass",
+      "Special populations",
+      "A per-kilogram load and infusion of dexmedetomidine in a 120 kg man, on a model whose volumes count 29% of his fat and whose clearance counts none of it.",
+      age = 40, weight = 120, height = 170, sex = SEX_MALE,
+      doses = helpDoses(
+        c("dexmedetomidine", 0, 6, "mcg/kg/hr"),
+        c("dexmedetomidine", 10, 0.5, "mcg/kg/hr"),
+        c("dexmedetomidine", 240, 0, "mcg/kg/hr")
+      ),
+      maximum = 480, plasmaLinetype = "dashed"
+    ),
+    # Busulfan's model (McCune 2014) was fitted from 0.1 to 66 years: normal
+    # fat mass to the 0.75 power, then a maturation in postmenstrual age,
+    # which reads the Gestational age at birth field.  One dose, the adult's
+    # 0.8 mg/kg over two hours.  Plasma only.
+    helpScenario(
+      "busulfan-size-and-maturation",
+      "Busulfan in an infant: size, then maturation",
+      "Special populations",
+      "One dose of busulfan per kilogram in a six-month-old boy, on a model fitted from infancy to adulthood: clearance follows size to the three-quarter power and then a maturation in postmenstrual age.",
+      age = 0.5, weight = 7.9, height = 68, sex = SEX_MALE,
+      doses = helpDoses(
+        c("busulfan", 0, 0.4, "mg/kg/hr"),
+        c("busulfan", 120, 0, "mg/kg/hr")
+      ),
+      maximum = 480, plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    # A woman of 99.2 kg and 170 cm has the reference man's fat-free mass,
+    # 54.5 kg (docs/weight-adjustment.md, "Why the reference is a man"), so
+    # two models that take the library's size factors give her his curves.
+    helpScenario(
+      "same-fat-free-mass",
+      "One fat-free mass, two patients: a 99 kg woman and a 70 kg man",
+      "Special populations",
+      "Midazolam 5 mg and sufentanil 10 mcg in a 99.2 kg woman whose fat-free mass is the 70 kg reference man's: the two get the same curves, and a dose per kilogram gives her 42% more drug.",
+      age = 35, weight = 99.2, height = 170, sex = SEX_FEMALE,
+      doses = helpDoses(
+        c("midazolam", 0, 5, "mg"),
+        c("sufentanil", 0, 10, "mcg")
+      ),
+      maximum = 120
+    ),
     helpScenario(
       "james-lean-body-mass",
       "Obesity: the James lean body mass in the Schnider and Minto models",
