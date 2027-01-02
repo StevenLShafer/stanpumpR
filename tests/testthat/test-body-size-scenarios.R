@@ -176,7 +176,10 @@ test_that("dexmedetomidine in obesity: the steps to try are the page's", {
   expect_identical(off[["Effect Site"]], heavy[["Effect Site"]])
   expect_match(page, "Nothing changes. This model carries its own size terms", fixed = TRUE)
 
-  # a woman of the same weight, 160 cm
+  # a woman of the same weight, 160 cm.  The step before left the infusion at
+  # 0.36, and her numbers are at the scenario's 0.5, so the step says to put it
+  # back (a reader follows the steps in order)
+  expect_match(page, "Put the infusion back to 0.5 mcg/kg/h, then change the sex to female and the height to 160 cm", fixed = TRUE)
   woman <- sizeRun(id, grid, list(height = 160, sex = SEX_FEMALE))$dexmedetomidine
   pk <- sizePK("dexmedetomidine", 120, 160, 40, SEX_FEMALE)
   sizeOnPage(page, sizeFFM(120, 160, 40, FALSE), 55.8, 1, "Her fat-free mass is 55.8 kg")
@@ -448,16 +451,20 @@ test_that("one fat-free mass: the curves and the steps to try are the page's", {
              "peak at 0.178 mcg/mL and 0.26 ng/mL in her, 15% and 16% higher")
   expect_match(page, "to peaks of 0.178 mcg/mL and 0.26 ng/mL", fixed = TRUE)
 
-  # per kilogram
+  # per kilogram: the step before left a woman of 70 kg, so the step names each
+  # patient it quotes, and the step after it puts the fixed doses back
+  expect_match(page, "and change the sex to male, at 70 kg. He receives", fixed = TRUE)
+  expect_match(page, "Now change the sex to female and the weight to 99.2 kg. She receives", fixed = TRUE)
+  expect_match(page, "First put the doses back to midazolam 5 mg and sufentanil 10 mcg", fixed = TRUE)
   perKg <- helpDoses(c("midazolam", 0, 0.07, "mg/kg"), c("sufentanil", 0, 0.15, "mcg/kg"))
   herPerKg <- peaks(doses = perKg)
   hisPerKg <- peaks(man, doses = perKg)
-  sizeOnPage(page, 0.07 * 70, 4.9, 1, "The 70 kg man receives 4.9 mg and 10.5 mcg")
-  sizeOnPage(page, 0.15 * 70, 10.5, 1, "The 70 kg man receives 4.9 mg and 10.5 mcg")
-  sizeOnPage(page, 0.07 * 99.2, 6.9, 1, "the 99.2 kg woman 6.9 mg and 14.9 mcg")
-  sizeOnPage(page, 0.15 * 99.2, 14.9, 1, "the 99.2 kg woman 6.9 mg and 14.9 mcg")
-  sizeOnPage(page, herPerKg[["midazolam"]], 0.22, 2, "Her midazolam now peaks at 0.22 mcg/mL against his 0.15")
-  sizeOnPage(page, hisPerKg[["midazolam"]], 0.15, 2, "Her midazolam now peaks at 0.22 mcg/mL against his 0.15")
+  sizeOnPage(page, 0.07 * 70, 4.9, 1, "He receives 4.9 mg and 10.5 mcg")
+  sizeOnPage(page, 0.15 * 70, 10.5, 1, "He receives 4.9 mg and 10.5 mcg")
+  sizeOnPage(page, 0.07 * 99.2, 6.9, 1, "She receives 6.9 mg and 14.9 mcg")
+  sizeOnPage(page, 0.15 * 99.2, 14.9, 1, "She receives 6.9 mg and 14.9 mcg")
+  sizeOnPage(page, herPerKg[["midazolam"]], 0.22, 2, "her midazolam peaks at 0.22 mcg/mL")
+  sizeOnPage(page, hisPerKg[["midazolam"]], 0.15, 2, "his midazolam peaks at 0.15 mcg/mL")
   # 42% more drug into the same volumes is 42% more concentration
   expect_equal(herPerKg / hisPerKg, c(midazolam = 99.2 / 70, sufentanil = 99.2 / 70), tolerance = 1e-4)
   expect_match(page, "so her concentrations are 42% higher at every time", fixed = TRUE)

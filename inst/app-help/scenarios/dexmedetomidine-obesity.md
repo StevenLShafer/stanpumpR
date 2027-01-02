@@ -13,7 +13,7 @@ A 40-year-old man of 120 kg and 170 cm is given [dexmedetomidine](help:drugs/dex
 - **Set the weight to 70 kg.** These are the lean man's curves: a peak of 0.76 ng/mL and 0.61 at four hours.
 - **Put the weight back to 120 kg and change the infusion from 0.5 to 0.36 mcg/kg/h**, which is 43 mcg/h. At four hours the effect site now reads 0.63 ng/mL, close to the lean man's 0.61. That rate is the lean man's 35 mcg/h times 1.22, the ratio of the two clearances: a maintenance rate follows clearance, and clearance here follows fat-free mass.
 - **Untick *Adjust weight to fat-free mass*** in the Patient Profile. Nothing changes. This model carries its own size terms, so the switch, which replaces a published scaling that takes no account of body composition, has nothing to replace. Tick the box again.
-- **A woman of the same weight.** Change the sex to female and the height to 160 cm. Her fat-free mass is 55.8 kg, close to the lean man's, so her clearance is 0.87 L/min, almost his. Her dose is still 71% larger than his. At four hours her effect site reads 0.97 ng/mL, and at steady state it would be 1.15.
+- **A woman of the same weight.** Put the infusion back to 0.5 mcg/kg/h, then change the sex to female and the height to 160 cm. Her fat-free mass is 55.8 kg, close to the lean man's, so her clearance is 0.87 L/min, almost his. Her dose is still 71% larger than his. At four hours her effect site reads 0.97 ng/mL, and at steady state it would be 1.15.
 
 ## Background
 

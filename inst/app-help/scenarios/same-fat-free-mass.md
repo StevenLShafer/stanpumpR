@@ -10,8 +10,8 @@ A 35-year-old woman of 99.2 kg and 170 cm is given [midazolam](help:drugs/midazo
 
 - **Change the sex to male and the weight to 70 kg.** The curves do not move: peaks of 0.155 mcg/mL and 0.23 ng/mL.
 - **Change the sex back to female, at 70 kg.** Both curves rise, to peaks of 0.178 mcg/mL and 0.26 ng/mL.
-- **Dose per kilogram.** Change midazolam to 0.07 mg/kg and sufentanil to 0.15 mcg/kg. The 70 kg man receives 4.9 mg and 10.5 mcg, and the 99.2 kg woman 6.9 mg and 14.9 mcg. Her midazolam now peaks at 0.22 mcg/mL against his 0.15.
-- **Untick *Adjust weight to fat-free mass*.** Each model goes back to its published form, which has no size term at all, so all three patients get one curve from the 5 mg and 10 mcg: peaks of 0.146 mcg/mL and 0.25 ng/mL. Tick the box again.
+- **Dose per kilogram.** Change midazolam to 0.07 mg/kg and sufentanil to 0.15 mcg/kg, and change the sex to male, at 70 kg. He receives 4.9 mg and 10.5 mcg, and his midazolam peaks at 0.15 mcg/mL. Now change the sex to female and the weight to 99.2 kg. She receives 6.9 mg and 14.9 mcg, and her midazolam peaks at 0.22 mcg/mL.
+- **Untick *Adjust weight to fat-free mass*.** First put the doses back to midazolam 5 mg and sufentanil 10 mcg. With the box unticked each model goes back to its published form, which has no size term at all, so all three patients get one curve: peaks of 0.146 mcg/mL and 0.25 ng/mL. Tick the box again.
 
 ## Background
 
