@@ -8,7 +8,7 @@ The plot normally shows each drug's plasma concentration and its effect site. **
 | **(Fat)** | An inhaled agent | The tension in the fat group | % of one atmosphere |
 | **depot** | A dose given by mouth, under the tongue, intramuscularly, intranasally, subcutaneously or by tissue injection (RA) | The amount still to be absorbed | mg for a drug in mcg/mL, mcg for one in ng/mL, ng for one in pg/mL, mmol for one in mmol/L, U for insulin, IU for an anti-Xa activity |
 
-Each panel is drawn in the drug's colour and labelled with the compartment alone; it belongs to the drug panel above it. An inhaled agent's are labelled with the agent as well, **Sevoflurane %** over **(Muscle)** or **(Fat)**, as its own panel is labelled **Sevoflurane %** over **(VRG)**. A drug with only one compartment, given only intravenously, has no further panels. Hover over a compartment panel to read its value; click it to add a dose of its drug, as on the drug's own panel.
+Each panel is drawn in the drug's colour and labelled with the compartment alone; it belongs to the drug panel above it. An inhaled agent's are labelled with the agent as well, **Sevoflurane %** over **(Muscle)** or **(Fat)**, as its own panel is labelled **Sevoflurane %** over **(VRG and Brain)**. A drug with only one compartment, given only intravenously, has no further panels. Hover over a compartment panel to read its value; click it to add a dose of its drug, as on the drug's own panel.
 
 ## The peripheral concentrations
 

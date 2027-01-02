@@ -406,6 +406,18 @@ STRIP_CHAR_EM <- 0.6
 # of 11 pt).
 PLOT_FURNITURE_PX <- 245
 PANEL_SPACING_PX <- 22
+# That furniture was measured with strips of two lines, a name and its units.
+# Each further line of the widest strip comes out of the panels' width, and
+# with the fixed aspect ratio out of their height: 19.5 px for a line of 18 pt
+# (1.08 em), measured 2027-01-02 on the sevoflurane wash-in, where the agent's
+# strip has three lines when both of its lines are drawn and the panels came
+# out 9.5 px shorter, enough to cut the ends off "MAC equivalents".  1.5 em
+# is allowed for each, not 1.08: on a plot with the gases' long legend the
+# furniture is some 60 px more than the constant above, which the two-line
+# strips get away with only because their text stops at 18 pt, and a strip
+# with a further line has no such slack (stripExtraLinesPx()).
+STRIP_LINES_MEASURED <- 2L
+STRIP_EXTRA_LINE_EM <- 1.5
 MAX_DRUGNAME_LENGTH <- 128L
 MAX_TIME_STRING_LENGTH <- 32L
 MAX_UNIT_STRING_LENGTH <- 32L

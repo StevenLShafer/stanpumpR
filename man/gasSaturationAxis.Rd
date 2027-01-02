@@ -13,7 +13,7 @@ gasSaturationAxis(y)
 the axis's bottom and top
 }
 \description{
-80 to 100\\% (\code{GAS_SPO2_AXIS_FLOOR}), lower only to show a
+80 to 100\% (\code{GAS_SPO2_AXIS_FLOOR}), lower only to show a
 desaturation below 80: then from the run's lowest value, rounded down to
 a multiple of 5, never below 50, where the simulation stops
 (\code{GAS_HYPOXIA_STOP_SATURATION}).  A geom_blank floor: a value drawn

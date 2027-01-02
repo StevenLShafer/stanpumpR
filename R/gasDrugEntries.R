@@ -413,7 +413,7 @@ gasSettingAtRows <- function(sim, rows)
 
 #' The SpO2 panel's axis
 #'
-#' 80 to 100\% (\code{GAS_SPO2_AXIS_FLOOR}), lower only to show a
+#' 80 to 100% (\code{GAS_SPO2_AXIS_FLOOR}), lower only to show a
 #' desaturation below 80: then from the run's lowest value, rounded down to
 #' a multiple of 5, never below 50, where the simulation stops
 #' (\code{GAS_HYPOXIA_STOP_SATURATION}).  A geom_blank floor: a value drawn
@@ -434,9 +434,9 @@ gasSaturationAxis <- function(y)
 #'
 #' Named SpO2 as the pulse oximeter names it; it is the engine's SaO2, no
 #' oximeter being modelled.  Its band is \code{GAS_SPO2_BAND}, its axis 80 to
-#' 100\% unless the run desaturates below 80 (\code{simulationPlot()};
+#' 100% unless the run desaturates below 80 (\code{simulationPlot()};
 #' Shafer, 2026-12-04: "the sat panel should probably be drawn from 80 to
-#' 100\%, only dropping lower to accommodate a desaturation down to 50\%").
+#' 100%, only dropping lower to accommodate a desaturation down to 50%").
 #' @param arterialO2 gasArterialOxygen()'s value
 #' @param xout the equispaced output times
 #' @keywords internal
@@ -470,10 +470,10 @@ GAS_BLOOD_GAS_TITLES <- c(minuteVentilation = "Ventilation", carbonDioxide = "Ca
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
 GAS_FLOW_SERIES <- c(air = "air flow", oxygen = "oxygen flow", nitrousOxide = "nitrousOxide flow")
-#' The SpO2 panel's band, 95 to 100\% (Claude's choice of 2026-12-04, a
+#' The SpO2 panel's band, 95 to 100% (Claude's choice of 2026-12-04, a
 #' \code{[decision]} for Steven L. Shafer: the saturation the arterial
 #' oxygen panel's band, 75 to 100 mmHg, gives), and the floor of its axis,
-#' 80\%, which the axis passes only to show a desaturation below it
+#' 80%, which the axis passes only to show a desaturation below it
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
 GAS_SPO2_BAND <- c(lower = 95, typical = 97.5, upper = 100)
@@ -481,7 +481,7 @@ GAS_SPO2_BAND <- c(lower = 95, typical = 97.5, upper = 100)
 #' @keywords internal
 GAS_SPO2_AXIS_FLOOR <- 80
 #' The title of the oxygen panel, which draws the inspired oxygen alone
-#' (Shafer, 2026-12-04: "inspired Oxygen \% (remove end-tidal, just
+#' (Shafer, 2026-12-04: "inspired Oxygen % (remove end-tidal, just
 #' inspired)")
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
@@ -563,7 +563,7 @@ VENTILATION_SITES <- c(set = "Ventilation set", delivered = "Ventilation deliver
 #' modelled, and shares the panel's 0 to 100 axis.
 #'
 #' Since 2026-12-04 the panel draws the inspired oxygen alone, solid, and is
-#' titled "Inspired oxygen" (Shafer, that day: "inspired Oxygen \% (remove
+#' titled "Inspired oxygen" (Shafer, that day: "inspired Oxygen % (remove
 #' end-tidal, just inspired), Arterial oxygen, SpO2 (it needs it's own graph
 #' - this reverses my earlier call)"): the end-tidal oxygen is no longer
 #' drawn, and the saturation is a panel of its own
@@ -1119,9 +1119,22 @@ gasEntry <- function(drug, alveolar, brain, xout, drugDefaults,
 # "<drug> <compartment>\n(<unit>)", which the hover and the click find a
 # panel's series through (compartmentPanelLabel() in R/compartments.R).
 #
+# "VRG and Brain" (Shafer, later the same day, having seen the panels on the
+# pull request's preview: "change the label 'VRG' to 'VRG and Brain'"): the
+# anesthesiologist asking the question asks about the brain, and the brain is
+# in the vessel-rich group, so the line's name says both.  It is one name,
+# GAS_SITE_NAMES, for the strip, the legend and the hover.
+#
 # [decision] for Dr Shafer, Claude's choices in carrying out the above:
-#   * both lines drawn reads "(End-tidal, VRG)";
-#   * the legend and the hover say "VRG" where they said "Brain";
+#   * both lines drawn reads "(End-tidal," over "VRG and Brain)", each line of
+#     the panel on a line of the strip: on one line it is 26 characters, which
+#     at the default panel height is broken after "and" and takes every
+#     strip's text down to the smallest size (stripTextSize() sizes all the
+#     strips by the longest line);
+#   * the legend says "VRG and Brain" where it said "Brain" until that day;
+#     within a sentence, which is the hover and the legend's "Effect site
+#     (gas: ...)" beside intravenous drugs, it is written "VRG and brain"
+#     (gasSiteInSentence());
 #   * with the cardiac output off normal the engine's state 3 is the brain and
 #     heart alone, the rest of the vessel-rich group being a state of its own
 #     (gasTissueShares()), and the line is then called "Brain", which is what
@@ -1140,9 +1153,10 @@ GAS_COMPARTMENTS <- c("Muscle", "Fat")
 #' What an inhaled agent's two lines are called
 #'
 #' Its "Plasma" line is the end-tidal gas and its "Effect Site" line the
-#' vessel-rich group (\code{gasDrugEntries()}).
+#' vessel-rich group (\code{gasDrugEntries()}), which holds the brain and is
+#' named for both.
 #' @keywords internal
-GAS_SITE_NAMES <- c(Plasma = "End-tidal", `Effect Site` = "VRG")
+GAS_SITE_NAMES <- c(Plasma = "End-tidal", `Effect Site` = "VRG and Brain")
 
 #' What the vessel-rich group's line is called when the cardiac output has
 #' split the group, and state 3 is the brain and heart alone
@@ -1152,8 +1166,8 @@ GAS_SPLIT_EFFECT_SITE_NAME <- "Brain"
 #' The name of a gas run's "effect site" line
 #'
 #' @param body the gas body the run was solved with
-#' @returns "VRG", or "Brain" where the cardiac output has split the
-#'   vessel-rich group (\code{gasTissueShares()})
+#' @returns "VRG and Brain", or "Brain" where the cardiac output has split
+#'   the vessel-rich group (\code{gasTissueShares()})
 #' @keywords internal
 gasEffectSiteName <- function(body)
 {
@@ -1166,7 +1180,7 @@ gasEffectSiteName <- function(body)
 #' One run makes every gas entry, so they agree; the first that says is
 #' taken.
 #' @param drugs the entries handed to \code{simulationPlot()}
-#' @returns "VRG" unless an entry says otherwise
+#' @returns "VRG and Brain" unless an entry says otherwise
 #' @keywords internal
 gasEffectSiteShown <- function(drugs)
 {
@@ -1175,6 +1189,20 @@ gasEffectSiteShown <- function(drugs)
     if (is.character(name) && length(name) == 1 && !is.na(name) && nzchar(name)) return(name)
   }
   GAS_SITE_NAMES[["Effect Site"]]
+}
+
+#' The name of a gas run's "effect site" line as a sentence writes it
+#'
+#' The strip and the legend give the line its name, "VRG and Brain" or
+#' "Brain"; the hover, and the legend's "Effect site (gas: ...)" beside
+#' intravenous drugs, use it inside a phrase, where the brain is not
+#' capitalized.
+#' @param effectSite the line's name (\code{gasEffectSiteName()})
+#' @returns "VRG and brain", "brain"
+#' @keywords internal
+gasSiteInSentence <- function(effectSite)
+{
+  sub("Brain", "brain", effectSite, fixed = TRUE)
 }
 
 #' An inhaled agent's name as a panel's strip gives it
@@ -1195,15 +1223,16 @@ gasPanelTitle <- function(drug)
 #' @param sites the sites the panel draws, of "Plasma" and "Effect Site"
 #' @param effectSite the name of the effect-site line
 #'   (\code{gasEffectSiteName()})
-#' @returns e.g. "Sevoflurane %\\n(VRG)"; the agent and unit alone where
-#'   neither line is drawn
+#' @returns e.g. "Sevoflurane %\\n(VRG and Brain)"; with both lines drawn each
+#'   has a line of the strip, "Sevoflurane %\\n(End-tidal,\\nVRG and Brain)";
+#'   the agent and unit alone where neither line is drawn
 #' @keywords internal
 gasPanelStrip <- function(drug, unit, sites, effectSite = GAS_SITE_NAMES[["Effect Site"]])
 {
   lines <- c(if ("Plasma" %in% sites) GAS_SITE_NAMES[["Plasma"]],
              if ("Effect Site" %in% sites) effectSite)
   paste0(gasPanelTitle(drug), " ", unit,
-         if (length(lines)) paste0("\n(", paste(lines, collapse = ", "), ")"))
+         if (length(lines)) paste0("\n(", paste(lines, collapse = ",\n"), ")"))
 }
 
 #' The strips of the inhaled agents' own panels, by facet value

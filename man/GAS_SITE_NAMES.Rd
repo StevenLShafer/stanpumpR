@@ -8,6 +8,7 @@ GAS_SITE_NAMES
 }
 \description{
 Its "Plasma" line is the end-tidal gas and its "Effect Site" line the
-vessel-rich group (\code{gasDrugEntries()}).
+vessel-rich group (\code{gasDrugEntries()}), which holds the brain and is
+named for both.
 }
 \keyword{internal}

@@ -13,10 +13,10 @@ gasAlveolarDeadSpace(d)
 the fraction of the end-tidal sample that is inspired gas
 }
 \description{
-10\\% (\code{GAS_CO2_ALVEOLAR_DEAD_SPACE}) at the normal dead space and
+10\% (\code{GAS_CO2_ALVEOLAR_DEAD_SPACE}) at the normal dead space and
 below; above it the excess dead space is alveolar, its gas the inspired
 gas, so of the gas leaving the alveoli the share from perfused alveoli
 falls from 0.9 in proportion to the alveolar ventilation, 0.9 (1 - d)/0.7:
-36\\% of the sample at a dead space of 50\\%.
+36\% of the sample at a dead space of 50\%.
 }
 \keyword{internal}

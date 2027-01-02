@@ -10,8 +10,8 @@ gasEffectSiteName(body)
 \item{body}{the gas body the run was solved with}
 }
 \value{
-"VRG", or "Brain" where the cardiac output has split the
-vessel-rich group (\code{gasTissueShares()})
+"VRG and Brain", or "Brain" where the cardiac output has split
+the vessel-rich group (\code{gasTissueShares()})
 }
 \description{
 The name of a gas run's "effect site" line
