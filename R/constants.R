@@ -393,12 +393,34 @@ MIN_YAXIS_HEIGHT <- 150L
 THRESHOLD_LABEL_PT <- 56
 # The panel strips' text: 18 pt as before, made smaller only as far as the
 # longest line needs to fit the panel height (stripTextSize()).
+#
+# THAT SIZE IS AN ESTIMATE, AND THE DRAWING SETTLES IT (2027-01-02): these
+# constants were measured in a cloud container, whose default sans font is
+# Inter, on plots drawn at the width they were laid out for.  The hosts draw
+# in DejaVu Sans, which is wider ("dexmedetomidine" 163 px at 18 pt, 0.61 em),
+# what is not panel runs from 205 to 300 px with the legend's widest entry,
+# and until that day the app laid every plot out for 32 px more than it drew
+# it at (watchPlotWidth() in inst/www/app.js).  So the strips fit their text
+# to the panel as they are drawn, on the device's own font (facetFitStrips(),
+# R/stripFit.R), and what is chosen here is the size the strips' column is
+# laid out for and the most the text is drawn at.
 STRIP_TEXT_MAX_SIZE <- 18
 STRIP_TEXT_MIN_SIZE <- 10
 # Width of one character of the strip font in ems: "remifentanil" is 100 px
-# and "dexmedetomidine" 152 px at 18 pt, 0.46 and 0.56 em; 0.6 is the safe
-# side.
+# and "dexmedetomidine" 152 px at 18 pt in Inter, 0.46 and 0.56 em; 0.6 is the
+# safe side there, and about what DejaVu Sans takes (0.61 for that name).
 STRIP_CHAR_EM <- 0.6
+# The share of a panel's height a strip's longest line may take, in the
+# estimate and in the drawing alike
+STRIP_PANEL_SHARE <- 0.95
+# The smallest size the drawing shrinks a strip's text to.  Below the
+# estimate's own floor (STRIP_TEXT_MIN_SIZE), which breaks a name onto more
+# lines rather than go under it: the drawing cannot break a line, and text
+# that is small and whole is read where text with its ends cut off is not.
+STRIP_FIT_MIN_SIZE <- 6
+# How many times the drawing measures and fits: once by proportion, and again
+# where a device's text did not scale exactly with its size
+STRIP_FIT_PASSES <- 4L
 # What is not panel across the plot's width (Y axis strips and labels on the
 # left, the legend on the right), without the threshold labels' gap: 233 to
 # 240 px at both widths and heights, where simulationPlot() reserves 200 for

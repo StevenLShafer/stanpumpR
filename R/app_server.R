@@ -3453,8 +3453,11 @@ app_server <- function(input, output, session) {
   })
 
   # The width the plot is drawn at: what the page last measured while the plot
-  # was on screen.  The page sends the width of the plot's section as
-  # input$plotWidth (inst/www/app.js), and a section that is not shown, the
+  # was on screen.  The page sends the width of the plot's own element, the
+  # one Shiny draws its image in, as input$plotWidth (inst/www/app.js; the
+  # width of the card around it until 2027-01-02, 32 px more than the image,
+  # so every plot was laid out for a width it was not drawn at), and an
+  # element that is not shown, the
   # Simulator's while the Help tab or Single Paper Review is open, measures 0.
   # Read as a width, that 0 was "Invalid plot width.": coming back from Help
   # showed "The simulation could not be drawn. Invalid plot width." until the

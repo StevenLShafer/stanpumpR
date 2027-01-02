@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Run the browser suite: the dose grid (dose-grid.test.js), the dialogs'
 // grids (table-grid.test.js), Back into the app (back-navigation.test.js),
-// the Help tab and back (help-return.test.js), Suggest a schedule opened
+// the Help tab and back (help-return.test.js), the plot's width
+// (plot-width.test.js), Suggest a schedule opened
 // twice (schedule-reopen.test.js) and the phone suite (phone.test.js),
 // against one app; and TDMEngineR's drug link (tdm-drug-link.test.js), which
 // starts that app for itself, on port 7401.
@@ -27,7 +28,8 @@ const { startApp } = require('./harness');
 
 (async () => {
   const defaults = ['dose-grid.test.js', 'table-grid.test.js', 'back-navigation.test.js',
-                    'help-return.test.js', 'schedule-reopen.test.js', 'tdm-drug-link.test.js',
+                    'help-return.test.js', 'plot-width.test.js', 'schedule-reopen.test.js',
+                    'tdm-drug-link.test.js',
                     'phone.test.js'];
   const named = process.argv.slice(2);
   const files = (named.length ? named : defaults).map(f => path.join(__dirname, f));

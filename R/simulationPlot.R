@@ -1670,8 +1670,11 @@ simulationPlot <- function(
       ggplot2::geom_vline(xintercept = stopTime, color = TOXIC_LABEL_COLOUR,
                           linetype = "dashed", linewidth = 0.8)
 
+  # facetFitStrips(): each strip's text is held inside its panel as it is
+  # drawn, whatever the font and whatever the size chosen above, which is an
+  # estimate (R/stripFit.R)
   plotObject <- plotObject +
-    facetToxicLabels(ggplot2::facet_grid(
+    facetFitStrips(facetToxicLabels(ggplot2::facet_grid(
       Wrap ~ .,
 #      ncol = 1,
       scales="free_y",
@@ -1681,7 +1684,7 @@ simulationPlot <- function(
 #      strip.position = "left",
       shrink=FALSE
 #      scales = list(y = scales_y)
-      )) +
+      ))) +
     ggplot2::ylab(NULL) +
     ggplot2::theme(strip.background = ggplot2::element_blank(),
           strip.placement = "outside",
@@ -1919,6 +1922,13 @@ seriesFromMinimum <- function(df, minimum, by, y = "Y", step = FALSE)
 #' left for the panels, and no more than the Y axis height less the gap
 #' between panels.
 #'
+#' It is an estimate, of the panel's height and of the text's length alike
+#' (one width for every character, one number for everything beside the
+#' panels), and it is what the strips' column is laid out for.  What holds the
+#' text inside the panel is the drawing: facetFitStrips() (R/stripFit.R)
+#' measures both as the plot is drawn and makes the text smaller where this
+#' was too generous.
+#'
 #' @param labels the strip labels, lines separated by "\n"
 #' @param yAxisHeight the Y axis height asked for, px
 #' @param aspect the panels' aspect ratio, height over width
@@ -1929,7 +1939,7 @@ stripTextSize <- function(labels, yAxisHeight, aspect, plotWidth) {
   lines <- unlist(strsplit(as.character(labels), "\n", fixed = TRUE))
   longest <- max(c(nchar(lines), 1L), na.rm = TRUE)
   panelPx <- stripPanelPx(yAxisHeight, aspect, plotWidth)
-  fitPx <- 0.95 * panelPx / (longest * STRIP_CHAR_EM)
+  fitPx <- STRIP_PANEL_SHARE * panelPx / (longest * STRIP_CHAR_EM)
   # At renderPlot()'s 72 dpi a pixel is a point
   min(STRIP_TEXT_MAX_SIZE, max(STRIP_TEXT_MIN_SIZE, fitPx))
 }
@@ -1965,7 +1975,7 @@ stripPanelPx <- function(yAxisHeight, aspect, plotWidth) {
 #' smallest strip size, STRIP_TEXT_MIN_SIZE (at least 1)
 #' @noRd
 stripLineChars <- function(panelPx) {
-  max(1L, floor(0.95 * panelPx / (STRIP_TEXT_MIN_SIZE * STRIP_CHAR_EM)))
+  max(1L, floor(STRIP_PANEL_SHARE * panelPx / (STRIP_TEXT_MIN_SIZE * STRIP_CHAR_EM)))
 }
 
 #' Break the lines of strip labels that are longer than maxChars
