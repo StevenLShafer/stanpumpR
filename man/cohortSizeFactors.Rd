@@ -11,7 +11,9 @@ cohortSizeFactors(
   women = NULL,
   height = NULL,
   bmi = NULL,
-  groups = NULL
+  groups = NULL,
+  ffatVolume = 0,
+  ffatClearance = 0
 )
 }
 \arguments{
@@ -27,11 +29,18 @@ cohortSizeFactors(
 height is printed}
 
 \item{groups}{\code{NULL}, or a list of groups, each a list with \code{weight}, \code{age},
-\code{men}, \code{women} and \code{height} or \code{bmi}; given, it replaces the other
-arguments}
+\code{men}, \code{women} and \code{height} or \code{bmi}; given, it replaces \code{weight}, \code{age},
+\code{men}, \code{women}, \code{height} and \code{bmi} (\code{ffatVolume} and \code{ffatClearance}
+still apply, to every group)}
+
+\item{ffatVolume, ffatClearance}{the Ffat the model passes to
+\code{\link[=pkSizeFactors]{pkSizeFactors()}}, so that the cohort's patients are sized on the same
+normal fat mass as the patient; 0, the default, is fat-free mass}
 }
 \value{
-a list: \code{volume} and \code{clearance}, the typical patient's factors
+a list: \code{volume} and \code{clearance}, the typical patient's factors,
+\code{age}, the cohort's typical age, and the \code{ffatVolume} and \code{ffatClearance}
+they were computed with
 }
 \description{
 A model whose published parameters carry no size covariate describes the
@@ -41,9 +50,11 @@ the source's cohort}).  This returns that patient's factors, which
 \code{\link[=pkSizeFactors]{pkSizeFactors()}} divides out (\verb{cohort =}), so that a patient like the
 cohort's receives the published values.  The cohort's sexes are taken as
 two patients of the cohort's typical weight, height (or BMI) and age, a man
-and a woman, whose fat-free-mass factors are averaged geometrically,
-weighted by the numbers of men and women: a 100 kg man's fat-free mass is
-about a fifth above a 100 kg woman's, so a cohort of both is neither.
+and a woman, whose size factors are averaged geometrically, weighted by the
+numbers of men and women: a 100 kg man's fat-free mass is about a fifth
+above a 100 kg woman's, so a cohort of both is neither.  The factors are
+on fat-free mass at the default \code{ffatVolume} and \code{ffatClearance} of 0, and
+on normal fat mass otherwise (\code{\link[=normalFatMass]{normalFatMass()}}).
 Where a source prints its demographics by group (by sex, by dose, by
 study), \code{groups} takes one such list per group and the mean runs over every
 group's men and women, each at their own group's values.

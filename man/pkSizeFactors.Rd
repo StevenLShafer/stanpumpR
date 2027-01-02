@@ -14,7 +14,9 @@ pkSizeFactors(
   legacyClearance = legacyVolume,
   cohort = NULL,
   pediatricSource = FALSE,
-  routes = NULL
+  routes = NULL,
+  ffatVolume = 0,
+  ffatClearance = 0
 )
 }
 \arguments{
@@ -48,11 +50,19 @@ adults (R/pediatricScaling.R)}
 
 \item{routes}{\code{NULL}, or the routes the parameters scaled here serve, so
 that the app's warning names the drug only when one of them is dosed}
+
+\item{ffatVolume, ffatClearance}{the share of fat mass that counts toward
+size for the volumes and for the clearances (Ffat): 0, the default, is
+fat-free mass and 1 is total body weight.  Used only with
+\code{adjustToFFM = TRUE}.  A \code{cohort} must have been computed with the same
+two values.}
 }
 \value{
 a list: \code{volume} and \code{clearance} (the multipliers), \code{ffm} (kg),
 \code{ffmReference} (kg), and \code{pkWeight}, the total body weight a model scaled on
-weight alone would need to produce the same volumes (70 x \code{volume}).
+weight alone would need to produce the same fat-free-mass ratio
+(70 x FFM / FFM of the reference male; it does not move with \code{ffatVolume}
+or \code{ffatClearance}).
 }
 \description{
 Returns the multipliers a drug model applies to its reference (70 kg)
@@ -62,5 +72,12 @@ is that ratio to the 0.75 power.  With \code{adjustToFFM = FALSE} the factors ar
 whatever the model used before fat-free-mass scaling was introduced, which
 the caller supplies as \code{legacyVolume} and \code{legacyClearance}, so the switch
 reproduces the historical output exactly.
+}
+\details{
+The scaling is written in the normal-fat-mass form: each factor is the
+patient's \code{\link[=normalFatMass]{normalFatMass()}} over the reference male's, with \code{ffatVolume}
+for the volumes and \code{ffatClearance} for the clearances.  Both default to
+0, which is fat-free mass.  A drug passes another value only where a
+source estimated it for that drug.
 }
 \keyword{internal}
