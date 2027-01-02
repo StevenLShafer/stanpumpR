@@ -243,11 +243,13 @@ starts the build as the account the builds already run as. A deploy by hand
 
 **First run, 2027-01-02.** The job was set up and run once by hand
 (`gcloud scheduler jobs run stanpumpr-api-weekly --location us-central1
---project stanpumpr-api`). Two builds appear for one run, which is how it
-looks when it works: the scheduler's own (no source, about 7 minutes, the
-wait for the other included) and the build and deploy it starts (about 5
-minutes). Both succeeded, and `/health` then named master's commit,
-`2505249d`. Until then both files had been run only against stand-ins for
+--project stanpumpr-api`). A run that deploys shows as two builds: the
+scheduler's own (no source, about 7 minutes, the wait for the other
+included) and the build and deploy it starts (about 5 minutes). A run that
+finds `/health` already naming master's commit shows as the scheduler's
+build alone, short and successful, and that too is a run that worked. Both
+builds of the first run succeeded, and `/health` then named master's
+commit, `2505249d`. Until then both files had been run only against stand-ins for
 `gcloud` and `curl`.
 
 To see a run:
