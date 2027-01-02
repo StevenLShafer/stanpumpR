@@ -1292,22 +1292,57 @@ tdmScheduleStep <- function(dose)
   2.5 * 10^(floor(log10(max(dose))) - 1)
 }
 
-# The target a drug's therapeutic range gives, in the session's units: the
-# range's metric (from its sampling time) and the Drug Library's Typical,
-# Lower and Upper, where the range is drawn; otherwise no value (the
-# clinician types it).  [decision 1] of the design: no targets table yet.
+# The target a drug opens Suggest a schedule with, in the session's units.
+#
+# Where its therapeutic range is drawn: the range's metric (from its sampling
+# time) and the Drug Library's Typical, Lower and Upper.  Where it is not and
+# a target is RECORDED for the drug (inst/extdata/tdmTargets.csv,
+# R/tdmTargets.R: vancomycin's area under the curve over 24 hours, 2027-01-01,
+# [decision 1] of the design taken for that drug): the recorded reading and
+# numbers, converted from the units the table states them in to the units
+# the session's Drug Library shows for the drug.  Otherwise no value (the
+# clinician types it).
+#
+# `basis` says which, "range" or "recorded", for the sentence a dialog puts
+# under the numbers (tdmScheduleTargetNote()); NULL with no value.
 tdmScheduleTargetDefault <- function(drug, drugDefaults)
 {
+  none <- list(metric = "curve", after = NA_real_, value = NA_real_, lower = NA_real_,
+               upper = NA_real_, source = NULL, basis = NULL)
   range <- therapeuticRange(drug)
   i <- match(drug, drugDefaults$Drug)
-  if (is.null(range) || !identical(range$band_status, "drawn") || is.na(i))
-    return(list(metric = "curve", after = NA_real_, value = NA_real_, lower = NA_real_,
-                upper = NA_real_, source = NULL))
-  metric <- tdmScheduleMetricFromSampling(range$sampling)
+  if (is.na(i)) return(none)
   number <- function(x) suppressWarnings(as.numeric(x))
-  c(metric, list(value = number(drugDefaults$Typical[i]), lower = number(drugDefaults$Lower[i]),
-                 upper = number(drugDefaults$Upper[i]),
-                 source = paste0(range$sampling, "; ", range$source)))
+  if (!is.null(range) && identical(range$band_status, "drawn")) {
+    metric <- tdmScheduleMetricFromSampling(range$sampling)
+    return(c(metric, list(value = number(drugDefaults$Typical[i]), lower = number(drugDefaults$Lower[i]),
+                          upper = number(drugDefaults$Upper[i]),
+                          source = paste0(range$sampling, "; ", range$source), basis = "range")))
+  }
+  recorded <- tdmTarget(drug)
+  if (is.null(recorded)) return(none)
+  # The table's numbers are in the units it states, and the session may show
+  # the drug in others (mcg/mL or ng/mL): an area scales as its concentration
+  scale <- mcgPerMlScale(recorded$concentration_units) /
+    mcgPerMlScale(drugDefaults$Concentration.Units[i])
+  list(metric = recorded$metric,
+       after = if (identical(recorded$metric, "after")) recorded$after_hours * MINS_PER_HOUR
+               else NA_real_,
+       value = recorded$value * scale, lower = recorded$lower * scale,
+       upper = recorded$upper * scale,
+       source = paste0(recorded$use, "; ", recorded$source), basis = "recorded")
+}
+
+# The sentence a schedule dialog puts under the target's numbers, saying
+# where they came from, or NULL where the clinician types them.  One
+# function for stanpumpR's dialog and TDMEngineR's, so that the two say the
+# same of one drug.
+tdmScheduleTargetNote <- function(target)
+{
+  if (is.null(target) || is.null(target$source)) return(NULL)
+  if (identical(target$basis, "recorded"))
+    return(paste0("A recorded target, not a therapeutic range: ", target$source, "."))
+  paste0("From the therapeutic range: ", target$source, ".")
 }
 
 # The default time between levels for a dose unit, minutes: 12 hours for an

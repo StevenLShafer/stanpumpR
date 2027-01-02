@@ -1245,7 +1245,8 @@ apiTdmSchedule <- function(request)
     apiError("`schedule.target.value` is required and must be above 0: ",
              if (ranged || !isTRUE(is.finite(seed$target$value)))
                paste0(drug, " has no therapeutic range drawn to take a target from.")
-             else paste0(drug, "'s therapeutic range is read as \"",
+             else paste0(drug, "'s ", if (identical(seed$target$basis, "recorded")) "recorded target"
+                                      else "therapeutic range", " is read as \"",
                          names(TDM_API_METRICS)[match(seed$target$metric, TDM_API_METRICS)],
                          "\"", if (identical(seed$target$metric, "after"))
                            paste0(" (", seed$target$after, " minutes after a dose)"),
@@ -1554,7 +1555,8 @@ tdmApiRouter <- function()
       "/drugs" = function() {
         catalog <- apiDrugCatalog()
         catalog <- catalog[!catalog$Drug %in% names(COMBINATION_PRODUCTS), , drop = FALSE]
-        # the drugs TDMEngineR's page offers: those with a drawn therapeutic range
+        # the drugs TDMEngineR's page offers: those with a drawn therapeutic
+        # range, and those with a dosing target recorded in its place
         catalog$TDMEngineR <- catalog$Drug %in% tdmEngineDrugChoices()
         # those POST /tdm/v1/attainment can compute: a published
         # between-patient variability read in its source

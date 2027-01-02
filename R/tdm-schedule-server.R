@@ -389,8 +389,8 @@ tdmScheduleServer <- function(input, output, session, app)
         column(4, textInput("tdmScheduleLower", "Band bottom", tdmScheduleShown(d$target$lower))),
         column(4, textInput("tdmScheduleUpper", "Band top", tdmScheduleShown(d$target$upper)))
       ),
-      if (!is.null(d$target$source))
-        tags$p(class = "small text-muted", paste0("From the therapeutic range: ", d$target$source, ".")),
+      if (!is.null(tdmScheduleTargetNote(d$target)))
+        tags$p(class = "small text-muted", tdmScheduleTargetNote(d$target)),
       pair(textInput("tdmScheduleReachBy", label("Reach the target by"), time(d$reachBy)),
            textInput("tdmScheduleHoldTo", label("Hold it to"), time(d$holdTo))),
       # A course of chemotherapy ends; a prescription runs on.  Ticked when the

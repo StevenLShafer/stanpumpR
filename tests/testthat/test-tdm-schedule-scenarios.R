@@ -226,8 +226,20 @@ test_that("the vancomycin AUC24 teaching scenario gives the numbers its page quo
     cl <- drugs()$vancomycin$PK$default$cl1
     expect_equal(2000 / (cl * 60), 680, tolerance = 3)
 
-    # The page's entries: the dialog's defaults, with the target typed as the
-    # area under the curve over 24 hours (vancomycin has no drawn range)
+    # The entries the page says the dialog opens with: vancomycin has no
+    # drawn range, and its recorded target (inst/extdata/tdmTargets.csv) is
+    # filled in, the area under the curve over 24 hours, 500 in 400 to 600
+    d <- tdmScheduleDefaults("vancomycin", bayesUpdate()$drugs$vancomycin, doseTableIV(),
+                             s$measurements$Time, drugDefaults(), plotMaximum())
+    expect_equal(c(d$start, d$maintenance, d$reachBy, d$holdTo) / day, c(2.5, 5.5, 4, 7))
+    expect_identical(d$units, "mg bid")
+    expect_equal(d$levels, 12 * hour)
+    expect_equal(d$step, 250)
+    expect_identical(d$target$metric, "auc24")
+    expect_equal(c(d$target$value, d$target$lower, d$target$upper), c(500, 400, 600))
+    expect_match(tdmScheduleTargetNote(d$target), "^A recorded target, not a therapeutic range")
+
+    # The page's entries: those, with the target reached at the start
     session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "vancomycin")
     session$setInputs(tdmScheduleStart = "2.5", tdmScheduleUnits = "mg bid",
                       tdmScheduleLevels = tdmScheduleLevelIndex(12 * hour),
@@ -712,4 +724,139 @@ test_that("the posaconazole prophylaxis trough teaching scenario gives the numbe
     expect_match(result, "the trough before each dose is in the band 100% of the time", fixed = TRUE)
     expect_match(result, "its highest is 1.11 mcg/ml", fixed = TRUE)
   })
+})
+
+test_that("the cenobamate trough teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/cenobamate-trough-guided.md quotes these, so a
+  # change to the model, the update or the schedule that moves them fails
+  # here before the page is wrong
+  oldConfig <- .sprglobals$config
+  .sprglobals$config <- DEFAULT_CONFIG
+  on.exit(.sprglobals$config <- oldConfig)
+  s <- helpScenarioById("cenobamate-trough-guided")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  # the label's titration: 12.5, 25, 50, 100, 150 and 200 mg, two weeks each
+  expect_equal(s$doses$Dose, c(12.5, 25, 50, 100, 150, 200))
+  expect_equal(s$doses$Time / day, c(0, 14, 28, 42, 56, 70))
+  expect_true(all(s$doses$Units == "mg PO qd"))
+  table <- doseTableInit
+  n <- nrow(s$doses)
+  table[seq_len(n), ] <- list(s$doses$Drug, as.character(s$doses$Time / day),
+                              as.character(s$doses$Dose), s$doses$Units)
+  table[-seq_len(n), ] <- list("", "", "", "")
+  levels <- function(seq)
+    list(rows = c(Map(function(t, c) list("cenobamate", as.character(t / day), as.character(c)),
+                      s$measurements$Time, s$measurements$Concentration), list(list("", "", ""))),
+         tag = "days/relative", seq = seq)
+  text <- function(html) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", as.character(html)))
+  fit <- NULL
+  shiny::testServer(app_server, {
+    session$setInputs(timeUnits = "days", timeMode = "relative", referenceTime = "08:00",
+                      maximum = as.character(s$options$maximum), plotWidth = 800,
+                      yaxisHeight = 200, plasmaLinetype = "solid", effectsiteLinetype = "blank",
+                      weight = p$weight, weightUnit = "1", height = p$height, heightUnit = "1",
+                      age = p$age, ageUnit = "1", sex = p$sex,
+                      showThreshold = FALSE, normalization = "none", typical = "Range", logY = FALSE)
+    setDoseTable(table, timeFormat("days", "relative"))
+    session$flushReact()
+    session$setInputs(bayesTable = levels(1))
+    session$elapse(6000)
+    at <- function(name, days) {
+      w <- drugs()[[name]]$wide
+      stats::approx(w$Time, w$Plasma, days * day)$y
+    }
+
+    # One trough above the range reads as a slower clearance; the model's
+    # typical patient is low in the band, and the fitted trough is short of
+    # the measured 27
+    f <- bayesUpdate()$fits$cenobamate
+    expect_equal(c(f$clearance, f$volume), c(0.611, 1.027), tolerance = 0.01)
+    fit <<- list(clearance = f$clearance, volume = f$volume)
+    expect_equal(at("cenobamate (population)", 98), 12.78, tolerance = 0.005)
+    expect_equal(at("cenobamate", 98), 21.94, tolerance = 0.005)
+    # the fitted exposure on 200 mg a day is a typical patient's on more than 300
+    expect_gt(200 / f$clearance, 300)
+
+    # The entries the page says the dialog opens with
+    d <- tdmScheduleDefaults("cenobamate", bayesUpdate()$drugs$cenobamate, doseTableIV(),
+                             s$measurements$Time, drugDefaults(), plotMaximum())
+    expect_equal(c(d$start, d$maintenance, d$reachBy, d$holdTo) / day, c(99, 155, 120, 182))
+    expect_identical(d$units, "mg PO qd")
+    expect_equal(d$levels, 7 * day)
+    expect_equal(d$step, 25)
+    expect_identical(d$target$metric, "after")
+    expect_equal(d$target$after, 24 * hour)
+    expect_equal(c(d$target$value, d$target$lower, d$target$upper), c(18, 10, 25))
+
+    suggest <- function(maintenance) {
+      session$setInputs(tdmScheduleOpen = sample(1e6, 1), tdmScheduleDrug = "cenobamate")
+      session$setInputs(tdmScheduleStart = "99", tdmScheduleUnits = "mg PO qd",
+                        tdmScheduleLevels = tdmScheduleLevelIndex(7 * day),
+                        tdmScheduleMaintenance = maintenance, tdmScheduleMetric = "after",
+                        tdmScheduleAfter = "24", tdmScheduleAucFrom = "0",
+                        tdmScheduleTarget = "18", tdmScheduleLower = "10", tdmScheduleUpper = "25",
+                        tdmScheduleReachBy = "120", tdmScheduleHoldTo = "182",
+                        tdmScheduleStep = "25", tdmScheduleMax = "",
+                        tdmScheduleCourse = FALSE, tdmScheduleNextLevel = FALSE)
+      session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+      text(output$tdmScheduleResult$html)
+    }
+    # The page's entries: one dose from the start.  Lowered from 200 to 150
+    # mg a day, every reading in the band
+    result <- suggest("99")
+    expect_match(result, "From 99: 150 mg PO qd From the reach-by", fixed = TRUE)
+    expect_match(result, "the time after each dose is in the band 100% of the time", fixed = TRUE)
+    expect_match(result, "its highest is 21.2 mcg/ml", fixed = TRUE)
+
+    # The next level: a trough on day 105, before the dose can change at 106
+    session$setInputs(tdmScheduleNextLevel = TRUE)
+    nextLevel <- text(output$tdmScheduleNextLevelText$html)
+    expect_match(nextLevel, "24 h after the dose before it, at 105", fixed = TRUE)
+    expect_match(nextLevel, "before the dose can next change, at 106", fixed = TRUE)
+    expect_match(nextLevel, "predicts 18.7 mcg/ml", fixed = TRUE)
+
+    # Try next: left at the dialog's own Maintenance from, the tool cuts the
+    # dose deeply for two weeks first, which the page says not to follow
+    session$setInputs(tdmScheduleNextLevel = FALSE)
+    twice <- suggest("155")
+    expect_match(twice, "From 99: 75 mg PO qd From 113: 175 mg PO qd From the reach-by", fixed = TRUE)
+  })
+
+  # The fitted patient on the schedule: the trough a week and two weeks after
+  # the change, and where it settles, three quarters of what 200 mg a day gives
+  expect_false(is.null(fit))
+  build <- function(doses, individual = NULL)
+    recalculatePK(NULL, getDrugDefaultsGlobal(), doses, age = p$age, weight = p$weight,
+                  height = p$height, sex = p$sex, individual = individual)
+  none <- data.frame(Time = numeric(0), Event = character(0))
+  trough <- function(doses, days, individual) {
+    t <- days * day
+    drugs <- build(doses, list(cenobamate = individual))
+    w <- withOutputTimes(t, processdoseTable(doses, none, drugs, s$options$maximum, FALSE))$cenobamate$wide
+    w$Plasma[match(t, w$Time)]
+  }
+  given <- data.frame(Drug = s$doses$Drug, Time = s$doses$Time, Dose = s$doses$Dose,
+                      Units = s$doses$Units, stringsAsFactors = FALSE)
+  lowered <- rbind(given, data.frame(Drug = "cenobamate", Time = 99 * day, Dose = 150,
+                                     Units = "mg PO qd"))
+  on150 <- trough(lowered, c(106, 113, 181), fit)
+  expect_equal(on150, c(18.44, 17.20, 16.5), tolerance = 0.005)
+  expect_equal(on150[3] / trough(given, 181, fit), 0.75, tolerance = 0.005)
+
+  # Try next: a second trough of 24 on day 105 moves the estimate further
+  # from the model, to near the 0.53 the assessment report's 1.9-fold
+  # exposure in mild hepatic impairment implies
+  expect_equal(1 / 1.9, 0.53, tolerance = 0.01)
+  two <- rbind(s$measurements[, c("Drug", "Time", "Concentration")],
+               data.frame(Drug = "cenobamate", Time = 105 * day, Concentration = 24))
+  res <- bayesianUpdateDrugs(
+    build(lowered), lowered, none, two, maximum = s$options$maximum,
+    rebuild = function(drug, individual)
+      build(lowered[lowered$Drug == drug, , drop = FALSE], individual)[[drug]])
+  again <- res$fits$cenobamate
+  expect_equal(again$clearance, 0.556, tolerance = 0.01)
+  expect_lt(again$clearance, fit$clearance)
+  expect_equal(trough(lowered, 181, list(clearance = again$clearance, volume = again$volume)),
+               18.3, tolerance = 0.01)
 })

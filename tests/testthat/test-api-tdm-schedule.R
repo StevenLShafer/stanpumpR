@@ -422,6 +422,43 @@ test_that("the deadlines are counted in the time between levels as the engine us
   expect_equal(used$levels, 18 * hour)
 })
 
+test_that("a drug with a target recorded in a range's place starts from it", {
+  # Vancomycin has no therapeutic range drawn, and its target is recorded
+  # (inst/extdata/tdmTargets.csv; R/tdmTargets.R).  Asked for no target, the
+  # schedule aims at the area under the curve over 24 hours, 500 in 400 to
+  # 600; until 2027-01-01 that request was refused for want of a target, so
+  # this adds an answer and changes no meaning.
+  bare <- scheduleVancomycin()
+  bare$schedule$target <- NULL
+  out <- suppressMessages(apiTdmSchedule(scheduleParsed(bare)))
+  expect_identical(out$schedule$target$metric, "auc24")
+  expect_equal(unlist(out$schedule$target[c("value", "lower", "upper")], use.names = FALSE),
+               c(500, 400, 600))
+  # the schedule of the request that spells the same target out
+  spelled <- suppressMessages(apiTdmSchedule(scheduleParsed(scheduleVancomycin())))
+  expect_equal(out$rows, spelled$rows)
+  expect_equal(out$schedule$target, spelled$schedule$target)
+  # the reading it is recorded as, named with no numbers, takes them
+  named <- scheduleVancomycin()
+  named$schedule$target <- list(metric = "auc24")
+  expect_equal(suppressMessages(apiTdmSchedule(scheduleParsed(named)))$rows, spelled$rows)
+  # a number given stands, and the band left out is the recorded one
+  own <- scheduleVancomycin()
+  own$schedule$target <- list(value = 450)
+  got <- suppressMessages(apiTdmSchedule(scheduleParsed(own)))$schedule$target
+  expect_equal(unlist(got[c("value", "lower", "upper")], use.names = FALSE), c(450, 400, 600))
+  # another reading has no number to take, and the refusal says whose the
+  # recorded one is: a recorded target, not a therapeutic range
+  other <- scheduleVancomycin()
+  other$schedule$target <- list(metric = "trough")
+  e <- scheduleRefused(other, "vancomycin's recorded target is read as \"auc24\"")
+  expect_false(grepl("therapeutic range", conditionMessage(e), fixed = TRUE))
+  # a drug with a range drawn is still said to have a range
+  ranged <- scheduleRequest()
+  ranged$schedule <- list(target = list(metric = "trough"))
+  scheduleRefused(ranged, "amiodarone's therapeutic range is read as")
+})
+
 test_that("a course that ends in another unit keeps the unit chosen, and takes no step from the other", {
   course <- function(...) list(
     patient = list(weight = 70, height = 170, age = 40, sex = "male"),

@@ -803,6 +803,182 @@ test_that("the voriconazole trough-fit teaching scenario gives the numbers its p
   expect_equal(trough(cyp2c19 = CYP2C19_NORMAL), 0.25, tolerance = 0.02)
 })
 
+test_that("the warfarin rising-INR teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/warfarin-rising-inr.md quotes these, so a change
+  # to the model or the update that moves them fails here before the page is
+  # wrong.  An INR is not in proportion to the dose, so Suggest a schedule is
+  # not offered and the page has the user try a dose by hand: this is a
+  # Bayesian scenario, tested as warfarin-bayesian-inr is.
+  s <- helpScenarioById("warfarin-rising-inr")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  expect_identical(c(p$cyp2c9, p$vkorc1), c("*1/*1", "GA"))
+  DT <- data.frame(Drug = s$doses$Drug, Time = s$doses$Time, Dose = s$doses$Dose,
+                   Units = s$doses$Units, stringsAsFactors = FALSE)
+  build <- function(doses, vkorc1 = p$vkorc1, individual = NULL)
+    recalculatePK(NULL, getDrugDefaultsGlobal(), doses, age = p$age, weight = p$weight,
+                  height = p$height, sex = p$sex, cyp2c9 = p$cyp2c9, vkorc1 = vkorc1,
+                  individual = individual)
+  # the plotted INR at `days`, for the model or a fitted patient
+  inr <- function(doses, days, individual = NULL, vkorc1 = p$vkorc1, maximum = s$options$maximum) {
+    t <- days * MINS_PER_DAY
+    drugs <- build(doses, vkorc1, if (!is.null(individual)) list(warfarin = individual))
+    w <- withOutputTimes(t, processdoseTable(doses, noEvents, drugs, maximum, FALSE))$warfarin$wide
+    w$Plasma[match(t, w$Time)]
+  }
+  fitted <- function(levels = s$measurements, vkorc1 = p$vkorc1, ...) {
+    res <- bayesianUpdateDrugs(
+      build(DT, vkorc1), DT, noEvents, levels, maximum = s$options$maximum,
+      rebuild = function(drug, individual)
+        build(DT[DT$Drug == drug, , drop = FALSE], vkorc1, individual)[[drug]], ...)
+    fit <- res$fits$warfarin
+    expect_true(fit$converged)
+    list(clearance = fit$clearance, volume = fit$volume)
+  }
+  days <- s$measurements$Time / MINS_PER_DAY
+  expect_equal(days, c(3, 5, 7, 10, 14))
+  end <- 28 - 1 / MINS_PER_DAY               # the last minute of the plot
+  settled <- 56 - 1 / MINS_PER_DAY
+  longer <- 56 * MINS_PER_DAY
+
+  # The model alone: in the target, settling at 2.4
+  expect_equal(inr(DT, days), c(1.26, 1.57, 1.84, 2.11, 2.28), tolerance = 0.005)
+  expect_equal(inr(DT, end), 2.39, tolerance = 0.005)
+
+  # The INRs are the source model's own for a patient on amiodarone (its
+  # covariate: S-warfarin clearance x0.760, R-warfarin x0.872), rounded to
+  # one decimal.  That patient settles at 3.7.
+  original <- warfarin
+  withAmiodarone <- original
+  body(withAmiodarone) <- bquote({
+    args <- as.list(environment())
+    args[["amiodarone"]] <- TRUE
+    do.call(.(original), args)
+  })
+  onAmiodarone <- function(doses, at, maximum = s$options$maximum) {
+    local_mocked_bindings(warfarin = withAmiodarone)
+    inr(doses, at, maximum = maximum)
+  }
+  expect_equal(round(onAmiodarone(DT, days), 1), s$measurements$Concentration)
+  expect_equal(onAmiodarone(DT, end), 3.64, tolerance = 0.005)
+  expect_equal(onAmiodarone(DT, settled, maximum = longer), 3.68, tolerance = 0.005)
+
+  # The update: a slower clearance, heading above the target
+  fit <- fitted()
+  expect_equal(c(fit$clearance, fit$volume), c(0.789, 0.943), tolerance = 0.01)
+  expect_equal(inr(DT, c(14, end), fit), c(2.97, 3.22), tolerance = 0.005)
+  # with the first four INRs it already reaches the top of the target
+  four <- fitted(s$measurements[1:4, ])
+  expect_equal(four$clearance, 0.835, tolerance = 0.01)
+  expect_equal(inr(DT, end, four), 2.99, tolerance = 0.005)
+
+  # No schedule for an INR: the dose is tried by hand
+  expect_match(tdmScheduleDrugProblem("warfarin", build(DT)$warfarin),
+               "the INR is not in proportion to the dose", fixed = TRUE)
+  lower <- function(dose) rbind(DT, data.frame(Drug = "warfarin", Time = 14 * MINS_PER_DAY,
+                                               Dose = dose, Units = "mg PO qd"))
+  # 4 mg from day 14: back in the target, for the fitted patient and for the
+  # source model's patient on amiodarone
+  expect_equal(inr(lower(4), c(21, end), fit), c(2.59, 2.48), tolerance = 0.005)
+  expect_equal(inr(lower(4), settled, fit, maximum = longer), 2.44, tolerance = 0.005)
+  expect_equal(onAmiodarone(lower(4), settled, maximum = longer), 2.71, tolerance = 0.005)
+  # 3 mg: too large a cut
+  expect_equal(inr(lower(3), c(21, end), fit), c(2.08, 1.87), tolerance = 0.005)
+
+  # Try next: each INR counting for more; and the most sensitive genotype,
+  # against which the same INRs read as a faster clearance
+  tighter <- fitted(residualVariability = 10)
+  expect_equal(tighter$clearance, 0.751, tolerance = 0.01)
+  expect_equal(inr(DT, end, tighter), 3.44, tolerance = 0.005)
+  expect_true(all(inr(DT, days, vkorc1 = "AA") > s$measurements$Concentration))
+  expect_equal(inr(DT, end, vkorc1 = "AA"), 4.29, tolerance = 0.005)
+  sensitive <- fitted(vkorc1 = "AA")
+  expect_equal(sensitive$clearance, 1.185, tolerance = 0.01)
+  expect_equal(inr(DT, end, sensitive, vkorc1 = "AA"), 3.32, tolerance = 0.005)
+})
+
+test_that("the phenytoin level teaching scenario gives the numbers its page quotes", {
+  # inst/app-help/scenarios/phenytoin-level-guided.md quotes these.  Phenytoin
+  # is saturable (Michaelis-Menten), so Suggest a schedule is not offered and
+  # the page has the user try the next dose by hand.
+  s <- helpScenarioById("phenytoin-level-guided")
+  expect_length(helpScenarioCheck(s), 0)
+  p <- s$patient
+  DT <- data.frame(Drug = s$doses$Drug, Time = s$doses$Time, Dose = s$doses$Dose,
+                   Units = s$doses$Units, stringsAsFactors = FALSE)
+  build <- function(doses, individual = NULL)
+    recalculatePK(NULL, getDrugDefaultsGlobal(), doses, age = p$age, weight = p$weight,
+                  height = p$height, sex = p$sex, cyp2c9 = p$cyp2c9, individual = individual)
+  # the plotted level twelve hours after the dose of each of `days`
+  level <- function(doses, days, individual = NULL) {
+    t <- (days + 0.5) * MINS_PER_DAY
+    drugs <- build(doses, if (!is.null(individual)) list(phenytoin = individual))
+    w <- withOutputTimes(t, processdoseTable(doses, noEvents, drugs, s$options$maximum,
+                                             FALSE))$phenytoin$wide
+    w$Plasma[match(t, w$Time)]
+  }
+  fitted <- function(...) {
+    res <- bayesianUpdateDrugs(
+      build(DT), DT, noEvents, s$measurements, maximum = s$options$maximum,
+      rebuild = function(drug, individual)
+        build(DT[DT$Drug == drug, , drop = FALSE], individual)[[drug]], ...)
+    fit <- res$fits$phenytoin
+    expect_true(fit$converged)
+    list(clearance = fit$clearance, volume = fit$volume)
+  }
+  # the level is drawn twelve hours after the dose of day 20, below the range
+  expect_equal(s$measurements$Time, 20.5 * MINS_PER_DAY)
+  expect_equal(s$measurements$Concentration, 8)
+  row <- getDrugDefaultsGlobal()
+  row <- row[row$Drug == "phenytoin", ]
+  expect_equal(c(as.numeric(row$Lower), as.numeric(row$Upper)), c(10, 20))
+
+  # The model: on the range's lower edge.  The update: a larger Vmax, and a
+  # level that stays below the range on 300 mg a day
+  expect_equal(level(DT, c(20, 90)), c(10.72, 10.83), tolerance = 0.003)
+  fit <- fitted()
+  expect_equal(c(fit$clearance, fit$volume), c(1.152, 1.006), tolerance = 0.005)
+  expect_equal(level(DT, c(20, 90), fit), c(8.30, 8.31), tolerance = 0.003)
+
+  # What the factor is applied to: Vmax, about 520 mg of phenytoin a day in
+  # the model's man and about 600 in this patient; a 300 mg extended capsule
+  # holds 276 mg of phenytoin (the sodium salt, x0.92)
+  mm <- build(DT)$phenytoin$PK$michaelisMenten
+  if (is.null(mm)) mm <- getDrugPK("phenytoin", p$weight, p$height, p$age, p$sex)$michaelisMenten
+  vmax <- mm$vmax * MINS_PER_DAY
+  expect_equal(vmax, 521, tolerance = 0.005)
+  expect_equal(vmax * fit$clearance, 600, tolerance = 0.005)
+  acid <- mm$saltFactor[["default"]]
+  expect_equal(300 * acid, 276, tolerance = 0.002)
+  expect_equal(round(100 * c(300, 400) * acid / (vmax * fit$clearance)), c(46, 61))
+
+  # No schedule for saturable elimination: the next dose is tried by hand
+  expect_match(tdmScheduleDrugProblem("phenytoin", build(DT)$phenytoin),
+               "its elimination saturates", fixed = TRUE)
+  raised <- function(dose) rbind(DT, data.frame(Drug = "phenytoin", Time = 28 * MINS_PER_DAY,
+                                                Dose = dose, Units = "mg PO ER qd"))
+  # 400 mg from day 28: a third more drug, nearly double the level, slowly;
+  # and the model's typical patient carried above the range
+  four <- level(raised(400), c(35, 42, 56, 90), fit)
+  expect_equal(four, c(13.52, 14.65, 15.15, 15.22), tolerance = 0.003)
+  expect_gt(four[4] / level(DT, 90, fit), 1.8)
+  # nine tenths of the rise from 8.3 takes two weeks
+  rise <- (four - 8.31) / (four[4] - 8.31)
+  expect_lt(rise[1], 0.9)
+  expect_gt(rise[2], 0.9)
+  expect_equal(level(raised(400), 90), 22.64, tolerance = 0.003)
+  # 500 mg: past 20 within a week, 24 after two, past 30 and still rising
+  five <- level(raised(500), c(35, 42, 83, 90), fit)
+  expect_equal(five[c(1, 2, 4)], c(20.04, 24.24, 30.51), tolerance = 0.003)
+  expect_gt(five[4], five[3])
+  expect_gt(five[4] - four[4], 2 * (four[4] - 8.31))
+  # 360 mg: inside the range
+  expect_equal(level(raised(360), 90, fit), 11.90, tolerance = 0.003)
+
+  # Try next: the level counting for more hardly moves the estimate
+  expect_equal(fitted(residualVariability = 5)$clearance, 1.175, tolerance = 0.005)
+})
+
 test_that("the search finds the minimum of a sum of squares, within its bounds", {
   # Rosenbrock's valley as residuals: the minimum, 0, at (1, 1)
   fit <- bayesianSearch(function(p) c(10 * (p[2] - p[1]^2), 1 - p[1]),
