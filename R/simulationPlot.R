@@ -1509,9 +1509,10 @@ simulationPlot <- function(
     shown[gas] <- unname(gasStrips[wrap[gas]])
     wrapStripLabel(shown, stripLineChars(panelPx))
   }
+  stripsShown <- stripLabel(as.character(unique(plotTable$Wrap)))
   stripSize <- stripTextSize(
-    stripLabel(as.character(unique(plotTable$Wrap))),
-    yAxisHeight, aspect, plotWidth - thresholdLabelPx)
+    stripsShown, yAxisHeight, aspect,
+    plotWidth - thresholdLabelPx - stripExtraLinesPx(stripsShown))
   height <- yAxisHeight * nFacets + 50
   # The panel height is bounded (MAX_YAXIS_HEIGHT) but the panels add up, and
   # a plot too tall for the graphics device failed while being drawn, as a
@@ -1931,6 +1932,24 @@ stripTextSize <- function(labels, yAxisHeight, aspect, plotWidth) {
   fitPx <- 0.95 * panelPx / (longest * STRIP_CHAR_EM)
   # At renderPlot()'s 72 dpi a pixel is a point
   min(STRIP_TEXT_MAX_SIZE, max(STRIP_TEXT_MIN_SIZE, fitPx))
+}
+
+#' The width, px, that strips of more than two lines take from the panels
+#'
+#' PLOT_FURNITURE_PX was measured with strips of two lines.  The strips share
+#' one column, as wide as the strip with the most lines, so each line past the
+#' second narrows every panel, and with the fixed aspect ratio shortens it:
+#' an inhaled agent's strip with both of its lines drawn ("Sevoflurane %",
+#' "(End-tidal,", "VRG and Brain)"), or a name broken by wrapStripLabel().
+#' simulationPlot() takes this from the width it hands stripTextSize(), so the
+#' strips' text is made small enough for the shorter panels.
+#' @param labels the strip labels as drawn, lines separated by "\n"
+#' @returns pixels, 0 where no strip has more than two lines
+#' @noRd
+stripExtraLinesPx <- function(labels) {
+  lines <- lengths(strsplit(as.character(labels), "\n", fixed = TRUE))
+  extra <- max(c(lines, 0L), na.rm = TRUE) - STRIP_LINES_MEASURED
+  max(extra, 0) * STRIP_EXTRA_LINE_EM * STRIP_TEXT_MAX_SIZE
 }
 
 #' The height of simulationPlot()'s panels, px, as stripTextSize() estimates

@@ -15,9 +15,9 @@ litres in the engine's unit per litre STPD
 \description{
 Oxygen consumption and carbon dioxide production are STPD volumes by
 convention (0 C, 760 mmHg, dry).  The engine counts gas in the alveoli at
-body temperature, and its unit of tension, 1\% of a standard atmosphere (760 mmHg), is
-\code{GAS_ALVEOLAR_TORR / 100} = 7.13 mmHg, the dry share of that
-atmosphere.  One litre STPD is therefore
+body temperature, and its unit of tension is 1\% of the dry share of a
+standard atmosphere, 760 - 47 = 713 mmHg:
+\code{GAS_ALVEOLAR_TORR / 100} = 7.13 mmHg.  One litre STPD is therefore
 \code{(760 / 713) (273.15 + T) / 273.15} litres there: 1.2103 at 37 C.  Its
 counterpart in mmHg and mL is the textbooks' 0.863 in
 \code{PACO2 = 0.863 VCO2 / VA}: 760 x 310.15 / 273.15 / 1000.

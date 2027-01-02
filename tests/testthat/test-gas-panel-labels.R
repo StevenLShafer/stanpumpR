@@ -96,6 +96,40 @@ test_that("with the default line types the sevoflurane panel says it is the vess
 })
 
 
+test_that("a strip of three lines has the strips' text allow for the shorter panels", {
+  # The strips share one column, as wide as the strip with the most lines, so
+  # the agent's third line narrows every panel, and with the fixed aspect
+  # ratio shortens it: on the preview of the first version of this label the
+  # wash-in's panels were 9.5 px shorter and "MAC equivalents" lost its ends.
+  expect_equal(stripExtraLinesPx(c("propofol\n(mcg/ml)", "MAC equivalents\n(age-adjusted)")), 0)
+  expect_equal(stripExtraLinesPx("% MEAC"), 0)
+  expect_equal(stripExtraLinesPx(character(0)), 0)
+  expect_equal(stripExtraLinesPx(c("a\n(b)", "Sevoflurane %\n(End-tidal,\nVRG and Brain)")),
+               STRIP_EXTRA_LINE_EM * STRIP_TEXT_MAX_SIZE)
+  expect_equal(stripExtraLinesPx("a\nb\nc\nd"), 2 * STRIP_EXTRA_LINE_EM * STRIP_TEXT_MAX_SIZE)
+  # at least the width such a line was measured to take, 1.08 em
+  expect_gte(STRIP_EXTRA_LINE_EM, 1.08)
+
+  drugs <- labelEntries()
+  size <- function(p) p$plotObject$theme$strip.text.y$size
+  one <- labelPlot(drugs, width = 584, yAxisHeight = 200)
+  both <- labelPlot(drugs, plasma = "dashed", width = 584, yAxisHeight = 200)
+  # the default strips, of two lines, are as they were
+  expect_equal(size(one), stripTextSize(stripsOf(one), 200, 200 / 384, 584))
+  # with the third line the text is smaller, by what a plot narrower by that
+  # line would give the same strips
+  expect_lt(size(both), size(one))
+  expect_equal(size(both),
+               stripTextSize(stripsOf(both), 200, 200 / 384,
+                             584 - STRIP_EXTRA_LINE_EM * STRIP_TEXT_MAX_SIZE))
+  # and never more than it was without the allowance
+  expect_lt(size(both), stripTextSize(stripsOf(both), 200, 200 / 384, 584))
+  # a plot wide enough that the strips fit at full size either way keeps it
+  expect_equal(size(labelPlot(drugs, plasma = "dashed", width = 1100, yAxisHeight = 200)),
+               STRIP_TEXT_MAX_SIZE)
+})
+
+
 test_that("an intravenous drug's strip, and a normalized gas panel's, are as they were", {
   drugs <- labelEntries()
   iv <- simulateDrugsWithCovariates(
