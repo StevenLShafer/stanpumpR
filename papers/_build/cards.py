@@ -168,26 +168,39 @@ def take_run_lock(path, record, judged=None, wait=30):
 def release_run_lock(path, record, wait=30):
     """Give up the run lock at `path`, but only while it still holds exactly `record`.
 
-    Reading the lock and then removing it by pathname are two operations, and the lock may be replaced
-    between them: another computer takes over one older than the caller's foreign-hours rule and Google
-    Drive delivers the replacement, so a bare os.remove() can delete a SUCCESSOR's lock and leave that
-    run with no protection at all (CodeRabbit, PR #1514).  Under the same OS gate take_run_lock() uses,
-    the file is read again and removed only while it is still the text this caller wrote -- which is
-    `json.dumps(record)`, since that is what take_run_lock() created it with.  Returns True when the
-    lock was removed, False when it was another's, already gone, or the gate stayed busy."""
-    import json
+    The lock is TAKEN ASIDE first (os.replace, atomic) and only then read, because reading it by path
+    and then removing it by path are two operations and the file can be rewritten in between.  The OS
+    gate cannot stop that: _gate_path() puts the gate in this computer's temp directory, so it
+    serialises copies HERE and the Google Drive client is not a participant -- Drive can deliver
+    another computer's lock, taken over under the caller's foreign-hours rule, in that window, and a
+    bare os.remove() then deletes the SUCCESSOR's lock and leaves that run unprotected.  CodeRabbit
+    raised this on PR #1514, first against the read-then-remove form and then correctly against the
+    gate itself; it is reproducible, by replacing the file between the read and the removal.
+
+    Once the file has been moved aside, this copy holds the only reference to those bytes, so in the
+    ordinary case -- the lock is ours -- there is no window left at all: the bytes removed are the
+    bytes inspected.  When it turns out to be a successor's, it is put back exactly as it was.  What
+    remains, and is accepted: between taking it aside and putting it back the path is briefly free, so
+    a lock created in that moment is overwritten by the restore.  Reaching it needs a takeover to have
+    happened already and a second lock to arrive inside those microseconds, and the restore leaves the
+    successor's own lock in place, so the run that holds the lock still has one.  Returns True when
+    this copy's lock was removed, False when it was another's, already gone, or the gate stayed busy.
+    """
+    import json, socket
     gate = _hold_gate(path, wait)
     if gate is None:
         return False
+    aside = "%s.release.%d.%s.tmp" % (path, os.getpid(), socket.gethostname())
     try:
         try:
-            now = open(path, encoding="utf-8", errors="replace").read()
+            os.replace(path, aside)       # atomic: those bytes are now this copy's alone
         except OSError:
             return False                  # already gone: nothing of ours to give up
-        if now != json.dumps(record):
-            return False                  # a successor's lock, or one rewritten since: leave it
-        os.remove(path)
-        return True
+        if open(aside, encoding="utf-8", errors="replace").read() == json.dumps(record):
+            os.remove(aside)
+            return True
+        os.replace(aside, path)           # a successor's lock: put it back as it was
+        return False
     finally:
         _release_gate(gate)
 
