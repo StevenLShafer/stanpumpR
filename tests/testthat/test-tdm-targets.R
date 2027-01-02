@@ -209,6 +209,9 @@ test_that("TDMEngineR offers a drug with a recorded target, and shades no range 
   expect_identical(vapply(edition$examples, function(x) x$id, character(1)),
                    "vancomycin-auc-guided")
   expect_identical(edition$unit, "days")
+  # the page that offers every drug promises a range only where there is one
+  expect_match(paste(tdmEngineEdition()$intro, collapse = ""),
+               "the levels and, where the drug has one, the therapeutic range.", fixed = TRUE)
   # a drug with a range still says so
   expect_match(paste(tdmEngineDrugEdition("tacrolimus")$intro, collapse = ""),
                "the levels and the therapeutic range.", fixed = TRUE)
@@ -247,4 +250,154 @@ test_that("the page draws vancomycin without a band and its schedule form opens 
   expect_identical(seed$target$metric, "auc24")
   expect_equal(c(seed$target$value, seed$target$lower, seed$target$upper), c(500, 400, 600))
   expect_null(tdmEngineScheduleEligibility(fitted, "vancomycin"))
+})
+
+test_that("a default target's numbers are kept to the reading they are for", {
+  # A target is a number and what it is read as, together (R/tdm-schedule.R).
+  # Vancomycin's 500 is an area over 24 hours; left in the fields with the
+  # reading changed to a trough, the tool wrote 36,750 mg twice a day for a
+  # trough of 500 mcg/mL (Devin's review of PR 1510, reproduced first).
+  defaults <- getDrugDefaultsGlobal()
+  vancomycin <- tdmScheduleShownTarget(tdmScheduleTargetDefault("vancomycin", defaults))
+  expect_identical(vancomycin$metric, "auc24")
+  expect_identical(vancomycin$shown, c(value = "500", lower = "400", upper = "600"))
+  untouched <- list("500", "400", "600")
+  blank <- c(value = "", lower = "", upper = "")
+
+  # the kinds of quantity a target can be
+  expect_identical(unname(TDM_SCHEDULE_METRICS),
+                   c("curve", "trough", "after", "average", "auc24", "auc"))
+  expect_identical(vapply(unname(TDM_SCHEDULE_METRICS), tdmScheduleMetricKind, character(1),
+                          USE.NAMES = FALSE),
+                   c("concentration", "concentration", "concentration", "concentration",
+                     "auc24", "auc"))
+  for (odd in list(NULL, NA_character_, 7, c("auc", "auc24"), "", "peak"))
+    expect_identical(tdmScheduleMetricKind(odd), "concentration")
+
+  # When the reading changes to another kind, the untouched default is emptied
+  for (other in c("curve", "trough", "after", "average", "auc"))
+    expect_identical(tdmScheduleTargetOnMetric(other, untouched, vancomycin), blank, info = other)
+  expect_null(tdmScheduleTargetOnMetric("auc24", untouched, vancomycin))
+  # as the browser may send the same numbers
+  expect_identical(tdmScheduleTargetOnMetric("trough", list(" 500 ", "400.0", "6e2"), vancomycin),
+                   blank)
+  # what the user typed is left alone
+  for (typed in list(list("15", "", ""), list("15", "400", "600"), list("500", "", ""),
+                     list("500", "400", "650")))
+    expect_null(tdmScheduleTargetOnMetric("trough", typed, vancomycin))
+  # back at the default's reading with nothing typed, the default again
+  expect_identical(tdmScheduleTargetOnMetric("auc24", list("", "", ""), vancomycin),
+                   vancomycin$shown)
+  expect_null(tdmScheduleTargetOnMetric("trough", list("", "", ""), vancomycin))
+  expect_null(tdmScheduleTargetOnMetric("auc24", list("450", "", ""), vancomycin))
+
+  # Suggest refuses any of the default's numbers under a reading of another
+  # kind, whatever the page did with the fields
+  refusal <- tdmScheduleCarriedTarget("trough", untouched, vancomycin)
+  expect_match(refusal, paste("for a target read as area under the curve over 24 hours. Read as",
+                              "trough before each dose they are a different quantity"),
+               fixed = TRUE)
+  for (carried in list(list("500", "", ""), list("15", "400", "600"), list("15", "", "600"),
+                       list("15", "400", ""), list(" 500.0 ", "", "")))
+    for (other in c("curve", "trough", "after", "average", "auc"))
+      expect_false(is.null(tdmScheduleCarriedTarget(other, carried, vancomycin)),
+                   info = paste(other, paste(carried, collapse = "/")))
+  # its own numbers, or the default's own reading, pass
+  expect_null(tdmScheduleCarriedTarget("trough", list("15", "10", "20"), vancomycin))
+  expect_null(tdmScheduleCarriedTarget("trough", list("15", "", ""), vancomycin))
+  expect_null(tdmScheduleCarriedTarget("auc24", untouched, vancomycin))
+  # what a browser can send in a field's place is read, never an error, and
+  # read as the dialog reads it: a field that is not one string is blank
+  # (tdmScheduleNumber()), so there is no number in it to carry
+  for (odd in list(list(NULL, NULL, NULL), list(c("500", "1"), list(), NA), list("", "", ""),
+                   list(500, 400, 600))) {
+    expect_null(tdmScheduleCarriedTarget("trough", odd, vancomycin))
+    expect_true(all(is.na(vapply(odd, tdmScheduleNumber, numeric(1)))))
+  }
+
+  # A concentration range: its numbers are the user's to judge between
+  # concentration readings, as they were, and are no area
+  tacrolimus <- tdmScheduleShownTarget(tdmScheduleTargetDefault("tacrolimus", defaults))
+  expect_identical(tacrolimus$shown, c(value = "7.5", lower = "4", upper = "11"))
+  range <- list("7.5", "4", "11")
+  for (reading in c("curve", "trough", "after", "average")) {
+    expect_null(tdmScheduleTargetOnMetric(reading, range, tacrolimus), info = reading)
+    expect_null(tdmScheduleCarriedTarget(reading, range, tacrolimus), info = reading)
+  }
+  for (area in c("auc24", "auc")) {
+    expect_identical(tdmScheduleTargetOnMetric(area, range, tacrolimus), blank, info = area)
+    expect_match(tdmScheduleCarriedTarget(area, range, tacrolimus),
+                 "for a target read as trough before each dose", fixed = TRUE, info = area)
+  }
+
+  # A drug with no default has nothing to empty, put back or refuse
+  none <- tdmScheduleShownTarget(tdmScheduleTargetDefault("posaconazole", defaults))
+  expect_identical(none$shown, blank)
+  expect_null(tdmScheduleTargetOnMetric("auc24", list("", "", ""), none))
+  expect_null(tdmScheduleTargetOnMetric("trough", list("1", "", ""), none))
+  expect_null(tdmScheduleCarriedTarget("auc24", list("1", "", ""), none))
+  expect_null(tdmScheduleCarriedTarget("trough", untouched, NULL))
+
+  # The sentence under the numbers is shown only for a reading of their kind
+  expect_identical(tdmScheduleKindCondition("tdmSchMetric", "auc24"),
+                   "['auc24'].indexOf(input.tdmSchMetric) >= 0")
+  expect_identical(tdmScheduleKindCondition("m", "trough"),
+                   "['curve','trough','after','average'].indexOf(input.m) >= 0")
+})
+
+test_that("TDMEngineR's Suggest refuses vancomycin's area read as a trough", {
+  s <- helpScenarioById("vancomycin-auc-guided")
+  p <- s$patient
+  day <- MINS_PER_DAY
+  shiny::testServer(tdmEngineServer, {
+    session$setInputs(
+      tdmDrug = "vancomycin", tdmWeight = p$weight, tdmHeight = p$height, tdmAge = p$age,
+      tdmSex = p$sex, tdmAdjustToFFM = TRUE, tdmUnit = "days",
+      tdmPkCV = BAYES_PK_VARIABILITY_DEFAULT, tdmVolCV = BAYES_VOLUME_VARIABILITY_DEFAULT,
+      tdmResCV = BAYES_RESIDUAL_VARIABILITY_DEFAULT,
+      tdmDoses = list(rows = list(list("0", "1000", "mg bid"))),
+      tdmLevels = list(rows = Map(function(t, c) list(as.character(t / day), as.character(c)),
+                                  s$measurements$Time, s$measurements$Concentration)))
+    seed <- tdmEngineScheduleDefaults(fit(), "vancomycin", doseTable(), observations(),
+                                      maximum(), getDrugDefaultsGlobal())
+    expect_identical(seed$target$metric, "auc24")
+    # the form: the sentence under the numbers is tied to the area's reading
+    form <- as.character(tdmEngineScheduleForm(seed, fit()$drugs$vancomycin, numeric(0),
+                                               timeFormat("days", "relative"), NULL, "mcg/ml"))
+    expect_match(form, "[&#39;auc24&#39;].indexOf(input.tdmSchMetric) &gt;= 0", fixed = TRUE)
+    expect_match(form, "A recorded target, not a therapeutic range", fixed = TRUE)
+    entries <- function(metric, target, lower, upper)
+      session$setInputs(
+        tdmSchStart = as.character(seed$start / day), tdmSchUnits = seed$units,
+        tdmSchLevels = as.character(seed$levels),
+        tdmSchMaintenance = as.character(seed$maintenance / day),
+        tdmSchMetric = metric, tdmSchAfter = "", tdmSchAucFrom = "",
+        tdmSchTarget = target, tdmSchLower = lower, tdmSchUpper = upper,
+        tdmSchReachBy = as.character(seed$start / day),
+        tdmSchHoldTo = as.character(seed$holdTo / day),
+        tdmSchCourse = FALSE, tdmSchStep = as.character(seed$step), tdmSchMax = "",
+        tdmSchChange = as.character(TDM_SCHEDULE_CHANGE_COST))
+    clicks <- 0
+    suggest <- function() {
+      clicks <<- clicks + 1
+      session$setInputs(tdmSchSuggest = clicks)
+      scheduleSuggestion()
+    }
+    # as the dialog opens: the area over 24 hours, and a schedule
+    entries("auc24", "500", "400", "600")
+    opened <- suggest()
+    expect_false(is.null(opened))
+    expect_equal(opened$result$rows$Dose, 750)
+    # the reading changed, the numbers left: no schedule, whole or in part
+    for (left in list(c("500", "400", "600"), c("500", "", ""), c("15", "400", "600"))) {
+      entries("trough", left[1], left[2], left[3])
+      expect_null(suggest(), info = paste(left, collapse = "/"))
+    }
+    # a trough of its own is a schedule again
+    entries("trough", "15", "10", "20")
+    own <- suggest()
+    expect_false(is.null(own))
+    expect_identical(own$entries$target$metric, "trough")
+    expect_lt(max(own$result$rows$Dose), 3000)
+  })
 })

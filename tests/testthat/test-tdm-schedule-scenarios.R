@@ -264,6 +264,28 @@ test_that("the vancomycin AUC24 teaching scenario gives the numbers its page quo
     nextLevel <- text(output$tdmScheduleNextLevelText$html)
     expect_match(nextLevel, "at 2.75, the middle of a dosing interval", fixed = TRUE)
     expect_match(nextLevel, "predicts 20.2 mcg/ml", fixed = TRUE)
+
+    # The recorded numbers are the area's.  Left in the fields with the
+    # reading changed to a trough they were a trough of 500 mcg/mL, for which
+    # the tool wrote 36,750 mg twice a day (Devin's review of PR 1510): they
+    # are refused, whole or in part, and the sentence under them is shown
+    # only for the area's reading
+    session$setInputs(tdmScheduleNextLevel = FALSE)
+    expect_match(as.character(output$tdmScheduleForm$html),
+                 "[&#39;auc24&#39;].indexOf(input.tdmScheduleMetric) &gt;= 0", fixed = TRUE)
+    resuggest <- function(...) {
+      session$setInputs(...)
+      session$setInputs(tdmScheduleSuggest = sample(1e6, 1))
+      text(output$tdmScheduleResult$html)
+    }
+    # (a refused Suggest leaves no result at all)
+    expect_false(any(grepl("From ", resuggest(tdmScheduleMetric = "trough"), fixed = TRUE)))
+    expect_false(any(grepl("From ", resuggest(tdmScheduleTarget = "15"), fixed = TRUE)))
+    # a trough of its own, with its own band, is a schedule again
+    own <- resuggest(tdmScheduleLower = "10", tdmScheduleUpper = "20")
+    expect_match(own, "From 2.5: ", fixed = TRUE)
+    expect_match(own, "the trough before each dose", fixed = TRUE)
+    expect_false(grepl("36750", own, fixed = TRUE))
   })
 })
 

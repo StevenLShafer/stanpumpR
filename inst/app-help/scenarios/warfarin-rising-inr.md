@@ -30,9 +30,9 @@ In the dose table, add a row for `warfarin` at time **14** with dose **4** and u
 ## Try next
 
 - Change the new row's dose from 4 to **3**. The fitted INR falls to 2.1 a week later and to 1.9 by four weeks, below the target: too large a cut. The INR is not in proportion to the dose, which is why the schedule tool does not take it.
-- Delete the day-14 INR from the measurements (right-click its row). With four INRs the clearance is 0.84 times the model's and the darker line ends at 3.0 on 5 mg a day; typing 3.2 back in moves it to 0.79 and 3.2.
-- Delete the 4 mg row, press **Apply Changes**, and move **Within-patient variability** from 23% down to 10%. Each INR now counts for more against the model: the clearance becomes 0.75 times the model's, and the darker line reaches 3.4 by four weeks, closer to the 3.6 the measurements came from.
-- Change **VKORC1** in the Patient Profile from GA to **AA**, the most sensitive genotype and the one stanpumpR assumes for a patient who has not been genotyped. The model alone now predicts an INR of 4.3, above every measurement, so the same five INRs are read the other way, as a clearance 1.19 times the model's, and the darker line ends at 3.3. The update corrects whatever model it is given, which is why the genotype belongs in the Patient Profile when it is known.
+- Delete the row you added at day 14 and press **Apply Changes**, so that the plot is 5 mg a day throughout again; the next three exercises are on that dose. Then delete the day-14 INR from the measurements (right-click its row). With four INRs the clearance is 0.84 times the model's and the darker line ends at 3.0; typing 3.2 back in at day 14 moves it to 0.79 and 3.2.
+- With all five INRs in place, move **Within-patient variability** from 23% down to 10%. Each INR now counts for more against the model: the clearance becomes 0.75 times the model's, and the darker line reaches 3.4 by four weeks, closer to the 3.6 the measurements came from.
+- Put **Within-patient variability** back at 23%, and change **VKORC1** in the Patient Profile from GA to **AA**, the most sensitive genotype and the one stanpumpR assumes for a patient who has not been genotyped. The model alone now predicts an INR of 4.3, above every measurement, so the same five INRs are read the other way, as a clearance 1.19 times the model's, and the darker line ends at 3.3. The update corrects whatever model it is given, which is why the genotype belongs in the Patient Profile when it is known.
 
 ## Background
 

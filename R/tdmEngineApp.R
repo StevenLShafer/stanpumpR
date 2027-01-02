@@ -110,8 +110,8 @@
 #                 estimate
 tdmEngineEdition <- function(name = "TDMEngineR", drug = NULL,
                              intro = c("Enter the drug, the patient, the doses given and the levels measured. ",
-                                       "The plot shows the model's prediction, this patient's, the levels and the ",
-                                       "therapeutic range."),
+                                       "The plot shows the model's prediction, this patient's, the levels and, ",
+                                       "where the drug has one, the therapeutic range."),
                              units = names(TIME_UNITS), unit = "hours",
                              lengths = NULL, longest = BAYES_MAX_TIME, ahead = 0,
                              patient = list(weight = 70, height = 170, age = 40),
@@ -747,8 +747,10 @@ tdmEngineScheduleForm <- function(seed, entry, levels, format, reference, concUn
                                         tdmScheduleShown(seed$target$value))),
       shiny::column(4, shiny::textInput("tdmSchLower", "Band bottom", tdmScheduleShown(seed$target$lower))),
       shiny::column(4, shiny::textInput("tdmSchUpper", "Band top", tdmScheduleShown(seed$target$upper)))),
+    # said only while the reading is of the kind the numbers are for
     if (!is.null(tdmScheduleTargetNote(seed$target)))
-      shiny::tags$p(class = "small text-muted", tdmScheduleTargetNote(seed$target)),
+      shiny::conditionalPanel(tdmScheduleKindCondition("tdmSchMetric", seed$target$metric),
+        shiny::tags$p(class = "small text-muted", tdmScheduleTargetNote(seed$target))),
     pair(shiny::textInput("tdmSchReachBy", label("Reach the target by"), time(seed$reachBy)),
          shiny::textInput("tdmSchHoldTo", label("Hold it to"), time(seed$holdTo))),
     shiny::checkboxInput("tdmSchCourse",
@@ -1836,6 +1838,12 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     if (!is.null(unreadable))
       return(paste0(unreadable, " could not be read: enter a number, such as 1600, ",
                     "with no commas or units."))
+    # A default's number under a reading of another kind is refused, whatever
+    # the page did with the fields
+    carried <- tdmScheduleCarriedTarget(
+      metric, list(input$tdmSchTarget, input$tdmSchLower, input$tdmSchUpper),
+      defaultTarget(drug()))
+    if (!is.null(carried)) return(carried)
     c(times, list(
       drug = drug(),
       units = asScalarString(input$tdmSchUnits),
@@ -1893,7 +1901,22 @@ tdmEngineServer <- function(input, output, session, stanpumpRUrl = "https://stan
     shiny::updateTextInput(session, "tdmSchTarget",
                            label = paste0("Target (", concUnitsOf(d),
                                           if (area) " \u00D7 h" else "", ")"))
+    # The default's numbers belong to the default's reading: under a reading
+    # of another kind they are emptied, and put back with it (R/tdm-schedule.R,
+    # "A target is a number and what it is read as, together")
+    fields <- tdmScheduleTargetOnMetric(
+      asScalarString(input$tdmSchMetric),
+      list(input$tdmSchTarget, input$tdmSchLower, input$tdmSchUpper), defaultTarget(d))
+    if (!is.null(fields)) {
+      shiny::updateTextInput(session, "tdmSchTarget", value = fields[["value"]])
+      shiny::updateTextInput(session, "tdmSchLower", value = fields[["lower"]])
+      shiny::updateTextInput(session, "tdmSchUpper", value = fields[["upper"]])
+    }
   })
+
+  # The drug's default target as the form shows it
+  defaultTarget <- function(d)
+    tdmScheduleShownTarget(tdmScheduleTargetDefault(d, defaults))
 
   shiny::observeEvent(input$tdmSchSuggest, {
     scheduleSuggestion(NULL)

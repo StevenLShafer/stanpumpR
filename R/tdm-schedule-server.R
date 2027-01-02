@@ -311,7 +311,24 @@ tdmScheduleServer <- function(input, output, session, app)
     area <- isTRUE(asScalarString(input$tdmScheduleMetric) %in% c("auc", "auc24"))
     updateTextInput(session, "tdmScheduleTarget",
                     label = paste0("Target (", units, if (area) " \u00D7 h" else "", ")"))
+    # The default's numbers belong to the default's reading: under a reading
+    # of another kind they are emptied, and put back with it (R/tdm-schedule.R,
+    # "A target is a number and what it is read as, together")
+    fields <- tdmScheduleTargetOnMetric(
+      asScalarString(input$tdmScheduleMetric),
+      list(input$tdmScheduleTarget, input$tdmScheduleLower, input$tdmScheduleUpper),
+      defaultTarget(drug))
+    if (!is.null(fields)) {
+      updateTextInput(session, "tdmScheduleTarget", value = fields[["value"]])
+      updateTextInput(session, "tdmScheduleLower", value = fields[["lower"]])
+      updateTextInput(session, "tdmScheduleUpper", value = fields[["upper"]])
+    }
   })
+
+  # The drug's default target as the form shows it (tdmScheduleDefaults()
+  # takes it from the drug and the session's Drug Library alone)
+  defaultTarget <- function(drug)
+    tdmScheduleShownTarget(tdmScheduleTargetDefault(drug, isolate(app$drugDefaults())))
 
   # The form is built when the dialog is shown and when the drug chosen in it
   # changes, and at no other time.  Everything else it shows (the time format,
@@ -389,8 +406,10 @@ tdmScheduleServer <- function(input, output, session, app)
         column(4, textInput("tdmScheduleLower", "Band bottom", tdmScheduleShown(d$target$lower))),
         column(4, textInput("tdmScheduleUpper", "Band top", tdmScheduleShown(d$target$upper)))
       ),
+      # said only while the reading is of the kind the numbers are for
       if (!is.null(tdmScheduleTargetNote(d$target)))
-        tags$p(class = "small text-muted", tdmScheduleTargetNote(d$target)),
+        conditionalPanel(tdmScheduleKindCondition("tdmScheduleMetric", d$target$metric),
+                         tags$p(class = "small text-muted", tdmScheduleTargetNote(d$target))),
       pair(textInput("tdmScheduleReachBy", label("Reach the target by"), time(d$reachBy)),
            textInput("tdmScheduleHoldTo", label("Hold it to"), time(d$holdTo))),
       # A course of chemotherapy ends; a prescription runs on.  Ticked when the
@@ -458,6 +477,12 @@ tdmScheduleServer <- function(input, output, session, app)
     if (!is.null(unreadable))
       return(paste0(unreadable, " could not be read: enter a number, such as 1600, ",
                     "with no commas or units."))
+    # A default's number under a reading of another kind is refused, whatever
+    # the page did with the fields
+    carried <- tdmScheduleCarriedTarget(
+      metric, list(input$tdmScheduleTarget, input$tdmScheduleLower, input$tdmScheduleUpper),
+      defaultTarget(asScalarString(input$tdmScheduleDrug)))
+    if (!is.null(carried)) return(carried)
     c(times, list(
       drug = asScalarString(input$tdmScheduleDrug),
       units = asScalarString(input$tdmScheduleUnits),

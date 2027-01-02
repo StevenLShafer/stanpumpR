@@ -1345,6 +1345,113 @@ tdmScheduleTargetNote <- function(target)
   paste0("From the therapeutic range: ", target$source, ".")
 }
 
+# ---- A target is a number and what it is read as, together ----------------
+#
+# A dialog opens with the drug's default target in its three fields (the
+# target and its band) and with the reading those numbers are for.  The
+# reading is a menu beside them, and the numbers are not the menu's to keep:
+# 500 is vancomycin's area under the curve over 24 hours, in mcg/mL x h, and
+# left in the fields with the reading changed to a trough it is a trough of
+# 500 mcg/mL, for which the tool wrote 36,750 mg twice a day (Devin's review
+# of PR 1510, 2027-01-02, reproduced in stanpumpR's dialog; the mirror,
+# tacrolimus's trough of 7.5 ng/mL left as an area, was there before and is
+# the case the schedule endpoint's rule was written for, PR 1469).  So:
+#
+#   - when the reading changes to another KIND of quantity
+#     (tdmScheduleMetricKind()) the fields still holding the default's numbers
+#     are emptied, and the sentence saying where the numbers came from is
+#     hidden; changed back with nothing typed, they are put back
+#     (tdmScheduleTargetOnMetric(), tdmScheduleKindCondition());
+#   - Suggest refuses a default's number under a reading of another kind,
+#     whatever the page did (tdmScheduleCarriedTarget()): the emptying is the
+#     browser's, a round trip after the menu changed, and every value from a
+#     browser is untrusted.
+#
+# Readings of one kind (a trough, an interval's average, the whole curve)
+# share units, and a number moved between them is the user's to judge, as it
+# was: the fields are left as they are.
+
+# What kind of quantity a target read as `metric` is: a concentration (the
+# curve, a trough, a time after each dose, an interval's average), a
+# maintenance regimen's area over 24 hours, or a course's area
+tdmScheduleMetricKind <- function(metric)
+{
+  metric <- if (is.character(metric) && length(metric) == 1 && !is.na(metric)) metric else ""
+  if (metric %in% c("auc", "auc24")) metric else "concentration"
+}
+
+# A default target as a dialog shows it: its reading, and the three strings
+# its fields open with ("" for none), named value, lower and upper
+tdmScheduleShownTarget <- function(target)
+{
+  list(metric = target$metric,
+       shown = c(value = tdmScheduleShown(target$value), lower = tdmScheduleShown(target$lower),
+                 upper = tdmScheduleShown(target$upper)))
+}
+
+# The three fields as the browser sent them, each one string
+tdmScheduleEnteredTarget <- function(entered)
+{
+  one <- function(x) if (is.null(x)) "" else trimws(asScalarString(x))
+  entered <- as.list(entered)
+  c(value = one(entered[[1]]), lower = one(entered[[2]]), upper = one(entered[[3]]))
+}
+
+# Do a field and a default hold the same number?  (A blank default is never
+# carried: there was nothing to carry.)
+tdmScheduleSameNumber <- function(entered, shown)
+{
+  a <- suppressWarnings(as.numeric(entered))
+  b <- suppressWarnings(as.numeric(shown))
+  nzchar(shown) & ((is.finite(a) & is.finite(b) & abs(a - b) <= 1e-9 * pmax(1, abs(b))) |
+                     entered == shown)
+}
+
+# What the three fields should hold once the reading is `metric`: NULL to
+# leave them, or the three strings to set.  `entered` is what they hold
+# (value, lower, upper) and `default` the dialog's default
+# (tdmScheduleShownTarget()).
+tdmScheduleTargetOnMetric <- function(metric, entered, default)
+{
+  if (is.null(default) || !nzchar(default$shown[["value"]])) return(NULL)
+  entered <- tdmScheduleEnteredTarget(entered)
+  same <- identical(tdmScheduleMetricKind(metric), tdmScheduleMetricKind(default$metric))
+  # the default's numbers under a reading of another kind: emptied
+  if (!same && all(tdmScheduleSameNumber(entered, default$shown) | !nzchar(default$shown)) &&
+      all(nzchar(entered) == nzchar(default$shown)))
+    return(c(value = "", lower = "", upper = ""))
+  # back to the default's kind with nothing typed: the default again
+  if (same && !any(nzchar(entered))) return(default$shown)
+  NULL
+}
+
+# The sentence that refuses a default's number under a reading of another
+# kind, or NULL
+tdmScheduleCarriedTarget <- function(metric, entered, default)
+{
+  if (is.null(default) || !nzchar(default$shown[["value"]])) return(NULL)
+  if (identical(tdmScheduleMetricKind(metric), tdmScheduleMetricKind(default$metric))) return(NULL)
+  entered <- tdmScheduleEnteredTarget(entered)
+  if (!any(tdmScheduleSameNumber(entered, default$shown))) return(NULL)
+  label <- function(m) {
+    name <- names(TDM_SCHEDULE_METRICS)[match(m, TDM_SCHEDULE_METRICS)]
+    if (is.na(name)) "another reading" else paste0(tolower(substr(name, 1, 1)), substring(name, 2))
+  }
+  paste0("The target and band shown are the ones the dialog opened with, for a target read as ",
+         label(default$metric), ". Read as ", label(metric),
+         " they are a different quantity: enter the target and band for that reading.")
+}
+
+# The JavaScript condition, for a conditionalPanel, that the reading chosen
+# in the menu `inputId` is of the same kind as `metric`
+tdmScheduleKindCondition <- function(inputId, metric)
+{
+  kind <- tdmScheduleMetricKind(metric)
+  same <- unname(TDM_SCHEDULE_METRICS)[vapply(unname(TDM_SCHEDULE_METRICS), function(m)
+    identical(tdmScheduleMetricKind(m), kind), logical(1))]
+  paste0("[", paste0("'", same, "'", collapse = ","), "].indexOf(input.", inputId, ") >= 0")
+}
+
 # The default time between levels for a dose unit, minutes: 12 hours for an
 # intravenous unit, a week for an oral or sublingual one (Steven L. Shafer,
 # 2026-12-14), and for the other routes a week where the drug's terminal

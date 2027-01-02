@@ -1077,15 +1077,19 @@ The request:
     no bound (`null` in the response), the schedule then being judged by its
     distance from `value` alone. The response's `schedule.target` shows what
     was used.
-  - **A recorded target stands in a range's place.** Some drugs are dosed to
-    what a concentration range cannot carry, and have no range drawn.
-    Vancomycin is the first: its recorded target is an area under the curve
-    over 24 hours of 500, in a band of 400 to 600 (its plotted units times
-    hours, which is mg·h/L; the 2020 consensus guideline, at a minimum
-    inhibitory concentration of 1 mg/L). It is the default exactly as a
-    range is: with `metric` left out or `"auc24"`. Until 2027-01-01 such a
-    request was refused for want of a `value`, so this adds an answer and
-    changes the meaning of none.
+  - **A recorded target answers a request that gives no `value`.** Some
+    drugs are dosed to what a concentration range cannot carry, and have no
+    range drawn. Vancomycin is the first: its recorded target is an area
+    under the curve over 24 hours of 500, in a band of 400 to 600 (its
+    plotted units times hours, which is mg·h/L; the 2020 consensus
+    guideline, at a minimum inhibitory concentration of 1 mg/L). With no
+    `value`, and `metric` left out or `"auc24"`, that is the target, and
+    a bound left out is the recorded one. Until 2027-01-01 such a request
+    was refused for want of a `value`, so this adds an answer. **A request
+    that gives its own `value` is read exactly as it was before the target
+    was recorded**: `metric` left out is `"concentration"`, and a bound
+    left out is no bound, so `{"value": 20}` is still a concentration of
+    20 and `{"metric": "auc24", "value": 350}` still has no band.
 
 The response:
 
