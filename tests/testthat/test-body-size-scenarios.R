@@ -86,6 +86,8 @@ test_that("dexmedetomidine in obesity: the patient, the doses and the sizes are 
   # 6 mcg/kg/h for 10 minutes is 1 mcg/kg, 120 mcg; then 60 mcg/h
   sizeOnPage(page, 6 * 10 / 60 * 120, 120, 0, "1 mcg/kg over 10 minutes, which is 120 mcg")
   sizeOnPage(page, 0.5 * 120, 60, 0, "0.5 mcg/kg/h, which is 60 mcg/h")
+  # the infusion stops four hours after the start, so the rate ran for 230 minutes
+  expect_match(page, "which is 60 mcg/h, until four hours after the start", fixed = TRUE)
 
   ffm <- sizeFFM(120, 170, 40, TRUE)
   lean <- sizeFFM(70, 170, 40, TRUE)
