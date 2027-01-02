@@ -378,6 +378,12 @@ Every model must do one of two things, and say which in a comment:
    switch off, and must reproduce the published scaling: `legacyVolume = 1` for fixed
    parameters, the default `weight / 70` for a per-kilogram V1 with fixed rate constants, or
    `legacyClearance = (weight / 70)^0.75` for a model published with allometric clearance.
+   The factors are on fat-free mass unless the call passes a fat share, `ffatVolume` or
+   `ffatClearance` (normal fat mass, FFM + Ffat × (weight − FFM); `docs/weight-adjustment.md`,
+   *The normal-fat-mass form*). Leave both at 0 unless a source estimated the value for this
+   drug and Steven L. Shafer has decided to use it; then pass the same values to
+   `cohortSizeFactors()`, name the source in the header, and add the drug to the list in
+   `tests/testthat/test-normal-fat-mass.R`.
 
 A published model that was fitted on total body weight is **still** scaled to fat-free mass
 (remimazolam is an example); only a model with its own fat-free-mass covariate is exempt.

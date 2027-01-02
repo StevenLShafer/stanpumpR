@@ -8,7 +8,8 @@ cohortSexSizeFactors(cohort, sex)
 }
 \arguments{
 \item{cohort}{the arguments of \code{\link[=cohortSizeFactors]{cohortSizeFactors()}} as a list (with or
-without \code{groups}), as the drug files keep them}
+without \code{groups}, and with \code{ffatVolume} and \code{ffatClearance} where the
+model passes them), as the drug files keep them}
 
 \item{sex}{\code{SEX_MALE} or \code{SEX_FEMALE}: the patient's sex}
 }
