@@ -36,7 +36,8 @@ getDrugPK(
   infection = INFECTION_DEFAULT,
   factorBaselines = NULL,
   race = RACE_DEFAULT,
-  ethnicity = ETHNICITY_DEFAULT
+  ethnicity = ETHNICITY_DEFAULT,
+  heartFailure = FALSE
 )
 }
 \arguments{
@@ -172,6 +173,11 @@ reference group).  Passed only to the models with a race term; see
 \code{ETHNICITY_VALUES} (\code{ETHNICITY_DEFAULT}, \code{"notEntered"},
 by default).  Passed only to the models with an ethnicity term; see
 \code{R/race.R}.}
+
+\item{heartFailure}{does the patient have heart failure?  TRUE or FALSE
+(the default).  Passed only to the models that name it (ampicillin,
+whose source fitted a 52 percent fall in clearance); see
+\code{R/heartFailure.R}.}
 }
 \value{
 a list: the drug's PK sets (\code{PK}, one per PK event), its

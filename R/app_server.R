@@ -1940,6 +1940,14 @@ app_server <- function(input, output, session) {
     isTRUE(as.logical(asScalarString(input$pulmonaryHypertension)))
   })
 
+  # The Heart failure control, read the same way and with the same guarantees:
+  # "TRUE" or "FALSE", NULL before it reports and in a bookmark made before it
+  # existed, and anything else read as no.  Only the models that fitted heart
+  # failure read it (R/heartFailure.R).
+  heartFailure <- reactive({
+    isTRUE(as.logical(asScalarString(input$heartFailure)))
+  })
+
   # The Infection control: one of its own choices, its default before it
   # reports and in a bookmark made before it existed, and its default for
   # anything else a link or a forged input sends (a bookmark is untrusted
@@ -2591,6 +2599,7 @@ app_server <- function(input, output, session) {
         factorBaselines = factorBaselines(),
         pregnant = pregnant(),
         pulmonaryHypertension = pulmonaryHypertension(),
+        heartFailure = heartFailure(),
         infection = infection(),
         race = race(),
         ethnicity = ethnicity(),
@@ -3297,7 +3306,14 @@ app_server <- function(input, output, session) {
   targetAttainmentDrugs <- reactive({
     entries <- tryCatch(drugs(), error = function(e) NULL)
     if (is.null(entries) || length(entries) == 0) return(character(0))
-    given <- positiveDoseDrugs(tryCatch(doseTableClean(), error = function(e) NULL))
+    # A combination product's components are what drugs() draws and what has a
+    # threshold and a variability row, while the dose table holds the PRODUCT,
+    # so the names are expanded before the intersection below, as the
+    # relevantFields() observer above does.  Without it a drug given only as a
+    # product (ampicillin, given as Unasyn) is drawn, has its published
+    # variability read and its MIC line, and still never gets a panel.
+    given <- combinationExpandDrugNames(
+      positiveDoseDrugs(tryCatch(doseTableClean(), error = function(e) NULL)))
     victims <- if (isTRUE(antiseizureInteractions())) asmInteractionVictims() else character(0)
     candidates <- intersect(names(entries), given)
     candidates <- setdiff(candidates, victims)
@@ -3330,7 +3346,12 @@ app_server <- function(input, output, session) {
     profileCode({
       eligible <- targetAttainmentDrugs()
       entries <- drugs()
-      DT <- doseTableClean()
+      # The COMPONENTS' rows, not the product's: `eligible` names the drug that
+      # carries the model and the threshold (ampicillin), while the committed
+      # table names the product (Unasyn), so DTsub below would select no row at
+      # all and the panel would read 0% for a drug that was given.  A table
+      # with no product comes back unchanged, so nothing else moves.
+      DT <- expandCombinationProducts(doseTableClean())
       ET <- eventTableClean()
       maximum <- simulationMaximum()
       minimum <- max(0, min(plotMinimum(), maximum))
@@ -3636,6 +3657,7 @@ app_server <- function(input, output, session) {
       sex = sex(),
       pregnant = pregnant(),
       pulmonaryHypertension = pulmonaryHypertension(),
+      heartFailure = heartFailure(),
       infection = infection(),
       race = race(),
       ethnicity = ethnicity(),

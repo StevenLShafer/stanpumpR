@@ -435,7 +435,7 @@ apiTdmPatient <- function(patient)
 {
   out <- patient[c("weight", "height", "age", "sex", "cyp2d6", "cyp2c19", "cyp2c9",
                    "cyp2b6", "vkorc1", "cyp4f2", "adjustToFFM", "osmolality", "creatinine",
-                   "pregnant", "pulmonaryHypertension", "infection", "race", "ethnicity",
+                   "pregnant", "pulmonaryHypertension", "heartFailure", "infection", "race", "ethnicity",
                    "gestationalAge", "albumin", "ast", "opioidTolerance")]
   out <- out[!vapply(out, is.null, logical(1))]
   if (length(patient$factorBaselines)) out$factorBaselines <- patient$factorBaselines
@@ -456,7 +456,20 @@ apiTdmDuration <- function(request)
 
 # The doses of a TDM request: one drug's, times in minutes.  `what` is what
 # the endpoint computes ("a fit"), for the messages.
-apiTdmDoses <- function(request, unit, maximum, what)
+#
+# `product` is for an endpoint that can answer about ONE DRAWN COMPONENT of a
+# combination product (the probability of target attainment, which is of one
+# drug whatever it was dosed as).  With it, a product's rows are accepted and
+# returned EXPANDED into the component's, and `drug` may name a component
+# rather than the product; the caller then reads `drug` from the request, not
+# from the table, because the table no longer holds the name that was sent.
+# Without it a product is refused as before, which is what /tdm/v1/fit and
+# /tdm/v1/schedule want: those are of one drug AS DOSED, and a product names
+# two moieties of which only one is modelled.  A drug drawn only as a
+# component (ampicillin, given as Unasyn) is still refused by apiDoses() on
+# its own rows, having no dose units, so the product's rows are the only way
+# to give it.
+apiTdmDoses <- function(request, unit, maximum, what, product = FALSE)
 {
   apiRefuseUnknownDoseFields(apiField(request, "doses"))
   DT <- apiDoses(apiField(request, "doses"), unit, maximum, allowIllicit = FALSE,
@@ -465,10 +478,22 @@ apiTdmDoses <- function(request, unit, maximum, what)
   if (length(drug) != 1)
     apiError("`doses` names ", length(drug), " drugs (", paste(drug, collapse = ", "),
              "); ", what, " is of one drug.")
+  isProduct <- drug %in% names(COMBINATION_PRODUCTS)
+  # The names `drug` may take: the table's own, and, for an endpoint that
+  # takes a product, the components that product is drawn as
   named <- apiField(request, "drug")
-  if (!is.null(named) && !identical(as.character(apiScalar(named, "drug")), drug))
-    apiError("`drug` is '", named, "' and `doses` gives ", drug, ".")
-  if (!is.na(combinationProductFor(drug)) || drug %in% names(COMBINATION_PRODUCTS))
+  allowed <- if (isTRUE(product) && isProduct)
+    c(drug, combinationExpandDrugNames(drug)) else drug
+  if (!is.null(named) && !as.character(apiScalar(named, "drug")) %in% allowed)
+    apiError("`drug` is '", named, "' and `doses` gives ", drug,
+             if (isTRUE(product) && isProduct)
+               paste0(", which is drawn as ",
+                      paste(combinationExpandDrugNames(drug), collapse = ", ")), ".")
+  if (isTRUE(product) && isProduct)
+    # Expanded here and NOT returned early: the repeats bound below is a bound
+    # on the work the request causes and no path may skip it
+    DT <- expandCombinationProducts(DT)
+  else if (!is.na(combinationProductFor(drug)) || isProduct)
     apiError(drug, " is a combination product; ", what, " is of one drug.")
   repeats <- scheduledDoseCount(DT, maximum)
   if (repeats > MAX_SCHEDULED_DOSES)
@@ -889,8 +914,22 @@ apiTdmAttainment <- function(request)
   maximum <- span$maximum
   rawPatient <- apiField(request, "patient")
   patient <- apiPatient(rawPatient)
-  DT <- apiTdmDoses(request, unit, maximum, "a probability of target attainment")
-  drug <- unique(DT$Drug)
+  # A combination product's rows are accepted and come back expanded into the
+  # drawn component's (`product = TRUE`), because the probability of target
+  # attainment is of ONE DRUG whatever it was dosed as, and a drug drawn only
+  # as a component (ampicillin, given as Unasyn) has no dose units of its own,
+  # so the product's rows are the only way to give it.  `drug` is then the
+  # request's own, which may name the component; where the request names none,
+  # the table's, which after the expansion is the component too.  Taking it
+  # from the table alone named the PRODUCT, for which there is no model, no
+  # threshold and no variability row (Devin's review of PR 1504).
+  DT <- apiTdmDoses(request, unit, maximum, "a probability of target attainment",
+                    product = TRUE)
+  named <- apiField(request, "drug")
+  drug <- if (!is.null(named)) as.character(apiScalar(named, "drug")) else unique(DT$Drug)
+  if (length(drug) != 1)
+    apiError("`doses` is drawn as ", length(drug), " drugs (", paste(drug, collapse = ", "),
+             "); name the one to compute in `drug`.")
 
   whole <- function(name, default, min, max) {
     v <- apiField(request, name)
@@ -914,6 +953,8 @@ apiTdmAttainment <- function(request)
              why, ". GET /tdm/v1/drugs marks the drugs it can be computed for (`Attainment`).")
   why <- targetAttainmentProblem(drug)
   if (!is.null(why)) refuse(why)
+  # DT is already the component's rows where a product was sent, so this is a
+  # plain membership test on the drug the request asked about
   if (!drug %in% positiveDoseDrugs(DT[DT$Time <= maximum, , drop = FALSE]))
     apiError("`doses` gives no dose of ", drug, " above 0 within `duration`.")
   # the drug as built for this patient: its structure, its threshold, its units
@@ -1569,13 +1610,37 @@ tdmApiRouter <- function()
       "/health" = apiHealth(TDM_API_VERSION),
       "/drugs" = function() {
         catalog <- apiDrugCatalog()
-        catalog <- catalog[!catalog$Drug %in% names(COMBINATION_PRODUCTS), , drop = FALSE]
+        # The registry is read ONCE for the whole catalog: apiAttainmentDrugs()
+        # reaches pkVariabilityTable(), which reads and parses the CSV afresh
+        # on every call and caches nothing, so asking it per row cost 1.189 s a
+        # request against 0.034 s with one read, measured end to end through
+        # plumber over this catalog's 384 rows, the answer identical
+        # (CodeRabbit's review of PR 1504).
+        eligible <- apiAttainmentDrugs()
+        # Combination products are left out, /tdm/v1/fit and /tdm/v1/schedule
+        # refusing them --- EXCEPT one whose drawn component the probability of
+        # target attainment can compute, which the catalog must keep or a
+        # caller cannot discover that it can be computed at all: the component
+        # has no dose units of its own, so the product's rows are the only way
+        # to give it, and without the product in the catalog neither name
+        # appears (ampicillin, given as Unasyn; Devin's review of PR 1504).
+        computable <- vapply(catalog$Drug, function(d)
+          any(combinationExpandDrugNames(d) %in% eligible), logical(1))
+        catalog <- catalog[!catalog$Drug %in% names(COMBINATION_PRODUCTS) |
+                             computable, , drop = FALSE]
         # the drugs TDMEngineR's page offers: those with a drawn therapeutic
         # range, and those with a dosing target recorded in its place
         catalog$TDMEngineR <- catalog$Drug %in% tdmEngineDrugChoices()
         # those POST /tdm/v1/attainment can compute: a published
-        # between-patient variability read in its source
-        catalog$Attainment <- catalog$Drug %in% apiAttainmentDrugs()
+        # between-patient variability read in its source, named in
+        # `AttainmentDrug` --- for a product, the drawn component it is
+        # computed as, which is the name to send in `drug`
+        catalog$Attainment <- vapply(catalog$Drug, function(d)
+          any(combinationExpandDrugNames(d) %in% eligible), logical(1))
+        catalog$AttainmentDrug <- vapply(catalog$Drug, function(d) {
+          got <- intersect(combinationExpandDrugNames(d), eligible)
+          if (length(got) == 1) got else NA_character_
+        }, character(1))
         catalog$Units <- lapply(strsplit(catalog$Units, ",", fixed = TRUE), I)
         catalog
       }),

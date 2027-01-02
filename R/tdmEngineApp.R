@@ -390,7 +390,7 @@ tdmEngineDoseUnits <- function(drug, drugDefaults = getDrugDefaultsGlobal()) {
 # not build inputs for them; if one is ever needed it is added here.
 TDM_COVARIATE_FIELDS <- c("creatinine", "albumin", "ast", "gestationalAge",
                           "cyp2d6", "cyp2c19", "cyp2c9", "cyp2b6", "vkorc1", "cyp4f2",
-                          "pulmonaryHypertension", "infection", "race", "ethnicity",
+                          "pulmonaryHypertension", "heartFailure", "infection", "race", "ethnicity",
                           "pregnant")
 
 # The covariate fields a drug's model reads, in TDM_COVARIATE_FIELDS order.
@@ -428,6 +428,7 @@ tdmEngineCovariateInput <- function(field, international = FALSE) {
     vkorc1  = shiny::selectInput(id, label, VKORC1_VALUES,  selected = VKORC1_DEFAULT),
     cyp4f2  = shiny::selectInput(id, label, CYP4F2_VALUES,  selected = CYP4F2_DEFAULT),
     pulmonaryHypertension = shiny::selectInput(id, label, c(No = "no", Yes = "yes"), selected = "no"),
+    heartFailure = shiny::selectInput(id, label, c(No = "no", Yes = "yes"), selected = "no"),
     infection = shiny::selectInput(id, label, INFECTION_LABELS, selected = INFECTION_DEFAULT),
     race      = shiny::selectInput(id, label, RACE_LABELS, selected = RACE_DEFAULT),
     ethnicity = shiny::selectInput(id, label, ETHNICITY_LABELS, selected = ETHNICITY_DEFAULT),
@@ -438,7 +439,8 @@ tdmEngineCovariateInput <- function(field, international = FALSE) {
 # The patient list recalculatePK() wants, from the page's inputs: the four
 # fields every model reads, then each covariate the chosen drug reads, read
 # from "tdmCov_<field>".  A blank numeric field is NULL (the model's
-# assumed-normal value); "pulmonaryHypertension" is read as a logical.  Only
+# assumed-normal value); "pulmonaryHypertension" and "heartFailure" are read
+# as logicals.  Only
 # the keys recalculatePK() accepts are returned.
 tdmEnginePatient <- function(input, drug, international = FALSE) {
   # `international`: TRUE for the units used outside the United States, or a
@@ -461,7 +463,7 @@ tdmEnginePatient <- function(input, drug, international = FALSE) {
       creatinine = labEntered(num(v), "creatinine", unitOf(paste0("tdmCov_", field))),
       albumin = labEntered(num(v), "albumin", unitOf(paste0("tdmCov_", field))),
       ast = , gestationalAge = num(v),
-      pulmonaryHypertension = identical(v, "yes"),
+      pulmonaryHypertension = , heartFailure = identical(v, "yes"),
       pregnant = isTRUE(v),
       if (is.character(v) && length(v) == 1 && nzchar(v)) v else NULL)
   }

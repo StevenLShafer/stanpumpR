@@ -501,14 +501,157 @@ test_that("the router serves it, as JSON and as CSV, and the catalog marks its d
   # the catalog
   drugs <- body(pr$call(rookRequest("GET", "/tdm/v1/drugs")))
   expect_type(drugs$Attainment, "logical")
-  expect_setequal(drugs$Drug[drugs$Attainment], apiAttainmentDrugs())
+  # A marked row names the drug it is computed AS in AttainmentDrug, which for
+  # a combination product is its drawn component (Unasyn -> ampicillin) and for
+  # every other drug is itself; that is the name with a model, so it is what
+  # the set and the loop below read (PR 1504).
+  expect_setequal(drugs$AttainmentDrug[drugs$Attainment], apiAttainmentDrugs())
   expect_true(all(c("cefazolin", "cefepime", "tobramycin", "amikacin") %in% drugs$Drug[drugs$Attainment]))
   expect_false(drugs$Attainment[drugs$Drug == "vancomycin"])
   # every drug the catalog marks can be computed: none is refused for its structure
-  for (d in drugs$Drug[drugs$Attainment]) {
+  for (d in drugs$AttainmentDrug[drugs$Attainment]) {
     X <- suppressMessages(getDrugPK(d, 70, 170, 40, "male", getDrugDefaults(d)))
     expect_null(targetAttainmentProblem(d, X), info = d)
   }
+})
+
+test_that("a drug given only as a combination product is computed over HTTP", {
+  # Devin's review of PR 1504, reproduced first: THREE gates stood between a
+  # Unasyn request and the drug it is drawn as, and a membership test placed
+  # after all three was dead code the request never reached.  apiDoses()
+  # refuses an ampicillin row (no dose units of its own), and apiTdmDoses()
+  # refuses both a `drug` that is not the table's name and a product outright.
+  # NB: attainmentRequest() takes the FIRST of two arguments of one name, so an
+  # override has to replace `drug` rather than be passed after it
+  unasyn <- function(drug = "ampicillin", ...) {
+    args <- list(
+      doses = list(list(Drug = "Unasyn", Time = 0, Dose = 3, Units = "g over 15 min"),
+                   list(Drug = "Unasyn", Time = 4, Dose = 3, Units = "g over 15 min")),
+      ...)
+    if (!is.null(drug)) args$drug <- drug
+    do.call(attainmentRequest, args)
+  }
+  r <- suppressMessages(apiTdmAttainment(attainmentParsed(unasyn())))
+  # the COMPONENT is what is computed, in its own units, at its own threshold
+  expect_equal(r$drug$Drug, "ampicillin")
+  expect_equal(r$drug$ConcentrationUnits, "mcg/mL")
+  expect_equal(r$target$value, 2.4)
+  expect_setequal(r$variability$Parameter, c("CL1", "V1"))
+  expect_true(all(r$timeseries$Probability >= 0 & r$timeseries$Probability <= 1))
+
+  # naming no drug gives the same answer: after the expansion the table holds
+  # the component too
+  noName <- suppressMessages(apiTdmAttainment(attainmentParsed(unasyn(drug = NULL))))
+  expect_equal(noName$drug$Drug, "ampicillin")
+  expect_equal(noName$timeseries, r$timeseries)
+
+  # naming the PRODUCT is refused, honestly: it has no model and no
+  # variability row, so it cannot be computed rather than being computed wrong
+  e <- tryCatch(suppressMessages(apiTdmAttainment(attainmentParsed(unasyn(drug = "Unasyn")))),
+                condition = function(e) conditionMessage(e))
+  expect_match(e, "no between-patient variability has been recorded for it", fixed = TRUE)
+
+  # naming a drug the product is not drawn as is refused, and the message says
+  # what it IS drawn as
+  e <- tryCatch(suppressMessages(apiTdmAttainment(attainmentParsed(unasyn(drug = "cefazolin")))),
+                condition = function(e) conditionMessage(e))
+  expect_match(e, "which is drawn as ampicillin", fixed = TRUE)
+
+  # the component's own rows are still refused, having no dose units
+  e <- tryCatch(suppressMessages(apiTdmAttainment(attainmentParsed(attainmentRequest(
+         drug = "ampicillin",
+         doses = list(list(Drug = "ampicillin", Time = 0, Dose = 2, Units = "g over 15 min")))))),
+                condition = function(e) conditionMessage(e))
+  expect_match(e, "is given as Unasyn", fixed = TRUE)
+})
+
+test_that("the router serves a product's attainment over POST, end to end", {
+  # CodeRabbit asked for this and was right to: the tests above call
+  # apiTdmAttainment() directly, and only a POST through the router exercises
+  # the whole path a client takes, filters and serialization included.
+  skip_if_not_installed("plumber")
+  pr <- apiRouter()
+  body <- list(
+    patient = attainmentPatient, duration = 8, timeUnit = "hours",
+    output = list(interval = 1), samples = 100, drug = "ampicillin",
+    doses = list(list(Drug = "Unasyn", Time = 0, Dose = 3, Units = "g over 15 min"),
+                 list(Drug = "Unasyn", Time = 4, Dose = 3, Units = "g over 15 min")))
+  r <- suppressMessages(pr$call(rookRequest("POST", "/tdm/v1/attainment", body)))
+  expect_equal(r$status, 200L)
+  answer <- jsonlite::fromJSON(r$body)
+  expect_equal(answer$drug$Drug, "ampicillin")
+  expect_equal(answer$target$value, 2.4)
+  expect_true(all(answer$timeseries$Probability >= 0 & answer$timeseries$Probability <= 1))
+
+  # and the fit refuses the same table over POST, with its own reason
+  fit <- suppressMessages(pr$call(rookRequest("POST", "/tdm/v1/fit", c(
+    body[c("patient", "duration", "timeUnit", "doses")],
+    list(levels = list(list(Time = 4, Concentration = 20)))))))
+  expect_equal(fit$status, 400L)
+  expect_match(jsonlite::fromJSON(fit$body)$error, "combination product")
+})
+
+test_that("the catalog names the product and the component it is computed as", {
+  # Without this a caller cannot discover that ampicillin's attainment can be
+  # computed: the component is not dosable, so it is in no catalog, and the
+  # product was filtered out as every combination product was.
+  skip_if_not_installed("plumber")
+  pr <- apiRouter()
+  drugs <- jsonlite::fromJSON(pr$call(rookRequest("GET", "/tdm/v1/drugs"))$body)
+  expect_true("Unasyn" %in% drugs$Drug)
+  expect_true(drugs$Attainment[drugs$Drug == "Unasyn"])
+  expect_equal(drugs$AttainmentDrug[drugs$Drug == "Unasyn"], "ampicillin")
+  # a product with no computable component is still left out
+  expect_false("Zosyn" %in% drugs$Drug)
+  # and an ordinary drug names itself
+  expect_equal(drugs$AttainmentDrug[drugs$Drug == "cefazolin"], "cefazolin")
+  expect_true(is.na(drugs$AttainmentDrug[drugs$Drug == "vancomycin"]))
+})
+
+test_that("the catalog reads the variability registry once, not once per drug", {
+  # apiAttainmentDrugs() reaches pkVariabilityTable(), which reads and parses
+  # the CSV afresh on every call and caches nothing, so asking it per catalog
+  # row cost 1.189 s a request against 0.034 s with one read, measured end to
+  # end through plumber over this catalog's 384 rows (CodeRabbit's review of
+  # PR 1504).  The handler holds the answer in `eligible`.
+  skip_if_not_installed("plumber")
+  reads <- 0L
+  real <- pkVariabilityTable
+  local_mocked_bindings(pkVariabilityTable = function(...) {
+    reads <<- reads + 1L
+    real(...)
+  })
+  pr <- apiRouter()
+  res <- pr$call(rookRequest("GET", "/tdm/v1/drugs"))
+  expect_equal(res$status, 200L)
+  expect_equal(reads, 1L)
+  # and the answer is the same one the per-row reads gave
+  drugs <- jsonlite::fromJSON(res$body)
+  expect_equal(drugs$AttainmentDrug[drugs$Drug == "Unasyn"], "ampicillin")
+  expect_setequal(drugs$AttainmentDrug[drugs$Attainment], apiAttainmentDrugs())
+})
+
+test_that("the fit and the schedule still refuse a combination product", {
+  # Only the probability of target attainment takes one: a fit and a schedule
+  # are of one drug AS DOSED, and a product names two moieties of which only
+  # one is modelled.
+  doses <- list(list(Drug = "Unasyn", Time = 0, Dose = 3, Units = "g over 15 min"))
+  for (path in c("/tdm/v1/fit", "/tdm/v1/schedule")) {
+    skip_if_not_installed("plumber")
+    pr <- apiRouter()
+    body <- list(patient = attainmentPatient, duration = 8, timeUnit = "hours",
+                 doses = doses, levels = list(list(Time = 4, Concentration = 20)))
+    r <- suppressMessages(pr$call(rookRequest("POST", path, body)))
+    expect_equal(r$status, 400L, info = path)
+    expect_match(jsonlite::fromJSON(r$body)$error, "combination product", info = path)
+  }
+})
+
+# an ordinary single-drug request must be untouched by the new argument
+test_that("apiTdmDoses(product = TRUE) is a no-op for a drug that is not a product", {
+  one <- list(doses = list(list(Drug = "cefazolin", Time = 0, Dose = 2000, Units = "mg")))
+  expect_identical(apiTdmDoses(one, "minutes", 480, "a fit"),
+                   apiTdmDoses(one, "minutes", 480, "attainment", product = TRUE))
 })
 
 test_that("the service's time limit stops a long attainment request", {

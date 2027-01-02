@@ -62,6 +62,10 @@
 #'   hypertension?  TRUE or FALSE (the default).  Passed only to the models
 #'   of a drug with a separate PAH population (sildenafil, tadalafil); see
 #'   \code{R/pulmonaryHypertension.R}.
+#' @param heartFailure does the patient have heart failure?  TRUE or FALSE
+#'   (the default).  Passed only to the models that name it (ampicillin,
+#'   whose source fitted a 52 percent fall in clearance); see
+#'   \code{R/heartFailure.R}.
 #' @param offsetScale PROTOTYPE (Shafer, 2026-11-20): the Buprenorphine
 #'   onset/offset control, a multiple of the model's time to peak effect
 #'   (\code{tPeak}, from which ke0 is solved); 1 (the default) is the model's
@@ -156,7 +160,12 @@ getDrugPK <- function(
   infection = INFECTION_DEFAULT,
   factorBaselines = NULL,
   race = RACE_DEFAULT,
-  ethnicity = ETHNICITY_DEFAULT
+  ethnicity = ETHNICITY_DEFAULT,
+  # Appended LAST, after ethnicity, for the same reason as vkorc1 above: a
+  # positional call that passed offsetScale, infection, factorBaselines, race
+  # or ethnicity keeps its binding.  Inserted after pulmonaryHypertension it
+  # shifted all five (CodeRabbit's review of PR 1504).
+  heartFailure = FALSE
 )
 {
   drugList <- getDrugDefaultsGlobal()$Drug
@@ -208,6 +217,9 @@ getDrugPK <- function(
   # drug given both for pulmonary arterial hypertension and for something else
   # (sildenafil, tadalafil), whose patients' pharmacokinetics differ
   pulmonaryHypertension <- checkPulmonaryHypertension(pulmonaryHypertension)
+  # The Patient Profile's Heart failure, read only by the models that fitted it
+  # (ampicillin: clearance roughly halved; R/heartFailure.R)
+  heartFailure <- checkHeartFailure(heartFailure)
   # The Patient Profile's Infection, read only by the models with an infection
   # term (R/infection.R)
   infection <- checkInfection(infection)
@@ -343,6 +355,11 @@ getDrugPK <- function(
   if (exists(drug, mode = "function") &&
       "pulmonaryHypertension" %in% names(formals(get(drug, mode = "function"))))
     covariates$pulmonaryHypertension <- pulmonaryHypertension
+  # And the heart failure flag, which only the models that fitted it read
+  # (Steven L. Shafer, 2026-12-31; R/heartFailure.R).
+  if (exists(drug, mode = "function") &&
+      "heartFailure" %in% names(formals(get(drug, mode = "function"))))
+    covariates$heartFailure <- heartFailure
   # And the infection, which only the models with an infection term read
   # (Steven L. Shafer, 2026-11-18; R/infection.R).
   if (exists(drug, mode = "function") &&
@@ -1351,6 +1368,7 @@ getDrugPK <- function(
       ast = ast,
       physiology = physiology,
       pulmonaryHypertension = pulmonaryHypertension,
+      heartFailure = heartFailure,
       offsetScale = offsetScale,
       infection = infection,
       factorBaselines = factorBaselines,

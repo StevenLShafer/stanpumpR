@@ -237,7 +237,17 @@ antibioticMicTableBuild <- function()
       "susceptible breakpoint for trimethoprim-sulfamethoxazole against Enterobacterales, S <= 2/38",
       "mg/L (Richter SS et al., J Clin Microbiol 2025;63:e0004825, Table 1; read in full,",
       "PMC12153288); the combination is tested at a fixed 1:19, so the line is where free",
-      "sulfamethoxazole reaches its share of a just-susceptible isolate's MIC.")
+      "sulfamethoxazole reaches its share of a just-susceptible isolate's MIC."),
+    ampicillin    = paste(
+      "MIC: 2 mg/L, the source's own figure (Reeder JA et al., Antimicrob Agents Chemother",
+      "2023;67:e01248-22, Discussion: 'It is worth pointing out that the MIC of 2 mg/L covers the",
+      "anticipated breakpoint values of most pathogens commonly seen in head and neck surgery (e.g.,",
+      "Streptococcus species and Staphylococcus species)'), the MIC its conclusion is stated at:",
+      "'redosing ampicillin-sulbactam every <=4 h can reach the breakpoint of 2 mg/L for ampicillin in",
+      "all populations'. The same Discussion names what 2 mg/L does NOT cover, 'certain organisms, like",
+      "Enterobacterales', for which the source's Table 3 gives the higher breakpoints each regimen",
+      "reaches. EUCAST Clinical Breakpoint Tables v16.1, 2026, gives ampicillin S <= 2 mg/L for",
+      "Enterococcus and for streptococci groups A, B, C and G.")
   )
   bindingSource <- c(
     cefazolin     = "Free fraction: not needed, the model plots unbound cefazolin (Komatsu T et al., Antimicrob Agents Chemother 2024;68:e00267-24).",
@@ -345,7 +355,18 @@ antibioticMicTableBuild <- function()
     sulfamethoxazole = paste(
       "Free fraction: 0.30 (BACTRIM label, Sun Pharmaceutical, NDA 017377, 2025, Clinical",
       "Pharmacology: 'Approximately 70% of sulfamethoxazole and 44% of trimethoprim are bound to",
-      "plasma proteins').")
+      "plasma proteins')."),
+    # [decision] for Steven L. Shafer: Reeder's 0.82 against the label's 0.72.
+    # The reasoning, and two notes for whoever settles it, are in the header of
+    # R/drugs_ampicillin.R under THE FREE FRACTION.
+    ampicillin    = paste(
+      "Free fraction: 0.82, the value the source's own Monte Carlo used (Reeder JA et al., Antimicrob",
+      "Agents Chemother 2023;67:e01248-22, Methods: 'Monte Carlo simulations for free fraction of",
+      "ampicillin was set to 0.82', citing Rolinson GN and Sutherland R, 1965, which has not been read",
+      "here). The UNASYN label disagrees (Roerig, DailyMed setid 155c7ec0, revised 7/2026: 'Ampicillin",
+      "has been found to be approximately 28% reversibly bound to human serum protein', a free fraction",
+      "of 0.72, which would put the line at 2.8 mg/L); the source's own value is used because the 2 mg/L",
+      "MIC is the source's, computed at that free fraction.")
   )
 
   x <- data.frame(
@@ -353,7 +374,7 @@ antibioticMicTableBuild <- function()
              "gentamicin", "metronidazole", "tobramycin", "amikacin", "linezolid", "meropenem",
              "piperacillin", "vancomycin", "colistin", "cefepime", "ceftolozane", "teicoplanin", "ceftazidime", "imipenem",
              "cefuroxime", "levofloxacin", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "polymyxinB", "fosfomycin",
-             "trimethoprim", "sulfamethoxazole"),
+             "trimethoprim", "sulfamethoxazole", "ampicillin"),
     Organism = c(
       "Staphylococcus aureus, methicillin-susceptible (MSSA)",
       "Staphylococcus aureus, methicillin-susceptible (MSSA)",
@@ -383,20 +404,21 @@ antibioticMicTableBuild <- function()
       "Acinetobacter baumannii and Enterobacterales, carbapenem-resistant",
       "Escherichia coli (urinary tract)",
       "Enterobacterales (Escherichia coli, urinary tract)",
-      "Enterobacterales (Escherichia coli, urinary tract)"
+      "Enterobacterales (Escherichia coli, urinary tract)",
+      "Streptococcus and Staphylococcus species (head and neck surgery)"
     ),
-    MIC = c(2, 4, 1, 0.5, 2, 4, 2, 4, 2, 2, 8, 1, 2, 8, 4, 2, 8, 2, 4, 2, 0.5, 1, 1, 0.25, 0.5, 2, 8, 2, 38),
+    MIC = c(2, 4, 1, 0.5, 2, 4, 2, 4, 2, 2, 8, 1, 2, 8, 4, 2, 8, 2, 4, 2, 0.5, 1, 1, 0.25, 0.5, 2, 8, 2, 38, 2),
     Plotted = c("unbound", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total",
                 "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total", "total",
-                "total", "total"),
-    FreeFraction = c(1, 0.85, 0.065, 0.096, 1, 0.96, 1, 0.82, 0.69, 0.98, 0.70, 0.70, 0.49, 0.80, 0.80, 0.10, 0.90, 0.80, 0.50, 0.69, 0.60, 0.80, 0.10, 0.72, 0.70, 0.42, 1, 0.56, 0.30),
-    Saturable = c(FALSE, FALSE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE),
+                "total", "total", "total"),
+    FreeFraction = c(1, 0.85, 0.065, 0.096, 1, 0.96, 1, 0.82, 0.69, 0.98, 0.70, 0.70, 0.49, 0.80, 0.80, 0.10, 0.90, 0.80, 0.50, 0.69, 0.60, 0.80, 0.10, 0.72, 0.70, 0.42, 1, 0.56, 0.30, 0.82),
+    Saturable = c(FALSE, FALSE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE),
     # The one-site binding fits named in the binding sources, total = free +
     # capacity x free / (Kd + free); FreeFraction is that map's free / total
     # at the MIC, which is what puts the threshold on the curve.
-    BindingKd       = c(NA, NA, 23.7, 0.85, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, 0.134, NA, NA, NA, NA, NA),
-    BindingCapacity = c(NA, NA, 354, 12.7, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, 0.150, NA, NA, NA, NA, NA),
-    Threshold = c(2, 4.7, 15, 5.2, 2, 4.2, 2, 4.9, 2.9, 2, 11.4, 1.4, 4.1, 10, 5, 20, 8.9, 2.5, 8, 2.9, 0.83, 1.25, 10, 0.35, 0.71, 4.8, 8, 3.6, 127),
+    BindingKd       = c(NA, NA, 23.7, 0.85, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, 0.134, NA, NA, NA, NA, NA, NA),
+    BindingCapacity = c(NA, NA, 354, 12.7, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, 0.150, NA, NA, NA, NA, NA, NA),
+    Threshold = c(2, 4.7, 15, 5.2, 2, 4.2, 2, 4.9, 2.9, 2, 11.4, 1.4, 4.1, 10, 5, 20, 8.9, 2.5, 8, 2.9, 0.83, 1.25, 10, 0.35, 0.71, 4.8, 8, 3.6, 127, 2.4),
     MicSource = unname(micSource),
     BindingSource = unname(bindingSource),
     stringsAsFactors = FALSE

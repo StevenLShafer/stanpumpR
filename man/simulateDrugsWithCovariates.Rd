@@ -34,7 +34,8 @@ simulateDrugsWithCovariates(
   factorBaselines = NULL,
   race = RACE_DEFAULT,
   ethnicity = ETHNICITY_DEFAULT,
-  pkMultipliers = NULL
+  pkMultipliers = NULL,
+  heartFailure = FALSE
 )
 }
 \arguments{
@@ -151,6 +152,10 @@ solved again from the model's time to peak effect on the patient's
 disposition, and a TCI pump plans on the population model, so a target row
 shows what the pump delivers to this patient.  Only for a drug with a
 plain mammillary model.}
+
+\item{heartFailure}{does the patient have heart failure?  TRUE or FALSE
+(the default); read only by the models that fitted it (see
+\code{getDrugPK()} and \code{R/heartFailure.R}).}
 }
 \value{
 a list of data frames with the output of the a single drug

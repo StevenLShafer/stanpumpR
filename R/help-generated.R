@@ -615,6 +615,7 @@ HELP_FIELD_READER_ROWS <- c(
   albumin        = "Serum albumin",
   ast            = "Serum AST",
   pulmonaryHypertension = "Pulmonary hypertension",
+  heartFailure   = "Heart failure",
   infection      = "Infection",
   race           = "Race",
   ethnicity      = "Hispanic or Latino",

@@ -128,11 +128,17 @@ test_that("the gram units are finite infusions, with their own repeats", {
   expect_equal(scheduleBaseUnit("g/kg over 30 min qid"), "g/kg over 30 min")
   expect_false(any(paste(finiteInfusionGramUnits, "qd") %in% scheduledUnits))
   expect_false(any(paste(finiteInfusionGramUnits, "bid") %in% scheduledUnits))
-  # only mannitol offers them, and it offers every one
+  # mannitol offers every one; Unasyn offers the 15-minute ones alone, that
+  # being the infusion its own label and Reeder 2023 give it (2026-12-31).
+  # No other drug offers any: a drug that needs a finite infusion in grams
+  # joins this test with the units it offers and why.
   defaults <- getDrugDefaultsGlobal()
   offers <- vapply(defaults$Units, function(u) any(grepl("^g(/kg)? over ", u)), logical(1))
-  expect_equal(defaults$Drug[offers], "mannitol")
+  expect_setequal(defaults$Drug[offers], c("mannitol", "Unasyn"))
   expect_true(all(c(finiteInfusionGramUnits, repeated) %in% getDrugDefaults("mannitol")$Units[[1]]))
+  unasyn <- getDrugDefaults("Unasyn")$Units[[1]]
+  unasyn <- unasyn[grepl("^g(/kg)? over ", unasyn)]
+  expect_setequal(unasyn, c("g over 15 min", paste("g over 15 min", c("tid", "qid", "q4h"))))
 })
 
 test_that("a dose of mannitol over 30 minutes is the rate and its zero", {

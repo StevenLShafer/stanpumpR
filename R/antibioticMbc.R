@@ -563,7 +563,7 @@ antibioticTroughBands <- function()
 antibioticNoBands <- function()
 {
   data.frame(
-    Drug = c("colistin", "cefepime", "ceftolozane", "ceftazidime", "imipenem", "cefuroxime", "levofloxacin", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "polymyxinB", "fosfomycin", "trimethoprim", "sulfamethoxazole"),
+    Drug = c("colistin", "cefepime", "ceftolozane", "ceftazidime", "imipenem", "cefuroxime", "levofloxacin", "moxifloxacin", "amoxicillin", "doxycycline", "azithromycin", "ciprofloxacin", "polymyxinB", "fosfomycin", "trimethoprim", "sulfamethoxazole", "ampicillin"),
     Reason = c(
       paste(
         "No MBC source for colistin has been read, so the band rule cannot be applied. The consensus",
@@ -634,7 +634,15 @@ antibioticNoBands <- function()
       paste(
         "No MBC source for sulfamethoxazole has been read, so the band rule cannot be applied. Its",
         "susceptibility is tested with trimethoprim at 19:1 (Bactrim), and the band of a",
-        "combination tested together would not be either component's alone.")),
+        "combination tested together would not be either component's alone."),
+      paste(
+        "No MBC source for ampicillin has been read, so the band rule cannot be applied. The",
+        "source's target is a time above the MIC (100% or 50% fT > MIC; Reeder JA et al., Antimicrob",
+        "Agents Chemother 2023;67:e01248-22), not a range on the curve. Its partner sulbactam is not",
+        "drawn and has no target of its own: the source declined to compute attainment for it,",
+        "'Because sulbactam itself has no antimicrobial effect and its function is to provide extended",
+        "bacterial coverage against bacteria resistant to ampicillin alone, it is challenging to set up",
+        "a target attainment. Therefore, we did not perform PTA for sulbactam.'")),
     stringsAsFactors = FALSE
   )
 }

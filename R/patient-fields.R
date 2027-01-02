@@ -3,7 +3,8 @@
 #
 # getDrugPK() passes a covariate only to the models that name it in their
 # signature (`cyp2d6`, `cyp2c19`, `cyp2c9`, `cyp2b6`, `creatinine`,
-# `gestationalAge`, `albumin`, `ast`, `pulmonaryHypertension`, `infection`,
+# `gestationalAge`, `albumin`, `ast`, `pulmonaryHypertension`, `heartFailure`,
+# `infection`,
 # `race`, `ethnicity`, and the clotting-factor baselines of R/factorBaselines.R),
 # so the signatures are the one authoritative list of what a field affects.
 # The tooltips read them, as the Cautions page's test does, so a new model that
@@ -24,6 +25,7 @@ PATIENT_FIELD_LABELS <- c(
   albumin    = "Serum albumin",
   ast        = "Serum AST",
   pulmonaryHypertension = "Pulmonary hypertension",
+  heartFailure = "Heart failure",
   infection  = "Infection",
   race       = "Race",
   ethnicity  = "Hispanic or Latino",
@@ -214,6 +216,13 @@ patientFieldTooltip <- function(arg, drugDefaults = getDrugDefaultsGlobal()) {
       "patients with PAH, often with severe heart disease, clear it more slowly.",
       "Yes gives the PAH population's pharmacokinetics; No the population of",
       "its other use (erectile dysfunction, healthy volunteers)."
+    ),
+    heartFailure = paste(
+      "Does the patient have heart failure? Ampicillin's source fitted it as a",
+      "proportional fall in clearance of about half, measured in surgical",
+      "patients during prolonged operations, where it lengthens the interval",
+      "over which a prophylactic dose stays above the MIC. It is one yes/no",
+      "flag, as the source fitted it, not a severity scale."
     ),
     infection = paste(
       "The patient's infection. Some antibiotic models were fitted in healthy",

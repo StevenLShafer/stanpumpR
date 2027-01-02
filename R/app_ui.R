@@ -318,6 +318,26 @@ app_ui <- function() {
                   placement = "right"
                 )),
 
+                # Read only by the models that fitted heart failure (ampicillin,
+                # whose clearance it roughly halves; R/heartFailure.R), so shown
+                # only while one is in the dose table (Steven L. Shafer,
+                # 2026-12-31).
+                relevantField("heartFailure", fieldHelp(
+                  shinyWidgets::radioGroupButtons(
+                    inputId = "heartFailure",
+                    label = "Heart failure",
+                    choiceNames = list(
+                      span(icon("check"), "Yes"),
+                      span(icon("xmark"), "No")
+                    ),
+                    choiceValues = c(TRUE, FALSE),
+                    justified = TRUE,
+                    selected = FALSE
+                  ),
+                  patientFieldTooltip("heartFailure"),
+                  placement = "right"
+                )),
+
                 # Read only by the models with an infection term (R/infection.R;
                 # Steven L. Shafer, 2026-11-18), so shown only while one is in
                 # the dose table.
