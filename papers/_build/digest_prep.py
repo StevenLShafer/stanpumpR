@@ -20,7 +20,7 @@ shows up as "needs digest" at once. Usage: python digest_prep.py
   is re-extracted when the hash changes, and a digest written before that change is listed as stale (unless the
   change is an OCR rewrite logged by ocr_scans.py, which adds a text layer to the same pages).
 """
-import hashlib, json, logging, os, re, subprocess, sys, time
+import atexit, hashlib, json, logging, os, re, socket, subprocess, sys, time
 
 try:
     import pypdf
@@ -41,6 +41,94 @@ for d in (TEXT, CTX, DIG):
     os.makedirs(d, exist_ok=True)
 if not os.path.isdir(CARDS):            # first run after the move, or the worktree was removed
     cards.sync()
+
+# --- The two guards on the caches this script rewrites (2027-01-02) -------------------------------
+# Two copies of this script writing digest_manifest.json and pdf_hashes.json at once interleave their
+# output and leave BOTH unreadable.  That happened on 2027-01-01 at 16:16: update.bat was started while
+# a digest run was still going, so the run's own closing digest_prep (digest_run.py section 5) met the
+# new chain's, and the spliced files had to be restored from another computer's copy before
+# check_index.py could report at all.  The two guards answer different halves of it, which is why
+# neither replaces the other: the LOCK stops two copies running together, and the ATOMIC WRITE stops a
+# torn file when a single copy is killed mid-write -- which is how the first repair attempt was lost
+# the same evening.  digest_run.py holds digest_run.lock and CALLS this script, so this is a lock of
+# its own and must never be that one.
+PREP_LOCK = os.path.join(HERE, "digest_prep.lock")
+PREP_LOCK_FOREIGN_HOURS = 12     # another computer's lock older than this is a dead run's (digest_run.py's figure)
+PREP_HELD = {"pid": os.getpid(), "host": socket.gethostname(),
+             "started": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+
+def release_prep_lock():
+    """Give the lock up, but only while it still names this copy.
+
+    A lock another copy took over must not be deleted on the way out, or the run holding it loses its
+    protection without knowing (the shape CodeRabbit found in digest_run.py's refresh, PR #1169)."""
+    try:
+        held = json.load(open(PREP_LOCK, encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if (held.get("pid"), held.get("host")) == (PREP_HELD["pid"], PREP_HELD["host"]):
+        try:
+            os.remove(PREP_LOCK)
+        except OSError:
+            pass
+
+
+def take_prep_lock():
+    """Take PREP_LOCK, or name who holds it and return False.
+
+    Judged exactly as digest_run.py judges its own (its section 1): Google Drive syncs this archive
+    between computers, so a pid in another computer's lock means nothing here and that lock is
+    respected until it is older than PREP_LOCK_FOREIGN_HOURS; this computer's is cleared as soon as its
+    process is gone.  The swap goes through cards.take_run_lock(), whose OS gate replaces the file only
+    while it still holds exactly the text judged stale, so two copies starting in the same second
+    cannot both come away with it.
+    """
+    judged = None
+    if os.path.exists(PREP_LOCK):
+        try:
+            judged = open(PREP_LOCK, encoding="utf-8", errors="replace").read()
+            held = json.loads(judged)
+        except Exception:
+            judged, held = None, {}
+        other = held.get("host", PREP_HELD["host"]) != PREP_HELD["host"]
+        age_h = (time.time() - os.path.getmtime(PREP_LOCK)) / 3600
+        if other and age_h < PREP_LOCK_FOREIGN_HOURS:
+            print("digest_prep: a run on %s (started %s) holds %s; leaving the caches alone"
+                  % (held.get("host"), held.get("started"), PREP_LOCK))
+            return False
+        if not other and held.get("pid") and cards.pid_alive(held["pid"]):
+            print("digest_prep: another copy (pid %s, started %s) is still going; leaving the caches alone"
+                  % (held["pid"], held.get("started")))
+            return False
+        print("digest_prep: cleared a stale lock (%s, pid %s, started %s)"
+              % (held.get("host", PREP_HELD["host"]), held.get("pid"), held.get("started")))
+        if judged is None:
+            judged = ""
+    return cards.take_run_lock(PREP_LOCK, PREP_HELD, judged)
+
+
+def write_json(path, data, **kw):
+    """Write the file beside `path` and swap it in, so a reader never sees half of it.
+
+    json.dump straight into open(path, "w") truncates the file before a word is written, so a copy
+    killed mid-write leaves an unreadable cache -- and the NEXT run reads pdf_hashes.json with a bare
+    json.load, so this script cannot repair its own damage and a person has to.  digest_run.py's
+    save_log() and fetch_pmc.py's take the same precaution for the same reason.
+    """
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, **kw)
+    os.replace(tmp, path)
+
+
+if not take_prep_lock():
+    # Exit 0, NEVER non-zero: this script runs inside update.bat's && chain, so a non-zero exit here
+    # takes its successors down with it -- on 2027-01-01 a KeyError in build.py silenced arrivals.py
+    # exactly that way, and nothing said what had arrived.  Skipping is safe: the copy that holds the
+    # lock is rewriting these same files anyway.
+    sys.exit(0)
+atexit.register(release_prep_lock)
 
 
 AAM = re.compile(r"PMID_(\d+)_aam$")  # authors' accepted manuscript, filed by unpaywall_fetch.py (2026-10-28)
@@ -303,9 +391,8 @@ for fn in sorted(os.listdir(ARCH)):
                      "cited": bool(recs), "digest": state,
                      "title": pm.get("title"), "first_author": pm.get("first_author"), "year": pm.get("year")})
 
-json.dump(manifest, open(os.path.join(HERE, "digest_manifest.json"), "w", encoding="utf-8"), indent=1,
-          ensure_ascii=False)
-json.dump(hashes, open(HASHES, "w", encoding="utf-8"), indent=1, sort_keys=True)
+write_json(os.path.join(HERE, "digest_manifest.json"), manifest, indent=1, ensure_ascii=False)
+write_json(HASHES, hashes, indent=1, sort_keys=True)
 done = sum(m["digest"] == "done" for m in manifest)
 todo = [m for m in manifest if m["digest"] != "done"]
 aams = [m for m in manifest if m["edition"] == "accepted_manuscript"]

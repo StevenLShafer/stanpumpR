@@ -330,26 +330,9 @@ def run_digest_prep():
             % exc.__class__.__name__)
 
 
-def pid_alive(pid):
-    """Is that process still running? Reached when a lock file names one.
-
-    tasklist exists only on Windows, and this is on the path a --dry run takes whenever a lock
-    file is present -- so off Windows it raised FileNotFoundError and the run died before the
-    queue (CodeRabbit, PR #846, after the same shape of failure with winreg). signal 0 asks the
-    kernel without sending anything, and PermissionError means someone else's process, which is
-    still a process.
-    """
-    if os.name == "nt":
-        out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH"],
-                             capture_output=True, text=True).stdout
-        return str(pid) in out
-    try:
-        os.kill(pid, 0)
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-    return True
+# Moved to cards.py on 2027-01-02, so that digest_prep.py's lock judges a dead pid by the same test
+# rather than by a second copy of it.  Kept as a name here because this file reads better for it.
+pid_alive = cards.pid_alive
 
 
 class Job:

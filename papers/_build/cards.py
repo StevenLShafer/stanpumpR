@@ -120,6 +120,30 @@ def _create_whole(path, text):
         return False
 
 
+def pid_alive(pid):
+    """Is that process still running? Reached when a lock file names one.
+
+    tasklist exists only on Windows, and this is on the path a --dry run takes whenever a lock
+    file is present -- so off Windows it raised FileNotFoundError and the run died before the
+    queue (CodeRabbit, PR #846, after the same shape of failure with winreg). signal 0 asks the
+    kernel without sending anything, and PermissionError means someone else's process, which is
+    still a process.  It lives here, and not in digest_run.py where it was written, because
+    digest_prep.py judges a stale lock the same way and a second copy of a liveness test is how
+    the two come to disagree (2027-01-02).
+    """
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH"],
+                             capture_output=True, text=True).stdout
+        return str(pid) in out
+    try:
+        os.kill(pid, 0)
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
 def take_run_lock(path, record, judged=None, wait=30):
     """Take the run lock at `path`, holding `record` (a dict, as JSON).
 
