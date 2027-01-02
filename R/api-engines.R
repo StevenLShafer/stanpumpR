@@ -1610,6 +1610,13 @@ tdmApiRouter <- function()
       "/health" = apiHealth(TDM_API_VERSION),
       "/drugs" = function() {
         catalog <- apiDrugCatalog()
+        # The registry is read ONCE for the whole catalog: apiAttainmentDrugs()
+        # reaches pkVariabilityTable(), which reads and parses the CSV afresh
+        # on every call and caches nothing, so asking it per row cost 1.189 s a
+        # request against 0.034 s with one read, measured end to end through
+        # plumber over this catalog's 384 rows, the answer identical
+        # (CodeRabbit's review of PR 1504).
+        eligible <- apiAttainmentDrugs()
         # Combination products are left out, /tdm/v1/fit and /tdm/v1/schedule
         # refusing them --- EXCEPT one whose drawn component the probability of
         # target attainment can compute, which the catalog must keep or a
@@ -1618,7 +1625,7 @@ tdmApiRouter <- function()
         # to give it, and without the product in the catalog neither name
         # appears (ampicillin, given as Unasyn; Devin's review of PR 1504).
         computable <- vapply(catalog$Drug, function(d)
-          any(combinationExpandDrugNames(d) %in% apiAttainmentDrugs()), logical(1))
+          any(combinationExpandDrugNames(d) %in% eligible), logical(1))
         catalog <- catalog[!catalog$Drug %in% names(COMBINATION_PRODUCTS) |
                              computable, , drop = FALSE]
         # the drugs TDMEngineR's page offers: those with a drawn therapeutic
@@ -1629,9 +1636,9 @@ tdmApiRouter <- function()
         # `AttainmentDrug` --- for a product, the drawn component it is
         # computed as, which is the name to send in `drug`
         catalog$Attainment <- vapply(catalog$Drug, function(d)
-          any(combinationExpandDrugNames(d) %in% apiAttainmentDrugs()), logical(1))
+          any(combinationExpandDrugNames(d) %in% eligible), logical(1))
         catalog$AttainmentDrug <- vapply(catalog$Drug, function(d) {
-          got <- intersect(combinationExpandDrugNames(d), apiAttainmentDrugs())
+          got <- intersect(combinationExpandDrugNames(d), eligible)
           if (length(got) == 1) got else NA_character_
         }, character(1))
         catalog$Units <- lapply(strsplit(catalog$Units, ",", fixed = TRUE), I)

@@ -608,6 +608,29 @@ test_that("the catalog names the product and the component it is computed as", {
   expect_true(is.na(drugs$AttainmentDrug[drugs$Drug == "vancomycin"]))
 })
 
+test_that("the catalog reads the variability registry once, not once per drug", {
+  # apiAttainmentDrugs() reaches pkVariabilityTable(), which reads and parses
+  # the CSV afresh on every call and caches nothing, so asking it per catalog
+  # row cost 1.189 s a request against 0.034 s with one read, measured end to
+  # end through plumber over this catalog's 384 rows (CodeRabbit's review of
+  # PR 1504).  The handler holds the answer in `eligible`.
+  skip_if_not_installed("plumber")
+  reads <- 0L
+  real <- pkVariabilityTable
+  local_mocked_bindings(pkVariabilityTable = function(...) {
+    reads <<- reads + 1L
+    real(...)
+  })
+  pr <- apiRouter()
+  res <- pr$call(rookRequest("GET", "/tdm/v1/drugs"))
+  expect_equal(res$status, 200L)
+  expect_equal(reads, 1L)
+  # and the answer is the same one the per-row reads gave
+  drugs <- jsonlite::fromJSON(res$body)
+  expect_equal(drugs$AttainmentDrug[drugs$Drug == "Unasyn"], "ampicillin")
+  expect_setequal(drugs$AttainmentDrug[drugs$Attainment], apiAttainmentDrugs())
+})
+
 test_that("the fit and the schedule still refuse a combination product", {
   # Only the probability of target attainment takes one: a fit and a schedule
   # are of one drug AS DOSED, and a product names two moieties of which only

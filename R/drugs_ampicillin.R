@@ -331,8 +331,20 @@ ampicillin <- function(weight, height, age, sex, adjustToFFM = TRUE,
   events <- c(PK_EVENT_DEFAULT)
   PK <- sapply(events, function(x) list(get0(x)))
 
-  creatinineNote <- if (is.null(creatinine))
-    paste0("assumed normal serum creatinine ", format(scr), " mg/dL")
+  # `scr` is what Cockcroft-Gault was fed, which for a child is the assumed
+  # creatinine put on the adult scale (adultEquivalentCreatinine()) and not the
+  # child's own: a 5-year-old's assumption is 0.353 mg/dL and reaches the
+  # equation as 0.9.  So the note gives the age's own assumption and, where it
+  # differs, the value the clearance was computed from, which is what lets a
+  # reader reproduce the printed clearance (CodeRabbit's review of PR 1504).
+  # The two coincide from 18 years, so an adult's note is unchanged.
+  creatinineNote <- if (is.null(creatinine)) {
+    own <- patientCreatinine(NULL, age, sex)
+    paste0("assumed normal serum creatinine ", format(signif(own, 3)), " mg/dL",
+           if (!isTRUE(all.equal(own, scr)))
+             paste0(", which Cockcroft-Gault takes as ", format(signif(scr, 3)),
+                    " mg/dL on the adult scale"))
+  }
   else
     paste0("serum creatinine ", format(creatinine), " mg/dL")
   reference <- paste0(

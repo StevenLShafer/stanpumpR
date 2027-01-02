@@ -292,3 +292,32 @@ test_that("the Heart failure field is shown for a dose table that holds Unasyn",
   expect_true(shown[["heartFailure"]])
   expect_true(shown[["creatinine"]])
 })
+
+test_that("the reference gives the age's own assumed creatinine, not its adult equivalent", {
+  # `scr` is what Cockcroft-Gault was fed, which below 18 is the assumption put
+  # on the ADULT scale, so printing it as "the assumed normal serum creatinine"
+  # stated a number that is not the assumption at all (CodeRabbit's review of
+  # PR 1504).  The two coincide from 18 years.
+  adult <- ampicillin(70, 170, 35, "male")$reference
+  expect_match(adult, "assumed normal serum creatinine 0.9 mg/dL", fixed = TRUE)
+  expect_false(grepl("adult scale", adult, fixed = TRUE))
+
+  # a 5-year-old's assumption is 0.353 mg/dL and reaches the equation as 0.9:
+  # the note gives both, so the printed clearance can be reproduced
+  child <- ampicillin(20, 110, 5, "male")$reference
+  own <- patientCreatinine(NULL, 5, "male")
+  expect_lt(own, adultEquivalentCreatinine(NULL, 5, "male"))
+  expect_match(child, paste0("assumed normal serum creatinine ",
+                             format(signif(own, 3)), " mg/dL"), fixed = TRUE)
+  expect_match(child, "takes as 0.9 mg/dL on the adult scale", fixed = TRUE)
+  # and it is the adult-scale value the clearance really came from
+  expect_equal(ampicillin(20, 110, 5, "male")$PK$default$cl1,
+               ampicillinClearance(creatinineClearanceCG(
+                 pkSizeFactors(20, 110, 5, "male", TRUE)$pkWeight, 5, "male",
+                 adultEquivalentCreatinine(NULL, 5, "male"))) / 60)
+
+  # a creatinine the user entered is printed as entered, with no second value
+  entered <- ampicillin(70, 170, 35, "male", creatinine = 1.4)$reference
+  expect_match(entered, "serum creatinine 1.4 mg/dL", fixed = TRUE)
+  expect_false(grepl("assumed", entered, fixed = TRUE))
+})
