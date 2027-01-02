@@ -62,7 +62,7 @@ The calculation was checked against **mapbayr** (Le Louedec 2021), the R package
 
 ## On a page of its own
 
-The same update runs on a page of its own, [TDMEngineR](https://tdmenginer.io): one drug and one patient, the doses, the measured levels, the estimate, the plot and *Suggest a schedule*. It offers the drugs that have a therapeutic range drawn.
+The same update runs on a page of its own, [TDMEngineR](https://tdmenginer.io): one drug and one patient, the doses, the measured levels, the estimate, the plot and *Suggest a schedule*. It offers the drugs that have a therapeutic range drawn, and vancomycin, whose target, an area under the curve, is recorded in a range's place.
 
 Adding `?drug=` and a drug's name to that address opens the page for that drug alone, for a bookmark or a link from elsewhere, as in `https://tdmenginer.io/?drug=tacrolimus`. The name is the drug's name in stanpumpR's library, in any capitals.
 

@@ -3,25 +3,30 @@
 # own Bayesian update, since it calls the same functions), and the end-to-end
 # draw.  Design: docs/tdm-engine-r.md.
 
-test_that("the drug choices are the drawn-range drugs that can be dosed", {
+test_that("the drug choices are the drugs with a drawn range or a recorded target that can be dosed", {
   choices <- tdmEngineDrugChoices()
   # Classic drawn-range TDM drugs are offered
   expect_true(all(c("warfarin", "amiodarone", "tacrolimus", "cyclosporine",
                     "theophylline", "digoxin", "lithiumCarbonate", "voriconazole",
                     "carbamazepine", "valproate", "phenytoin") %in% choices))
-  # A drug whose target is an AUC, not a drawn range, is not offered (its row
-  # is not_applicable): vancomycin and methotrexate come in by the explicit-
-  # target path later (decision 2).
-  expect_false("vancomycin" %in% choices)
+  # A drug whose target is an area under the curve has no range drawn.
+  # Vancomycin is offered all the same since 2027-01-01, through its recorded
+  # target (inst/extdata/tdmTargets.csv; test-tdm-targets.R): the "others in
+  # later" path of decision 2.  Methotrexate, whose course's area is typed by
+  # the clinician, is still not.
+  expect_true("vancomycin" %in% choices)
   expect_false("methotrexate" %in% choices)
   # A model candidate (chosen for the patient, never offered on its own) is
   # out.  (levodopaSimon is NOT a candidate -- the levodopa/levodopaSimon pair
   # is not folded into a model group -- so it is an offered drug and eligible.)
   expect_false(any(modelCandidates() %in% choices))
-  # Every choice has a drawn range and is a dosable, non-illicit drug
+  # Every choice has a drawn range or a recorded target, and is a dosable,
+  # non-illicit drug
   tr <- therapeuticRanges()
   drawn <- unique(as.character(tr$drug[tr$band_status %in% c("drawn", "drawn_on_metabolite")]))
-  expect_true(all(choices %in% drawn))
+  expect_identical(tdmEngineRangeDrugs(), drawn)
+  expect_true(all(choices %in% union(drawn, tdmTargetDrugs())))
+  expect_true(all(setdiff(choices, drawn) %in% tdmTargetDrugs()))
   expect_true(all(choices %in% visibleDrugNames(FALSE)))
 })
 
@@ -110,20 +115,27 @@ test_that("the page shades the therapeutic range, as its introduction says", {
   expect_equal(unlist(on(bupropion, "bupropion (ng/ml)"), use.names = FALSE), c(0, 0))
 })
 
-test_that("every drug the page offers has a range for the page to shade", {
+test_that("every drug the page offers has a range for the page to shade, or shades none", {
   # The page offers the drugs with a drawn range, so the range is there to
   # draw: on the drug's own library row, or, where the range is carried by a
-  # metabolite (bupropion's hydroxybupropion), on that metabolite's
+  # metabolite (bupropion's hydroxybupropion), on that metabolite's.  A drug
+  # offered through a recorded target (vancomycin) has no range, and the page
+  # shades nothing for it (tdmEngineBand(); test-tdm-targets.R)
   defaults <- getDrugDefaultsGlobal()
   tr <- therapeuticRanges()
+  edition <- tdmEngineEdition()
   for (d in tdmEngineDrugChoices()) {
     own <- defaults[defaults$Drug == d, c("Lower", "Upper")]
     status <- as.character(tr$band_status[tr$drug == d])
     if ("drawn" %in% status) {
       expect_true(is.finite(own$Upper) && own$Upper > 0, info = d)
       expect_true(is.finite(own$Lower) && own$Lower >= 0 && own$Lower < own$Upper, info = d)
+      expect_identical(tdmEngineBand(edition, d), "Range", info = d)
+    } else if (tdmEngineTargetOnly(d)) {
+      expect_identical(tdmEngineBand(edition, d), "none", info = d)
     } else {
       expect_identical(status, "drawn_on_metabolite", info = d)
+      expect_identical(tdmEngineBand(edition, d), "Range", info = d)
     }
   }
 })

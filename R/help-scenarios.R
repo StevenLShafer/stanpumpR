@@ -1616,6 +1616,101 @@ helpScenarioDefinitions <- function() {
       timeUnits = "days", maximum = 14 * MINS_PER_DAY,
       plasmaLinetype = "solid", effectsiteLinetype = "blank"
     ),
+    # Warfarin in the dangerous direction, the companion of
+    # warfarin-bayesian-inr: the INR is inside the target on day 10 and is
+    # still rising.  The INRs are the ones Xue 2017's own model gives a patient
+    # taking amiodarone (S-warfarin clearance x0.760, R-warfarin x0.872, the
+    # source's covariate, which the Patient Profile has no field for), rounded
+    # to one decimal: that model settles at an INR of 3.7 on 5 mg a day, the
+    # model without amiodarone at 2.4, and the update, from five INRs, at 3.2
+    # (clearance x0.79).  Suggest a schedule is not offered for an INR
+    # (tdmScheduleDrugProblem()), so the page has the user try 4 mg a day by
+    # hand.  test-bayesian.R pins every number the page quotes.
+    # (Claude Code, 2027-01-01, at the request of Steven L. Shafer.)
+    helpScenario(
+      "warfarin-rising-inr",
+      "Warfarin: an INR in range that is still rising",
+      "Therapeutic drug monitoring",
+      "A 68-year-old man with atrial fibrillation is started on warfarin 5 mg a day and on amiodarone, which slows warfarin's clearance and which the model does not know about. His INRs on days 3, 5, 7, 10 and 14 are 1.3, 1.8, 2.2, 2.7 and 3.2: inside the 2 to 3 target on day 10 and past it on day 14. The Bayesian update reads them as a clearance about 0.79 times the model's and shows the INR settling near 3.2, where the model alone settles at 2.4. Suggest a schedule is not offered for warfarin, so a lower dose is tried by hand: 4 mg a day from day 14 brings the fitted INR back to about 2.5.",
+      age = 68, weight = 80, height = 175, sex = SEX_MALE,
+      cyp2c9 = "*1/*1", vkorc1 = "GA",
+      doses = helpDoses(
+        c("warfarin", 0, 5, "mg PO qd")
+      ),
+      # Morning INRs, drawn at the time of that day's dose, before it
+      measurements = helpMeasurements(
+        c("warfarin", 3 * MINS_PER_DAY, 1.3),
+        c("warfarin", 5 * MINS_PER_DAY, 1.8),
+        c("warfarin", 7 * MINS_PER_DAY, 2.2),
+        c("warfarin", 10 * MINS_PER_DAY, 2.7),
+        c("warfarin", 14 * MINS_PER_DAY, 3.2)
+      ),
+      timeUnits = "days", maximum = 28 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    # Phenytoin, the drug whose level is not in proportion to its dose: one
+    # level below the range on 300 mg a day, read by the update as a larger
+    # Vmax (the update's clearance factor multiplies Vmax and leaves Km), and
+    # then the dose step tried by hand, since Suggest a schedule is not
+    # offered for saturable elimination.  Raising 300 to 400 mg nearly doubles
+    # the fitted level, over about four weeks, and the same step would take
+    # the model's typical patient above the range; 500 mg takes this patient
+    # past 30 mg/L.  test-bayesian.R pins every number the page quotes.
+    # (Claude Code, 2027-01-01, at the request of Steven L. Shafer.)
+    helpScenario(
+      "phenytoin-level-guided",
+      "Phenytoin: a low level, and a dose step that is not in proportion",
+      "Therapeutic drug monitoring",
+      "A 40-year-old, 70 kg man still has seizures on phenytoin 300 mg a day (extended capsules, `mg PO ER qd`). His level in the third week, twelve hours after a dose, is 8 mg/L: below the 10 to 20 mg/L range, and below the 10.7 mg/L the model predicts. The Bayesian update reads it as a maximum rate of metabolism (Vmax, which the panel calls clearance) about 1.15 times the model's. Phenytoin's elimination saturates, so Suggest a schedule is not offered and the next dose is tried by hand: raising 300 to 400 mg, a third more drug, takes the fitted level from 8.3 to 15.2 mg/L, nearly double, over about four weeks, and 500 mg would take it past 30.",
+      age = 40, weight = 70, height = 170, sex = SEX_MALE,
+      doses = helpDoses(
+        c("phenytoin", 0, 300, "mg PO ER qd")
+      ),
+      # One level on the morning of day 21, twelve hours after the evening
+      # dose, inside the range's sampling time (8 to 12 hours after a dose)
+      measurements = helpMeasurements(
+        c("phenytoin", 20.5 * MINS_PER_DAY, 8)
+      ),
+      timeUnits = "days", maximum = 91 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
+    # Cenobamate titrated by its label (12.5, 25, 50, 100, 150 and 200 mg a
+    # day, two weeks each) in a patient with mild hepatic impairment, which
+    # the model does not carry and in which exposure is 1.9 times normal (the
+    # EMA assessment report, on the drug's help page).  A trough four weeks
+    # into 200 mg a day is 27 mg/L, above the 10 to 25 mg/L range (Hart 2026),
+    # where the model's typical patient is at 12.8.  The fit reads it as a
+    # clearance 0.61 times the model's, and Suggest a schedule, asked for one
+    # dose from the next day, lowers it to 150 mg a day.  Left at its own
+    # Maintenance from, the tool cuts the dose to 75 mg a day for two weeks
+    # first, which is arithmetic no clinician would follow with an antiseizure
+    # drug: the page says so, and it is why the page asks for one dose from
+    # the start.
+    # test-tdm-schedule-scenarios.R pins every number the page quotes.
+    # (Claude Code, 2027-01-01, at the request of Steven L. Shafer.)
+    helpScenario(
+      "cenobamate-trough-guided",
+      "Cenobamate: a trough above the range at the end of titration",
+      "Therapeutic drug monitoring",
+      "A 45-year-old man with focal seizures and mild liver disease is titrated to cenobamate 200 mg a day over ten weeks, as the label directs. Four weeks later he is drowsy and dizzy, and his trough is 27 mg/L, above the 10 to 25 mg/L range; the model's typical patient would be at 12.8. The fit reads that one trough as a clearance about 0.61 times the model's. Suggest a schedule, asked for one dose from the next day, lowers the dose to 150 mg a day, which settles the trough near 16.5 mg/L.",
+      age = 45, weight = 75, height = 175, sex = SEX_MALE,
+      doses = helpDoses(
+        c("cenobamate", 0, 12.5, "mg PO qd"),
+        c("cenobamate", 14 * MINS_PER_DAY, 25, "mg PO qd"),
+        c("cenobamate", 28 * MINS_PER_DAY, 50, "mg PO qd"),
+        c("cenobamate", 42 * MINS_PER_DAY, 100, "mg PO qd"),
+        c("cenobamate", 56 * MINS_PER_DAY, 150, "mg PO qd"),
+        c("cenobamate", 70 * MINS_PER_DAY, 200, "mg PO qd")
+      ),
+      # One trough on the morning of day 98, at the time of that day's dose
+      # and before it: 24 hours after the dose before, the range's sampling
+      # time, and four weeks into 200 mg a day
+      measurements = helpMeasurements(
+        c("cenobamate", 98 * MINS_PER_DAY, 27)
+      ),
+      timeUnits = "days", maximum = 182 * MINS_PER_DAY,
+      plasmaLinetype = "solid", effectsiteLinetype = "blank"
+    ),
     # Mannitol's measured level is its osmolar gap (R/osmolarGap.R): a patient
     # whose kidneys clear it at about half the model's rate, seen in two days
     # of trough gaps.  The gaps were generated from the model at 0.45 of its

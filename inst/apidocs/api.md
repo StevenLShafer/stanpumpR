@@ -1053,7 +1053,7 @@ The request:
 | `maxDose` | The largest dose allowed | None |
 | `changeMiss` | Fewer changes or closer to the target: the steady miss, in per cent of the target, that a change of dose must be worth. From 1 (closer) to 20 (fewer changes) | 5 |
 | `nextLevel` | `true` to be told when to take the next level | `false` |
-| `target` | An object, below | The drug's therapeutic range, where one is drawn |
+| `target` | An object, below | The drug's therapeutic range, where one is drawn; otherwise the target recorded for the drug, where one is (vancomycin's area under the curve over 24 hours) |
 
 - `schedule.target`:
   - `metric` is what the target is read as: `"concentration"` (at every
@@ -1065,7 +1065,8 @@ The request:
     starts).
   - `value` is the target, and `lower` and `upper` the band it should stay
     in, in the drug's plotted units (times hours for the two areas). A drug
-    with no therapeutic range drawn has no default and needs `value`.
+    with no therapeutic range drawn and no target recorded in its place has
+    no default and needs `value`.
   - **The range gives these only for the reading the range itself is.** A
     target is a number and what it is read as, together: tacrolimus's range,
     4 to 11 ng/mL, is a range for troughs, and is no band for an area over
@@ -1076,6 +1077,19 @@ The request:
     no bound (`null` in the response), the schedule then being judged by its
     distance from `value` alone. The response's `schedule.target` shows what
     was used.
+  - **A recorded target answers a request that gives no `value`.** Some
+    drugs are dosed to what a concentration range cannot carry, and have no
+    range drawn. Vancomycin is the first: its recorded target is an area
+    under the curve over 24 hours of 500, in a band of 400 to 600 (its
+    plotted units times hours, which is mg·h/L; the 2020 consensus
+    guideline, at a minimum inhibitory concentration of 1 mg/L). With no
+    `value`, and `metric` left out or `"auc24"`, that is the target, and
+    a bound left out is the recorded one. Until 2027-01-01 such a request
+    was refused for want of a `value`, so this adds an answer. **A request
+    that gives its own `value` is read exactly as it was before the target
+    was recorded**: `metric` left out is `"concentration"`, and a bound
+    left out is no bound, so `{"value": 20}` is still a concentration of
+    20 and `{"metric": "auc24", "value": 350}` still has no band.
 
 The response:
 

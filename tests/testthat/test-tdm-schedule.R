@@ -634,11 +634,20 @@ test_that("the dialog's defaults follow the drug, its levels and its range", {
                            plotMaximum = 112 * day)
   expect_equal(d$step, 25)
 
-  # A drug with no therapeutic range drawn has no default target
+  # A drug with no therapeutic range drawn and no target recorded has no
+  # default target
+  given <- rows("posaconazole", 0, 300, "mg qd")
+  d <- tdmScheduleDefaults("posaconazole", scheduleDrugs(given)$posaconazole, given, 600,
+                           getDrugDefaultsGlobal(), 4 * day)
+  expect_true(is.na(d$target$value))
+  expect_null(d$target$source)
+  # One with a target recorded in a range's place opens with it (vancomycin's
+  # area under the curve over 24 hours, inst/extdata/tdmTargets.csv)
   given <- rows("vancomycin", 0, 1000, "mg bid")
   d <- tdmScheduleDefaults("vancomycin", scheduleDrugs(given)$vancomycin, given, 600,
                            getDrugDefaultsGlobal(), 4 * day)
-  expect_true(is.na(d$target$value))
+  expect_identical(d$target$metric, "auc24")
+  expect_equal(c(d$target$value, d$target$lower, d$target$upper), c(500, 400, 600))
   expect_equal(d$start, 720)
   # An intravenous unit has a level every 12 hours (a day before 2026-12-14)
   expect_equal(d$levels, 12 * hour)

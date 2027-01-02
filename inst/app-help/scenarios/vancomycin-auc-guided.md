@@ -11,12 +11,10 @@ Two levels are drawn on the second day, around the fourth dose, as AUC-guided mo
 
 ## Suggest a schedule from the levels
 
-Open **Suggest a schedule...** under the measurements. For vancomycin the target is not read from a therapeutic range, since the plotted band is a concentration, not an AUC. So set the target yourself:
+Open **Suggest a schedule...** under the measurements. Vancomycin has no therapeutic range drawn, since its target is an area and the band on its panel is a concentration. Its target is recorded instead, and the dialog opens with it: **Target read as** is **Area under the curve over 24 hours**, with a **Target** of 500 and a band of **400** to **600** mg·h/L, the consensus band and its middle. The line under the numbers says where they came from.
 
-- leave **Start** at 2.5 days, the next dose after the second level, and the **Dose unit** at `mg bid`;
-- change **Target read as** to **Area under the curve over 24 hours**;
-- enter the **Target** 500, with a band of **400** to **600** mg·h/L;
-- set **Reach the target by** to **2.5**, the start. The patient is already near steady state, with an AUC24 above the band, so there is no loading phase to protect: he should be back in the band at once. Leave **hold it to** 7, the end of the plot, and **Round doses to** its default of 250 (a quarter of the 1000 mg dose running at the start).
+- Leave **Start** at 2.5 days, the next dose after the second level, and the **Dose unit** at `mg bid`.
+- Set **Reach the target by** to **2.5**, the start. The patient is already near steady state, with an AUC24 above the band, so there is no loading phase to protect: he should be back in the band at once. Leave **hold it to** at 7, the end of the plot, and **Round doses to** at its default of 250 (a quarter of the 1000 mg dose running at the start).
 
 **Suggest** gives **750 mg q12h from day 2.5**.
 
@@ -34,6 +32,6 @@ The AUC24 is drawn on an axis of its own in the preview, in mg·h/L, not mixed w
 
 ## Background
 
-Vancomycin's model is Thomson's, fitted to routine therapeutic drug monitoring. [Vancomycin](help:drugs/vancomycin) gives it and its limits, and the source of the plotted band. [Suggest a schedule](help:models/tdm-schedule) explains how the schedule is fitted and rounded, and how the area under the curve over 24 hours is read: as 24 times the average concentration over a dosing interval, which at steady state equals the daily dose divided by the clearance. [Bayesian updating](help:models/bayesian) explains what the update estimates.
+Vancomycin's model is Thomson's, fitted to routine therapeutic drug monitoring. [Vancomycin](help:drugs/vancomycin) gives it and its limits, and says what the plotted band is: free drug at the concentration that kills the common pathogens, and not a range to keep a level in. [Suggest a schedule](help:models/tdm-schedule) explains how the schedule is fitted and rounded, and how the area under the curve over 24 hours is read: as 24 times the average concentration over a dosing interval, which at steady state equals the daily dose divided by the clearance. [Bayesian updating](help:models/bayesian) explains what the update estimates.
 
 This is a teaching scenario, not a dosing protocol. Vancomycin AUC-guided dosing in practice uses a validated Bayesian tool, two levels within the first day or two, and the patient's own renal function as it changes; nephrotoxicity is watched for whatever the AUC.
