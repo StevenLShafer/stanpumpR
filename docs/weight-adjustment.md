@@ -44,8 +44,11 @@ the drug distributes.
 Scaling a model linearly with total body weight therefore overpredicts
 clearance in obese patients and recommends too much drug. Across many drugs,
 fat-free mass has been found to be the body-size descriptor that best predicts
-clearance (McLeay et al. 2012), and it is the descriptor Holford and colleagues
-recommend for scaling pharmacokinetic parameters.
+clearance (McLeay et al. 2012). Holford and Anderson (2017) recommend normal fat
+mass: fat-free mass plus a share of the fat that is estimated for each drug and
+each parameter. Fat-free mass is the case where that share is 0, and it is what
+stanpumpR uses wherever a drug's source estimated no share
+([The normal-fat-mass form](#the-normal-fat-mass-form)).
 
 ## Fat-free mass
 
@@ -74,9 +77,12 @@ woman's Al-Sallami FFM is 1 to 3 percent above her Janmahasatian FFM. In
 children it is about 0.88 in boys before puberty and 1.04 to 1.08 in girls
 from 3 to 10 years. The model was built on children aged 3 to 29 years plus the
 adult data. Below 3 years it is an extrapolation. O'Hanlon and colleagues (2023)
-extended it down to premature neonates, but their model needs postmenstrual
-age, which stanpumpR does not collect, so stanpumpR uses the 2015 model
-throughout and flags the extrapolation here.
+published a fat-free mass model that reaches down to premature neonates, as a
+function of postmenstrual age. stanpumpR has a postmenstrual age to give it:
+the Patient Profile's **Gestational age at birth**, 40 weeks when blank, plus
+the age (`postmenstrualAge()`). Whether to move to the 2023 model has not been
+decided, so stanpumpR uses the 2015 model throughout and flags the extrapolation
+here.
 
 This is the same fat-free mass that the Eleveld propofol and remifentanil
 models already use internally. The James lean body mass formula that appears in
@@ -523,7 +529,16 @@ Three things the form does not change:
   them to `pkSizeFactors()` would change their numbers.
 - **The pharmacokinetic weight**, 70 kg × FFM / FFM<sub>ref</sub>, which a model
   with its own weight term is evaluated at, is derived from fat-free mass
-  whatever the Ffat.
+  whatever the Ffat. One model meets this where its source speaks to body
+  composition: acetaminophen's volumes, which Morse 2022 fixed on total body
+  weight (an Ffat of 1), follow fat-free mass while the switch is on. A man of
+  120 kg and 170 cm then has 1.31 times the volumes of a man of 70 kg, where
+  the published model gives 1.71. Its clearance keeps its published Ffat, 0.816,
+  in both positions. Whether a volume Ffat that a source fixed or estimated
+  should also be kept with the switch on is a `[decision]` for Steven L. Shafer
+  (raised 2027-01-02, while the body-size teaching scenarios were written);
+  `test-body-size-scenarios.R` holds the present behavior, and the
+  dexmedetomidine scenario's page states it.
 - **The switch off** is each model's published scaling, as before.
 
 A cohort anchor has to be computed on the same normal fat mass as the patient:
