@@ -4156,7 +4156,7 @@ app_server <- function(input, output, session) {
       internationalHoverFactor(entry$Concentration.Units, drug, x[2], unitsOutsideUS())
     else 1
     # An inhaled agent's and the MAC panel's two lines are the end-tidal and
-    # the brain, not a plasma and an effect site (Richard Epstein,
+    # the vessel-rich group (VRG), not a plasma and an effect site (Richard Epstein,
     # 2026-12-09: "I don't think people will be able to relate to those
     # concentrations"); gasDrugEntries() maps them onto those sites
     # The time until threshold is still added below (Devin on PR 1253).
@@ -4166,7 +4166,8 @@ app_server <- function(input, output, session) {
     digits <- hoverConcentrationDigits(entry, normalization)
     if ((isGasDrug(drug) || identical(drug, "MAC")) && identical(normalization, NORMALIZE_NONE)) {
       returnText <- paste0("Time: ", hoverTime(e$x), ", ",
-                           gasAgentHover(entry$results, e$x, x[1], if (identical(drug, "MAC")) "" else x[2]))
+                           gasAgentHover(entry$results, e$x, x[1], if (identical(drug, "MAC")) "" else x[2],
+                                         gasEffectSiteShown(drugs())))
     } else {
       conc <- hoverConcentration(entry$results, e$x, normalization)
       returnText <- paste0("Time: ", hoverTime(e$x), ", ", x[1], " ", conc$label, ": ",

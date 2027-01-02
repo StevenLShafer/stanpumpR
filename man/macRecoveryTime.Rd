@@ -4,7 +4,13 @@
 \alias{macRecoveryTime}
 \title{Time until the summed MAC falls to a threshold}
 \usage{
-macRecoveryTime(washout, age, threshold = GAS_MAC_THRESHOLD, exact = TRUE)
+macRecoveryTime(
+  washout,
+  age,
+  threshold = GAS_MAC_THRESHOLD,
+  exact = TRUE,
+  compartment = 3
+)
 }
 \arguments{
 \item{washout}{output of \code{gasWashout()}}
@@ -13,7 +19,7 @@ macRecoveryTime(washout, age, threshold = GAS_MAC_THRESHOLD, exact = TRUE)
 
 \item{threshold}{target, in multiples of MAC.  May be a vector with one value
 per time point, which is how the opioid interaction enters: an opioid that
-lowers MAC by a fraction R makes a given end-tidal concentration worth
+lowers MAC by a fraction R makes a given concentration worth
 1 / (1 - R) times as much, so the threshold on the unadjusted MAC is
 \code{threshold * (1 - R)}.}
 
@@ -22,12 +28,28 @@ lowers MAC by a fraction R makes a given end-tidal concentration worth
 which leaves the coupling between gases out and reads long when nitrous
 oxide is in use.  The shortcut is always used for a washout made with
 \code{rebreathing = TRUE}.}
+
+\item{compartment}{3 for the vessel-rich group (the default, the brain), 2
+for the alveolar (end-tidal) tensions, as \code{gasRecoveryTime()} takes it}
 }
 \value{
 numeric vector of minutes, one per time point
 }
 \description{
-Alveolar tensions of the potent agents, each as a fraction of its
-age-adjusted MAC, summed -- exactly as the MAC series is built.  Every potent
-agent is taken to be turned off, with no rebreathing.
+The tensions of the potent agents in the vessel-rich group (the brain),
+each as a fraction of its age-adjusted MAC, summed -- the MAC panel's brain
+line (\code{gasBrainMac()}).  Every potent agent is taken to be turned off,
+with no rebreathing.
+}
+\details{
+Until 2027-01-02 the time was read off the summed ALVEOLAR (end-tidal) MAC,
+while the panel, with the default line types, drew the brain's line and each
+agent's own time until threshold was the brain's.  Steven L. Shafer,
+2027-01-02: "Switch MAC to brain", after Michael M. Todd asked how to see the
+brain's concentration.  With 2 per cent sevoflurane for two hours and a
+threshold of 0.1 MAC the end-tidal reading was 9.4 minutes where the brain's
+is 14.6, which is what the sevoflurane panel itself shows.  MAC is defined
+at equilibrium, where the two are equal; while they differ it is the brain's
+tension that anesthetizes.  \code{compartment = 2} still gives the
+end-tidal reading.
 }

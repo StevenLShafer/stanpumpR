@@ -30,7 +30,8 @@ gasDrugEntries(
 entry also carries the "time until threshold": for an agent, the time for
 its vessel-rich group tension to fall to the \code{endCe} threshold in
 \code{drugDefaults}, adjusted for age; for MAC, the time for the summed
-MAC to fall to \code{macThreshold}.  See R/gasRecovery.R.}
+MAC of the vessel-rich group, the panel's brain line, to fall to
+\code{macThreshold}.  See R/gasRecovery.R.}
 
 \item{age}{patient age in years, for the age-adjusted thresholds}
 

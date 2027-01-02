@@ -16,8 +16,10 @@ The model is GasMan®'s, the model of inhaled anesthetic uptake and distribution
 
 For each agent two lines, as for an intravenous drug:
 
-- The "plasma" line is the **end-tidal tension**, the quantity the monitor measures: the alveolar tension with a tenth of inspired gas mixed in, as the gas sampled at the end of expiration is (so it reads a little above the alveolar tension while an agent is washing in and a little below while it washes out). The Visualizer's lungs, the time until threshold and the engine itself are on the alveolar tension.
-- The "effect site" line is the **vessel-rich group (brain) tension**.
+- The "plasma" line is the **end-tidal tension**, the quantity the monitor measures: the alveolar tension with a tenth of inspired gas mixed in, as the gas sampled at the end of expiration is (so it reads a little above the alveolar tension while an agent is washing in and a little below while it washes out). That mixing is for display only: the Visualizer's lungs and the engine itself are on the alveolar tension.
+- The "effect site" line is the tension in the **vessel-rich group (VRG)**, the well-perfused organs, of which the brain is one. It is the model's brain concentration, and it lags the end-tidal tension by a few minutes: with 2 per cent sevoflurane in 6 L/min of oxygen the end-tidal tension is 1.38 per cent at two minutes and the vessel-rich group's 0.58.
+
+**With the default line types the panel draws the vessel-rich group, not the end-tidal gas.** Graph Options starts with the plasma line blank and the effect-site line solid, as for the intravenous drugs, so an agent's panel opens on one curve, and that curve is the vessel-rich group's. The panel's label says which it is drawing: **Sevoflurane %** over **(VRG)**; with the plasma line alone, **(End-tidal)**; with both lines drawn, **(End-tidal, VRG)**, and the legend names the two line types the same way. To see the end-tidal curve beside the vessel-rich group's, set **Graph Options → Plasma line** to dashed. (Until 2 January 2027 the label was the agent and "(%)" alone, and the legend called the line "Brain"; Steven Shafer, that day: "I looked at it and thought it was end-tidal.") With the Cardiac output setting of the Physiology panel off normal, the brain and heart are a compartment of their own, which keeps more of its blood flow than the rest of the group (see [Physiology](help:models/physiology)); the line is then theirs, and the label, the legend and the hover say **Brain**.
 
 Both are partial pressures, in per cent of the **dry** gas of a standard atmosphere: barometric pressure less the water vapour is 713 mmHg at sea level and 37 °C, so 1 per cent is 7.13 mmHg (Severinghaus 1989; see [References](help:references)). At sea level that is the fractional concentration of the dry gas. The unit stays 7.13 mmHg per 1 per cent at any altitude and body temperature, so at altitude, where the dry gas in the lungs has less pressure, a given fraction of it plots as a smaller per cent.
 
@@ -53,7 +55,9 @@ Two meanings of "MAC" are kept apart.
 
 The **MAC equivalents** panel shows the patient's alveolar concentration *as a multiple of that MAC*, summed over the potent agents present, including nitrous oxide. "1 MAC of sevoflurane" means an alveolar concentration of one MAC equivalent. Agents given together are treated as additive, and one number is what is titrated to.
 
-The panel has two lines, as each agent's panel does. Its **plasma** line is the end-tidal MAC equivalents just described, and its *time until threshold* is read from that line. Its **effect site** line is the brain's: each agent's tension in the vessel-rich group, which lags the end-tidal tension, as a multiple of its MAC, summed over the agents (Steven Shafer, 25 November 2026). With the default line types (Graph Options: plasma line blank, effect-site line solid) the panel shows the brain's line. Turn on the plasma line to see the end-tidal line beside it: on induction the brain trails the end-tidal line, and on emergence it stays above it.
+The panel has two lines, as each agent's panel does. Its **plasma** line is the end-tidal MAC equivalents just described. Its **effect site** line is the brain's: each agent's tension in the vessel-rich group, which lags the end-tidal tension, as a multiple of its MAC, summed over the agents (Steven Shafer, 25 November 2026). With the default line types (Graph Options: plasma line blank, effect-site line solid) the panel shows the vessel-rich group's line, named **VRG** in the legend. Turn on the plasma line to see the end-tidal line beside it: on induction the vessel-rich group trails the end-tidal line, and on emergence it stays above it.
+
+The panel's *time until threshold* is read from the vessel-rich group's line, as each agent's own is (Steven Shafer, 2 January 2027: "Switch MAC to brain"). MAC is measured at equilibrium, where the end-tidal gas and the brain are at one tension; while they differ it is the brain's tension that anesthetizes, and on emergence the brain is the later of the two to fall. Until that day the time was read from the end-tidal line, and the two answers are not close: after two hours of 2 per cent sevoflurane the end-tidal MAC reaches 0.1 MAC 9.4 minutes after the vaporizer is turned off, and the vessel-rich group's 14.6 minutes after, which is also what the sevoflurane panel's own line reads. The anesthesia machine's MAC, on the machine screen and in GasEngineR, is still the end-tidal MAC, which is what a machine can measure.
 
 ## Rules the dose table enforces
 
@@ -94,7 +98,7 @@ Opioids lower MAC. Under **Graph Options**, ticking *Include opioid - MAC intera
 |---|---|---|
 | sevoflurane, isoflurane, desflurane | Brain (vessel-rich group) tension | 0.1 × the MAC of that agent at the patient's age and temperature |
 | nitrous oxide | Brain tension | 10% at 37 °C |
-| MAC equivalents | The summed alveolar series, with every agent turned off | 0.1 MAC equivalents |
+| MAC equivalents | The summed MAC equivalents in the brain (the vessel-rich group), with every agent turned off | 0.1 MAC equivalents |
 | oxygen | Not timed | |
 
 The thresholds can be changed in the Drug Thresholds dialog, where the volatile agents are shown at the patient's age.

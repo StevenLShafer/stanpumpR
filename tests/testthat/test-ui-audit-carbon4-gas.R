@@ -34,12 +34,15 @@ carbon4BrainTarget <- function(w, gas) {
   target[(match(gas, gases) - 1) * 4 + 2] <- 1
   target
 }
-carbon4MacTarget <- function(w, age) {
+# (compartment 3, the vessel-rich group, is what macRecoveryTime() times since
+# 2027-01-02; 2, the alveolar gas, what it timed until then and still offers)
+carbon4MacTarget <- function(w, age, compartment = 3) {
   props <- getGasProperties()
   gases <- names(w$state)
   target <- numeric(4 * length(gases))
   for (g in intersect(props$gas[props$potent], gases))
-    target[(match(g, gases) - 1) * 4 + 1] <- 1 / macForAge(props$MAC40[props$gas == g], age)
+    target[(match(g, gases) - 1) * 4 + (compartment - 1)] <-
+      1 / macForAge(props$MAC40[props$gas == g], age)
   target
 }
 
@@ -66,7 +69,10 @@ carbon4Engine <- function(gasDose, weight, t, gas, threshold, horizon,
   b <- gasFlushEngine(d, t, weight, age = 40, maximum = t + horizon, original = gasDose,
                             resolution = round((t + horizon) * perMin) + 1,
                             cardiacOutput = cardiacOutput)
-  y <- if (gas == "MAC") b$results$Y[b$results$Drug == "MAC"] else b$state[[gas]][, 3]
+  # MAC in the vessel-rich group, which macRecoveryTime() times since
+  # 2027-01-02 and carbon4MacTarget() weighs by default (the engine's own MAC
+  # series, the alveolar sum, until then)
+  y <- if (gas == "MAC") gasBrainMac(b)$Y else b$state[[gas]][, 3]
   keep <- which(b$timeLine >= t - 1e-9)
   time <- b$timeLine[keep]; y <- y[keep]
   above <- which(y > threshold)
@@ -267,9 +273,14 @@ test_that("H9.2: the time until threshold is not interpolated across a change of
   expect_equal(w$Time[at[3]], 120)
   raw <- gasCoupledRecovery(w, off = "sevoflurane", target = carbon4BrainTarget(w, "sevoflurane"),
                             threshold = thr, maxPoints = length(w$Time))
+  # The end-tidal MAC, which the MAC panel timed until 2027-01-02 ...
   rawMac <- gasCoupledRecovery(w, off = intersect(potentAgents(), names(w$state)),
-                               target = carbon4MacTarget(w, 40), threshold = GAS_MAC_THRESHOLD,
-                               maxPoints = length(w$Time))
+                               target = carbon4MacTarget(w, 40, compartment = 2),
+                               threshold = GAS_MAC_THRESHOLD, maxPoints = length(w$Time))
+  # ... and the vessel-rich group's, which it times now
+  rawBrainMac <- gasCoupledRecovery(w, off = intersect(potentAgents(), names(w$state)),
+                                    target = carbon4MacTarget(w, 40), threshold = GAS_MAC_THRESHOLD,
+                                    maxPoints = length(w$Time))
   # (9.2457258296, 10.1558887982 and 11.9260224807 until 2026-11-28, as above)
   # (9.43029041304, 10.35483791027 and 12.18253672647 the same day, before
   # the 10% shunt under anesthesia)
@@ -310,7 +321,19 @@ test_that("H9.2: the time until threshold is not interpolated across a change of
   # (5.451085855, 6.676251533 and 9.435302848 until 2026-12-03, as above)
   expect_equal(rawMac[at], c(5.459164382, 6.686768801, 9.454700837), tolerance = 1e-10)
   expect_equal(gasRecoveryTime(w, "sevoflurane", thr)[at[3]], raw[at[3]])
-  expect_equal(macRecoveryTime(w, 40, GAS_MAC_THRESHOLD)[at[3]], rawMac[at[3]])
+  # The MAC panel's line is the vessel-rich group's (Steven L. Shafer,
+  # 2027-01-02: "Switch MAC to brain"); the end-tidal reading, pinned above
+  # as it has been since this test was written, is still offered
+  expect_equal(macRecoveryTime(w, 40, GAS_MAC_THRESHOLD, compartment = 2)[at[3]], rawMac[at[3]])
+  expect_equal(macRecoveryTime(w, 40, GAS_MAC_THRESHOLD)[at[3]], rawBrainMac[at[3]])
+  expect_equal(rawBrainMac[at], c(9.585297708, 11.008963334, 14.582851779), tolerance = 1e-10)
+  # It is later than the end-tidal one from every point: on emergence the
+  # brain is the last of the two to fall
+  expect_true(all(rawBrainMac[at] > rawMac[at] + 3))
+  # With one agent the MAC panel times what the agent's own panel times,
+  # the agent's threshold being a tenth of its MAC: the two lines agree
+  own <- gasRecoveryTime(w, "sevoflurane", GAS_MAC_THRESHOLD * macForAge(1.8, 40))
+  expect_equal(macRecoveryTime(w, 40, GAS_MAC_THRESHOLD), own, tolerance = 1e-9)
 })
 
 

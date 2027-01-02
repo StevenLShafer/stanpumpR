@@ -272,12 +272,16 @@ addDisplayTimeColumn <- function(df, unit = "minutes")
 }
 
 # An inhaled agent's (or the summed MAC's) hover: the end-tidal value, its
-# "Plasma" line, and the brain's, its "Effect Site" line (gasDrugEntries()),
-# named as the anesthesiologist knows them (Richard Epstein, 2026-12-09)
-gasAgentHover <- function(results, x, name, units)
+# "Plasma" line, and the vessel-rich group's, its "Effect Site" line
+# (gasDrugEntries()), named as the anesthesiologist knows them (Richard
+# Epstein, 2026-12-09) and as the panel's strip and the legend name them
+# (`effectSite`, gasEffectSiteShown(): "VRG", or "Brain" where the cardiac
+# output has split the group; "brain" always until 2027-01-02)
+gasAgentHover <- function(results, x, name, units, effectSite = GAS_SITE_NAMES[["Effect Site"]])
 {
   et <- seriesAt(results, "Plasma", x)
-  brain <- seriesAt(results, "Effect Site", x)
+  vrg <- seriesAt(results, "Effect Site", x)
   unit <- if (nzchar(units) && units != name) paste0(" ", units) else ""
-  paste0(name, " end-tidal: ", signif(et, 3), unit, ", brain: ", signif(brain, 3), unit)
+  site <- if (identical(effectSite, GAS_SPLIT_EFFECT_SITE_NAME)) tolower(effectSite) else effectSite
+  paste0(name, " end-tidal: ", signif(et, 3), unit, ", ", site, ": ", signif(vrg, 3), unit)
 }

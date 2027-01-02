@@ -93,3 +93,60 @@ test_that("the interaction follows the opioid in time, and is a no-op without on
   noMac <- entries[setdiff(names(entries), "MAC")]
   expect_identical(applyOpioidMacInteraction(noMac, late), noMac)
 })
+
+
+# The help page's example of what holding the opioid's effect costs
+# (inst/app-help/models/opioid-mac.md, *Interaction with Time until
+# threshold*), measured on 2027-01-02 when the MAC time until threshold moved
+# to the vessel-rich group's MAC.  The page had given 24.6 and 22.5 minutes
+# since 2026-11-25, which the program no longer reproduced on either basis,
+# with nothing holding the prose to the model: this does.
+test_that("the help page's example of the held opioid effect is the model's", {
+  gas <- data.frame(Time = 0, Drug = c("oxygen", "ventilation", "sevoflurane"), Dose = c(2, 4, 2),
+                    stringsAsFactors = FALSE)
+  noEvents <- data.frame(Time = numeric(0), Event = character(0))
+  iv <- simulateDrugsWithCovariates(
+    data.frame(Drug = "remifentanil", Time = c(0, 60), Dose = c(0.2, 0), Units = "mcg/kg/min"),
+    noEvents, 70, 170, 40, "male", maximum = 360, plotRecovery = FALSE)
+  ce <- iv$remifentanil$results
+  ce <- ce[ce$Site == "Effect Site", ]
+  U <- function(t) stats::approx(ce$Time, ce$Y, t, rule = 2)$y / as.numeric(iv$remifentanil$MEAC)
+  held <- opioidMacReduction(U(59.99))
+  # "at 5.4 times its MEAC, which lowers MAC by 68 per cent"
+  expect_equal(round(U(59.99), 1), 5.4)
+  expect_equal(round(100 * held), 68)
+
+  # What the panel reads as the infusion and the vaporizer are stopped: the
+  # reduction held at its value then
+  sim <- simulateGases(gas, weight = 70, age = 40, maximum = 60)
+  w <- gasWashout(sim, gas, weight = 70)
+  n <- length(w$Time)
+  reads <- macRecoveryTime(w, 40, GAS_MAC_THRESHOLD * (1 - held))[n]
+  readsEndTidal <- macRecoveryTime(w, 40, GAS_MAC_THRESHOLD * (1 - held), compartment = 2)[n]
+
+  # What happens: everything off at 60 minutes with no rebreathing, in the
+  # full engine, and the remifentanil washing out alongside
+  off <- rbind(gas, data.frame(Time = 60, Drug = c("oxygen", "air", "nitrousOxide", "sevoflurane"),
+                               Dose = c(1e5, 0, 0, 0)))
+  b <- gasFlushEngine(off, 60, 70, age = 40, original = gas, maximum = 300, resolution = 3001)
+  lastBelow <- function(time, y) {
+    keep <- time >= 60
+    time <- time[keep]; y <- y[keep]
+    i <- max(which(y > GAS_MAC_THRESHOLD))
+    time[i] + (GAS_MAC_THRESHOLD - y[i]) * (time[i + 1] - time[i]) / (y[i + 1] - y[i]) - 60
+  }
+  brain <- gasBrainMac(b)
+  endTidal <- b$results[b$results$Drug == "MAC", ]
+  happens <- lastBelow(brain$Time, brain$Y / (1 - opioidMacReduction(U(brain$Time))))
+  happensEndTidal <- lastBelow(endTidal$Time, endTidal$Y / (1 - opioidMacReduction(U(endTidal$Time))))
+
+  # "The line reads 64 minutes, where the time with the remifentanil washing
+  # out alongside the sevoflurane is 14 minutes"
+  expect_equal(round(reads), 64)
+  expect_equal(round(happens), 14)
+  # "read from the end-tidal gas the same case gives 45 and 11 minutes"
+  expect_equal(round(readsEndTidal), 45)
+  expect_equal(round(happensEndTidal), 11)
+  # and the engine with the reduction held agrees with what the panel reads
+  expect_lt(abs(lastBelow(brain$Time, brain$Y / (1 - held)) - reads), 0.2)
+})
