@@ -179,12 +179,21 @@ def release_run_lock(path, record, wait=30):
 
     Once the file has been moved aside, this copy holds the only reference to those bytes, so in the
     ordinary case -- the lock is ours -- there is no window left at all: the bytes removed are the
-    bytes inspected.  When it turns out to be a successor's, it is put back exactly as it was.  What
-    remains, and is accepted: between taking it aside and putting it back the path is briefly free, so
-    a lock created in that moment is overwritten by the restore.  Reaching it needs a takeover to have
-    happened already and a second lock to arrive inside those microseconds, and the restore leaves the
-    successor's own lock in place, so the run that holds the lock still has one.  Returns True when
-    this copy's lock was removed, False when it was another's, already gone, or the gate stayed busy.
+    bytes inspected.  When it turns out to be a successor's, it is put back exactly as it was.
+
+    WHAT REMAINS, AND IS ACCEPTED (Steven L. Shafer, 2027-01-02, "Leave it accepted"): between taking
+    the lock aside and putting it back the path is briefly free, so a lock created in that moment is
+    overwritten by the restore.  Reaching it needs a takeover to have happened already and a second
+    lock to arrive inside those microseconds, and the restore leaves the successor's own lock in
+    place, so the run that holds the lock still has one.  The alternative was weighed and declined:
+    releasing nothing at all closes the race completely, since a finished copy's pid is dead and the
+    next one clears its lock anyway, but it leaves a lock file lying between runs and makes another
+    computer wait out the caller's foreign-hours rule -- twelve hours for digest_prep.py -- rather
+    than seconds.  Not to be reopened in an audit without his decision; Drive's sync timing is not
+    testable from here, so the reasoning above is reasoned and not measured.
+
+    Returns True when this copy's lock was removed, False when it was another's, already gone, or the
+    gate stayed busy.
     """
     import json, socket
     gate = _hold_gate(path, wait)
