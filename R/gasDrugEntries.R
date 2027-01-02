@@ -413,7 +413,7 @@ gasSettingAtRows <- function(sim, rows)
 
 #' The SpO2 panel's axis
 #'
-#' 80 to 100\% (\code{GAS_SPO2_AXIS_FLOOR}), lower only to show a
+#' 80 to 100% (\code{GAS_SPO2_AXIS_FLOOR}), lower only to show a
 #' desaturation below 80: then from the run's lowest value, rounded down to
 #' a multiple of 5, never below 50, where the simulation stops
 #' (\code{GAS_HYPOXIA_STOP_SATURATION}).  A geom_blank floor: a value drawn
@@ -434,9 +434,9 @@ gasSaturationAxis <- function(y)
 #'
 #' Named SpO2 as the pulse oximeter names it; it is the engine's SaO2, no
 #' oximeter being modelled.  Its band is \code{GAS_SPO2_BAND}, its axis 80 to
-#' 100\% unless the run desaturates below 80 (\code{simulationPlot()};
+#' 100% unless the run desaturates below 80 (\code{simulationPlot()};
 #' Shafer, 2026-12-04: "the sat panel should probably be drawn from 80 to
-#' 100\%, only dropping lower to accommodate a desaturation down to 50\%").
+#' 100%, only dropping lower to accommodate a desaturation down to 50%").
 #' @param arterialO2 gasArterialOxygen()'s value
 #' @param xout the equispaced output times
 #' @keywords internal
@@ -470,10 +470,10 @@ GAS_BLOOD_GAS_TITLES <- c(minuteVentilation = "Ventilation", carbonDioxide = "Ca
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
 GAS_FLOW_SERIES <- c(air = "air flow", oxygen = "oxygen flow", nitrousOxide = "nitrousOxide flow")
-#' The SpO2 panel's band, 95 to 100\% (Claude's choice of 2026-12-04, a
+#' The SpO2 panel's band, 95 to 100% (Claude's choice of 2026-12-04, a
 #' \code{[decision]} for Steven L. Shafer: the saturation the arterial
 #' oxygen panel's band, 75 to 100 mmHg, gives), and the floor of its axis,
-#' 80\%, which the axis passes only to show a desaturation below it
+#' 80%, which the axis passes only to show a desaturation below it
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
 GAS_SPO2_BAND <- c(lower = 95, typical = 97.5, upper = 100)
@@ -481,7 +481,7 @@ GAS_SPO2_BAND <- c(lower = 95, typical = 97.5, upper = 100)
 #' @keywords internal
 GAS_SPO2_AXIS_FLOOR <- 80
 #' The title of the oxygen panel, which draws the inspired oxygen alone
-#' (Shafer, 2026-12-04: "inspired Oxygen \% (remove end-tidal, just
+#' (Shafer, 2026-12-04: "inspired Oxygen % (remove end-tidal, just
 #' inspired)")
 #' @rdname GAS_BLOOD_GAS_SERIES
 #' @keywords internal
@@ -563,7 +563,7 @@ VENTILATION_SITES <- c(set = "Ventilation set", delivered = "Ventilation deliver
 #' modelled, and shares the panel's 0 to 100 axis.
 #'
 #' Since 2026-12-04 the panel draws the inspired oxygen alone, solid, and is
-#' titled "Inspired oxygen" (Shafer, that day: "inspired Oxygen \% (remove
+#' titled "Inspired oxygen" (Shafer, that day: "inspired Oxygen % (remove
 #' end-tidal, just inspired), Arterial oxygen, SpO2 (it needs it's own graph
 #' - this reverses my earlier call)"): the end-tidal oxygen is no longer
 #' drawn, and the saturation is a panel of its own

@@ -166,8 +166,8 @@ losartanSize <- function(weight, height, age, sex, adjustToFFM)
 
 #' Losartan, oral, forming its active metabolite EXP3174
 #'
-#' Two compartments of losartan with a lagged first-order oral input; 14.3\%
-#' of its clearance and 8.0\% of an oral dose form EXP3174
+#' Two compartments of losartan with a lagged first-order oral input; 14.3%
+#' of its clearance and 8.0% of an oral dose form EXP3174
 #' (\code{EXP3174}) through a transit compartment.  The dispositions are
 #' Lo 1995's intravenous arms closed by the FDA review's end-of-infusion
 #' concentrations.  See the header of \code{R/drugs_losartan.R}.

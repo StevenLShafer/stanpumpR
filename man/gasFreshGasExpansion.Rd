@@ -17,18 +17,18 @@ The three volumes of the gas engine arrive in three conditions.  The
 ventilation is a volume at body temperature, saturated (BTPS).  The fresh
 gas is read at the flowmeters dry and at room temperature
 (\code{GAS_FLOWMETER_TEMPERATURE}): on its way to the alveoli it warms to
-body temperature, (273.15 + T) / 293.15, 5.8\\% at 37 C, and takes up water
-vapour, P_B / (P_B - 47), 6.6\\% at sea level, so a litre on the flowmeter
+body temperature, (273.15 + T) / 293.15, 5.8\% at 37 C, and takes up water
+vapour, P_B / (P_B - 47), 6.6\% at sea level, so a litre on the flowmeter
 is 1.128 litres in the lungs.  Oxygen consumption is an STPD volume
 (\code{gasStpdFactor()}, 1.210).  Until 2026-11-28 all three were taken
 litre for litre, which kept the closed circuit's arithmetic (0.25 L/min of
 oxygen against 0.245 L/min consumed) and put the alveolar oxygen about 9
 mmHg high.  Found while piece 1 of the gas engine expansion was built:
-converting the oxygen consumption alone left 0.25 L/min of oxygen 18\\%
+converting the oxygen consumption alone left 0.25 L/min of oxygen 18\%
 short of 0.245 L/min STPD.  Shafer, 2026-11-28: "Convert both, assuming 20
 degrees C at the flowmeter.  That is correct.  Interestingly, I've never
 even thought about it before."  With both, 0.25 L/min of oxygen at 20 C is
-0.233 L/min STPD, 5\\% short of 0.245: the physics.
+0.233 L/min STPD, 5\% short of 0.245: the physics.
 }
 \details{
 The partial pressures of the humidified fresh gas are

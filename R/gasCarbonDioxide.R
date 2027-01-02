@@ -168,7 +168,7 @@ GAS_CO2_ARTERIAL_START <- 40
 #'
 #' With a large shunt and a low cardiac output the mixed venous tension is so
 #' far above the arterial that an arterial 40 would need a negative alveolar
-#' tension (0.1 times the cardiac output with a 50\% shunt: -47 mmHg;
+#' tension (0.1 times the cardiac output with a 50% shunt: -47 mmHg;
 #' Devin's review of PR 1047).  The run then starts with the end-capillary
 #' tension at this value and the arterial above 40 by what the shunt adds.
 #' Claude's choice of value: half of normal.

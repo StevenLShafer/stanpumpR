@@ -278,7 +278,7 @@ gasPartitionTissueGas <- function(props)
 #'     share of it follows.
 #' }
 #' At the reference man this is GasMan's standard exactly (6.0, 33.0 and 14.5
-#' L; 76, 18 and 6\% of 5 L/min).  The lean groups follow the patient's
+#' L; 76, 18 and 6% of 5 L/min).  The lean groups follow the patient's
 #' fat-free mass, which rises a little with weight at a given height (Al-Sallami),
 #' so a heavier patient's lean volumes and flows are larger too, not as they
 #' were; the fat group's flow is its volume^0.75 (Weber 2021, Equation 1:
@@ -321,8 +321,8 @@ gasPartitionTissueGas <- function(props)
 #' oxygen the body consumes is then the same at every size.  Until then it
 #' was 3.5 mL/kg/min of total weight while the cardiac output was
 #' allometric, so a 3.5 kg neonate consumed 12 mL/min (measured: about 6 to
-#' 7 mL/kg/min) and took 11\% of the oxygen delivered, and a 200 kg patient
-#' took 44\%, which desaturated the venous blood and, through the shunt, the
+#' 7 mL/kg/min) and took 11% of the oxygen delivered, and a 200 kg patient
+#' took 44%, which desaturated the venous blood and, through the shunt, the
 #' arterial.  GasMan has no oxygen, so the validation against it is
 #' unchanged.
 #'
@@ -501,11 +501,11 @@ gasDeadSpace <- function(body, fallback = GAS_DEAD_SPACE_FRACTION)
 
 #' The alveolar dead space's share of the gas the end-tidal sample is
 #'
-#' 10\% (\code{GAS_CO2_ALVEOLAR_DEAD_SPACE}) at the normal dead space and
+#' 10% (\code{GAS_CO2_ALVEOLAR_DEAD_SPACE}) at the normal dead space and
 #' below; above it the excess dead space is alveolar, its gas the inspired
 #' gas, so of the gas leaving the alveoli the share from perfused alveoli
 #' falls from 0.9 in proportion to the alveolar ventilation, 0.9 (1 - d)/0.7:
-#' 36\% of the sample at a dead space of 50\%.
+#' 36% of the sample at a dead space of 50%.
 #' @param d the dead space, a fraction (a vector)
 #' @returns the fraction of the end-tidal sample that is inspired gas
 #' @keywords internal
@@ -575,7 +575,7 @@ GAS_RESPIRATORY_QUOTIENT <- 0.8
 #'
 #' Oxygen consumption and carbon dioxide production are STPD volumes by
 #' convention (0 C, 760 mmHg, dry).  The engine counts gas in the alveoli at
-#' body temperature, and its unit of tension, 1\% of a standard atmosphere (760 mmHg), is
+#' body temperature, and its unit of tension, 1% of a standard atmosphere (760 mmHg), is
 #' \code{GAS_ALVEOLAR_TORR / 100} = 7.13 mmHg, the dry share of that
 #' atmosphere.  One litre STPD is therefore
 #' \code{(760 / 713) (273.15 + T) / 273.15} litres there: 1.2103 at 37 C.  Its
@@ -614,18 +614,18 @@ GAS_FLOWMETER_TEMPERATURE <- 20
 #' ventilation is a volume at body temperature, saturated (BTPS).  The fresh
 #' gas is read at the flowmeters dry and at room temperature
 #' (\code{GAS_FLOWMETER_TEMPERATURE}): on its way to the alveoli it warms to
-#' body temperature, (273.15 + T) / 293.15, 5.8\% at 37 C, and takes up water
-#' vapour, P_B / (P_B - 47), 6.6\% at sea level, so a litre on the flowmeter
+#' body temperature, (273.15 + T) / 293.15, 5.8% at 37 C, and takes up water
+#' vapour, P_B / (P_B - 47), 6.6% at sea level, so a litre on the flowmeter
 #' is 1.128 litres in the lungs.  Oxygen consumption is an STPD volume
 #' (\code{gasStpdFactor()}, 1.210).  Until 2026-11-28 all three were taken
 #' litre for litre, which kept the closed circuit's arithmetic (0.25 L/min of
 #' oxygen against 0.245 L/min consumed) and put the alveolar oxygen about 9
 #' mmHg high.  Found while piece 1 of the gas engine expansion was built:
-#' converting the oxygen consumption alone left 0.25 L/min of oxygen 18\%
+#' converting the oxygen consumption alone left 0.25 L/min of oxygen 18%
 #' short of 0.245 L/min STPD.  Shafer, 2026-11-28: "Convert both, assuming 20
 #' degrees C at the flowmeter.  That is correct.  Interestingly, I've never
 #' even thought about it before."  With both, 0.25 L/min of oxygen at 20 C is
-#' 0.233 L/min STPD, 5\% short of 0.245: the physics.
+#' 0.233 L/min STPD, 5% short of 0.245: the physics.
 #'
 #' The partial pressures of the humidified fresh gas are
 #' \code{gasHumidityRatio()}'s business; this is the volume.  A body with

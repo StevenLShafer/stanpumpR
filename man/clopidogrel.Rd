@@ -33,7 +33,7 @@ fat-free mass, anchored at the source's cohort}
 a list in the shape \code{getDrugPK()} expects
 }
 \description{
-One compartment of clopidogrel with first-order absorption, 4.5\\% of
+One compartment of clopidogrel with first-order absorption, 4.5\% of
 whose clearance forms the H4 thiol metabolite (\code{clopidogrelH4}),
 less in an intermediate or poor CYP2C19 metaboliser.  See the header of
 \code{R/drugs_clopidogrel.R}.

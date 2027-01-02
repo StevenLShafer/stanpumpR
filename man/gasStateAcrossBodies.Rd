@@ -44,8 +44,8 @@ The tissue's capacity is a volume of gas at the body's own temperature, so
 the same capacity times tension is fewer molecules in a warmer tissue.
 \code{molecules} carries that: the old body's \code{gasMachineLitres()}
 over the new one's, (273.15 + T_new) / (273.15 + T_old), which keeps the
-agent itself across a step in temperature (3\\% from 37 to 28 C).  Until
+agent itself across a step in temperature (3\% from 37 to 28 C).  Until
 2026-11-28 the capacity times tension was kept, and a cooled patient gained
-that 3\\% of every tissue's agent (Devin's review of PR 1013, reproduced).
+that 3\% of every tissue's agent (Devin's review of PR 1013, reproduced).
 }
 \keyword{internal}
